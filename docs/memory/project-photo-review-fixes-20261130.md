@@ -1,6 +1,6 @@
 ---
 name: project-photo-review-fixes-20261130
-description: 2026-11-30 fixes from the photo-description review: a category change must write category_id AND product_categories (the trigger is insert-only); Woo HTML-encoded names broke the rename guard (#305); label counts go to Case-count review, not straight into renames; 86 renames + 72 category moves done, open items listed
+description: 2026-11-30 fixes from the photo-description review: a category change must write category_id AND product_categories (the trigger is insert-only); Woo HTML-encoded names broke the rename guard (#305); label counts go to Case-count review, not straight into renames; 100 renames + 72 category moves, 9 wrong photos taken off, /admin/description-review (0082) replaces the description sheet; open items listed
 type: project
 ---
 
@@ -8,9 +8,11 @@ Writing descriptions from photos for 964 hidden products (2026-11-30) turned
 up about 300 record problems: wrong names, colours, sizes, case counts and
 categories. Fixed the same day:
 
-- **Renames, 86**, all via `scripts/fix-product-names.ts --plan=<csv>` (Erply,
+- **Renames, 100**, all via `scripts/fix-product-names.ts --plan=<csv>` (Erply,
   WooCommerce and catalog): 23 colours, 36 "different product" names, 20
-  sizes/typos, 7 floral-paper pack specs (`20/pk 60bx/cs cs.60`). Rule used:
+  sizes/typos, 7 floral-paper pack specs (`20/pk 60bx/cs cs.60`), 3 for
+  categories and photos (F287277, T642003, F287815), 11 owner-question typos
+  and feet-for-inches (the light-up butterflies D701040-44). Rule used:
   the L&Y label on the photo shows the SKU; if it's the product's own SKU, the
   photo is right and the name is wrong. Plans and builders are in `data/`
   (`product-name-fixes-*-20261130.csv`).
@@ -41,18 +43,57 @@ product is sold. The 40 label/name case-count conflicts were loaded as batch
 fixes on floral papers were renamed directly, because that page can change
 only the case part.
 
+**Wrong photos (done later on 2026-11-30).** 9 products showed another
+product's photo. A search of Downloads, Pictures and the photo folders found
+no correct photo for any of them. Their photos were taken off and
+`needs_photo` set (`data/wrong-photos-remove-20261130.mjs`, with undo).
+- The 5 visible ones were also hidden, by the user's choice: P273606-2,
+  P273668, F286809, F287575 and F286877-2.
+- The other 4 were already hidden: F286714, F287279-B, B325084-1 and
+  F287576.
+
+P273807-25CM got its real photo (`02_Photos/new arrival pics/P273807.png`,
+the sloth).
+
+Two of these weren't a wrong name:
+- **B325084-1's name is right.** The backpack photo belongs to
+  B325084-Backpack, a separate QuickBooks item, so its description was put
+  back too.
+- **F286809 is an owner question.** QuickBooks and Erply say mint ruffle
+  paper, but its SKU family is round box sets.
+
+**Owner questions.** 15 settled questions were closed with an answer that
+says what was done (`data/owner-questions-close-20261130.ts`), leaving 53
+open.
+
+**Descriptions now have a screen.** `/admin/description-review` (migration
+0082, #307) replaces the review spreadsheet: photo, name, the proposed text
+(editable) and the photo note, then Approve or Skip. Approve writes only while
+the product has no real description, guarded on the value it read. Load a
+batch with `node scripts/load-description-review.ts <json> <batch> --apply`,
+where each JSON row is `{ sku, description, problems }`. 289 were loaded as
+batch `2026-11-30-photos`. That's the 297 from the spreadsheet, minus the 8
+whose photo was taken off, because their text described the wrong product.
+
+**Refresh-token errors.** The "Invalid Refresh Token: Refresh Token Not
+Found" errors from `/middleware` in the Vercel error list needed no code
+change. auth-js 2.108.2 logged them with `console.error`; 2.120.0 (#302,
+2026-11-30) logs them with `console.warn`. The last one was on 11-24.
+
 **Left open:**
 - "Brown Bear" = capybara (38 names); renaming is the owner's call
   ([[project-descriptions-no-source-20261026]]).
-- 9 products show another product's photo, 5 of them visible: P273606-2,
-  P273668, F286809, F287575, P273807-25CM. The other 4 are hidden: F286714,
-  F287279-B, B325084-1, F286877-2. F287576 has F287576-PAPER's photo.
 - 13 size variants share one range photo: F286547-*, F286517-*, P273599-*,
-  P273669–P273677. D751053-3D Egg looks like a duplicate of D751053.
+  P273669–P273677. No per-variant photos exist on this machine.
+  D751053-3D Egg looks like a duplicate of D751053.
+- D701041-White and D701043-White are both a white 40" butterfly lamp;
+  they may be one product.
 - 4 WooCommerce names from the "different" batch still have their old name.
   The user said to leave WooCommerce alone.
-- 297 descriptions are waiting for the user's decision in
-  `data/descriptions-review-20261130.xlsx`.
+- Order emails fail: `SALES_ALERT_FROM` is sales@, but the SMTP user is
+  dragon@ ("553 Sender address rejected"). Customer confirmations and rep
+  notices for orders are not sent, and the order is still saved. The user
+  has to fix this in the Vercel environment.
 
 **Why:** the photo review is the first source that checks names against the
 actual product, and the same traps (category links, encoded names, label
