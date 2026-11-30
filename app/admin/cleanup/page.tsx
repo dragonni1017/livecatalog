@@ -17,6 +17,7 @@ import { fetchQbItemsBySku } from '@/lib/qb-item-directory'
 import { categoryMedians, describeCasePrice, likelyCasePrice } from '@/lib/price-check'
 import { compareBySeason, seasonOf } from '@/lib/seasons'
 import { meaningfulDescription } from '@/lib/product-description'
+import { fetchCloudinaryPhotoSizes, isPhotoTooSmall, MIN_PHOTO_PX, photoPublicId } from '@/lib/photo-size'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,12 +42,21 @@ const DISPLAY_PAGE_SIZE = 100
 // 'pricing' isn't a classifyProduct flag: "ready to show" depends on the
 // receiving cohort, which lives in shipment_lines, not on the product row.
 // Nor is 'case-price': it needs every product's price for the category
-// medians (lib/price-check.ts).
-type CleanupTab = CleanupIssue | 'pricing' | 'case-price'
-const CLEANUP_TABS: CleanupTab[] = [...CLEANUP_ISSUES, 'pricing', 'case-price']
+// medians (lib/price-check.ts). Nor is 'small-photo': image sizes live in
+// Cloudinary, not the database (lib/photo-size.ts), so they're fetched only
+// when that tab is open.
+type CleanupTab = CleanupIssue | 'small-photo' | 'pricing' | 'case-price'
+const CLEANUP_TABS: CleanupTab[] = [
+  'photo',
+  'small-photo',
+  ...CLEANUP_ISSUES.filter((i) => i !== 'photo'),
+  'pricing',
+  'case-price',
+]
 
 const TAB_LABELS: Record<CleanupTab, string> = {
   photo: 'Needs photo',
+  'small-photo': 'Photo too small',
   name: 'Name not to standard',
   category: 'No category',
   description: 'No description',
@@ -161,8 +171,25 @@ export default async function AdminCleanupPage({
     if (flag) casePriceById.set(row.id, describeCasePrice(row.price_cents ?? 0, flag))
   }
 
-  const counts: Record<CleanupTab, number> = {
+  // Photos under MIN_PHOTO_PX on the longer side. Only on its own tab: it
+  // costs a few Cloudinary Admin API calls (500 images each). null = sizes
+  // unavailable (not configured / API refused), shown as such, not as "none".
+  let smallPhotoById: Map<string, string> | null = null
+  if (issue === 'small-photo') {
+    const sizes = await fetchCloudinaryPhotoSizes()
+    const cloud = process.env.CLOUDINARY_CLOUD_NAME ?? ''
+    if (sizes) {
+      smallPhotoById = new Map()
+      for (const row of activeRows) {
+        const size = sizes.get(photoPublicId(row.image_url, cloud) ?? '')
+        if (size && isPhotoTooSmall(size)) smallPhotoById.set(row.id, `${size.width}×${size.height} px`)
+      }
+    }
+  }
+
+  const counts: Record<CleanupTab, number | null> = {
     photo: 0,
+    'small-photo': smallPhotoById ? smallPhotoById.size : null,
     name: 0,
     category: 0,
     description: 0,
@@ -170,7 +197,7 @@ export default async function AdminCleanupPage({
     'case-price': casePriceById.size,
   }
   for (const flags of flagsById.values()) {
-    for (const key of CLEANUP_ISSUES) if (flags[key]) counts[key]++
+    for (const key of CLEANUP_ISSUES) if (flags[key]) counts[key] = (counts[key] ?? 0) + 1
   }
 
   // Highest stock first -- the products actually in the warehouse are the
@@ -241,7 +268,9 @@ export default async function AdminCleanupPage({
 
   const filtered = activeRows.filter((row) => {
     if (issue === 'pricing') return false
-    if (issue === 'case-price' ? !casePriceById.has(row.id) : !flagsById.get(row.id)?.[issue]) return false
+    if (issue === 'small-photo') {
+      if (!smallPhotoById?.has(row.id)) return false
+    } else if (issue === 'case-price' ? !casePriceById.has(row.id) : !flagsById.get(row.id)?.[issue]) return false
     if (visibility === 'visible' && row.manually_hidden !== false) return false
     if (visibility === 'hidden' && row.manually_hidden !== true) return false
     if (!matchesTerm(row)) return false
@@ -256,7 +285,7 @@ export default async function AdminCleanupPage({
   // Matching set for the photo drop: every SKU, with whether it already has
   // an image (replacing one is opt-in).
   const photoProducts =
-    issue === 'photo'
+    issue === 'photo' || issue === 'small-photo'
       ? allRows
           .filter((r) => r.sku && r.sku.trim())
           .map((r) => ({ sku: r.sku as string, hasImage: Boolean((r.image_url ?? '').trim()) }))
@@ -302,9 +331,11 @@ export default async function AdminCleanupPage({
                 }
               >
                 {TAB_LABELS[key]}{' '}
-                <span className={active ? 'font-semibold' : 'font-semibold text-gray-900'}>
-                  {counts[key].toLocaleString()}
-                </span>
+                {counts[key] !== null && (
+                  <span className={active ? 'font-semibold' : 'font-semibold text-gray-900'}>
+                    {counts[key].toLocaleString()}
+                  </span>
+                )}
               </Link>
             )
           })}
@@ -351,7 +382,21 @@ export default async function AdminCleanupPage({
           </span>
         </form>
 
-        {issue === 'photo' && <CleanupPhotoDrop products={photoProducts} />}
+        {issue === 'small-photo' && (
+          <p
+            className={`mb-4 rounded-lg border px-4 py-3 text-sm ${
+              smallPhotoById
+                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                : 'border-red-200 bg-red-50 text-red-800'
+            }`}
+          >
+            {smallPhotoById
+              ? `Photos under ${MIN_PHOTO_PX}px on the longer side. The product page shows photos up to 800px wide, so these are stretched into a blur and their label text into black blocks. Drop a full-size original below (tick "replace") to swap it.`
+              : 'Photo sizes could not be read from Cloudinary here (not configured, or the API refused), so this list is unavailable rather than empty.'}
+          </p>
+        )}
+
+        {(issue === 'photo' || issue === 'small-photo') && <CleanupPhotoDrop products={photoProducts} />}
 
         {issue === 'name' && (
           <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -390,7 +435,7 @@ export default async function AdminCleanupPage({
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3 text-right">Stock</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">{issue === 'photo' ? 'Photo' : 'Fix'}</th>
+                  <th className="px-4 py-3">{issue === 'photo' || issue === 'small-photo' ? 'Photo' : 'Fix'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -403,7 +448,8 @@ export default async function AdminCleanupPage({
                 )}
                 {pageRows.map((row) => {
                   const nameAudit = issue === 'name' ? cleanupNameAudit(row.name ?? '') : null
-                  const thumb = issue === 'photo' ? resolveCdnImage(row.image_url, 56) : null
+                  const thumb =
+                    issue === 'photo' || issue === 'small-photo' ? resolveCdnImage(row.image_url, 56) : null
                   return (
                     <tr key={row.id} className="align-top">
                       <td className="px-4 py-3 font-mono text-xs text-gray-700 whitespace-nowrap">{row.sku ?? '—'}</td>
@@ -434,6 +480,17 @@ export default async function AdminCleanupPage({
                           ) : (
                             <span className="text-xs text-gray-400">No image</span>
                           ))}
+                        {issue === 'small-photo' && (
+                          <div className="flex items-center gap-2">
+                            {thumb && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={thumb} alt="" width={56} height={56} className="h-14 w-14 rounded object-cover" />
+                            )}
+                            <span className="text-xs text-amber-700 tabular-nums">
+                              {smallPhotoById?.get(row.id)}
+                            </span>
+                          </div>
+                        )}
                         {issue === 'name' && row.sku && (
                           <CleanupNameFix
                             sku={row.sku}
