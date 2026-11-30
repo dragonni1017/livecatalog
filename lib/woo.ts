@@ -107,6 +107,22 @@ export async function createWooCustomer(input: {
 
 // ── Products (name corrections only -- see lib/product-name-fix.ts) ──────────
 
+/**
+ * WooCommerce's REST API returns product names HTML-encoded ("Black &amp;
+ * Pink"), though it takes them plain on write. Undecoded, every name with an
+ * "&" failed the rename guard: "differs from expected" before the write and
+ * "did not stick" after it (found 2026-11-30, 11 products in two batches).
+ */
+export function decodeWooName(name: string): string {
+  return name
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+}
+
 export type WooProductLookup =
   | { ok: true; product: { id: number; name: string } | null }
   | { ok: false; status: number }
@@ -125,7 +141,7 @@ export async function getWooProductBySku(sku: string): Promise<WooProductLookup>
   if (!res.ok) return { ok: false, status: res.status }
   const list: Array<{ id: number; name: string }> = await res.json()
   const first = list[0]
-  return { ok: true, product: first ? { id: first.id, name: first.name } : null }
+  return { ok: true, product: first ? { id: first.id, name: decodeWooName(first.name) } : null }
 }
 
 /**
@@ -143,7 +159,7 @@ export async function updateWooProductName(
   })
   const body = await res.text()
   if (!res.ok) return { ok: false, status: res.status, body }
-  return { ok: true, name: String(JSON.parse(body).name ?? '') }
+  return { ok: true, name: decodeWooName(String(JSON.parse(body).name ?? '')) }
 }
 
 export async function updateWooCustomerRole(wooCustomerId: number, roleSlug: string): Promise<WooCustomer> {
