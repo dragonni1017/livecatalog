@@ -75,7 +75,10 @@ code, not the file itself).
   loses hundreds of unrelated *updates*; the only sign is `errors[]` in the
   sync response. Re-run `0052_products_id_seq_reseed.sql` after any script
   that assigns ids by hand. Bitten twice (0020 no-default 2026-08-05,
-  sequence collision 2026-09-23).
+  sequence collision 2026-09-23). Third, different cause (2026-11-30): bulk
+  upserts burn one value per row, so the sequence passed 99,999 and the old
+  `lpad(..., 5)` default truncated ids into collisions; 0080 stops the
+  truncation (ids just grow a sixth digit), so a high sequence is harmless.
 - Bulk upsert/insert: supabase-js sends ONE column list, the union of every
   row's keys, and a row missing a key is sent NULL for it. On conflict that
   NULL overwrites the stored value. NOT NULL columns fail the whole chunk;
