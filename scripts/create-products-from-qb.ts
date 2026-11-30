@@ -73,7 +73,7 @@ import { config } from 'dotenv'
 import { auditProductName, formatPackSpec } from '../lib/product-naming.ts'
 import { buildSpec, parsePack, plushRule } from '../lib/qb-pack.ts'
 import { descriptorFromQbDesc } from '../lib/qb-descriptor.ts'
-import { implausibleCaseMeasurement } from '../lib/measurements.ts'
+import { parseMeasurements } from '../lib/qb-carton.ts'
 import { resolveErplyCategoryAlias } from '../lib/erply-category-aliases.ts'
 import { matchFilesToProducts } from '../lib/photo-matching.ts'
 import { readImageFiles } from './photo-files.ts'
@@ -188,52 +188,7 @@ interface QbRow { sku: string; full_name: string; sales_desc: string | null; ite
 
 // ── Description parsing ──────────────────────────────────────────────────────
 
-const NUM = String.raw`(\d+(?:\.\d+)?)`
-const DIM_UNIT = String.raw`\s*("|''|in(?:ch(?:es)?)?\b|cm\b|mm\b)?`
-const DIMS_RE = new RegExp(`${NUM}${DIM_UNIT}\\s*[x×]\\s*${NUM}${DIM_UNIT}\\s*[x×]\\s*${NUM}${DIM_UNIT}`, 'i')
-const WEIGHT_RE = new RegExp(`${NUM}\\s*(lbs?|pounds?|kgs?)\\b`, 'i')
-
-interface Measured {
-  case_length_in: number | null; case_width_in: number | null; case_height_in: number | null; case_weight_lb: number | null
-  basis: string; flag: string
-}
-
-function parseMeasurements(text: string): { m: Measured; rest: string } {
-  const empty: Measured = { case_length_in: null, case_width_in: null, case_height_in: null, case_weight_lb: null, basis: '', flag: '' }
-  let rest = text
-  const d = DIMS_RE.exec(rest)
-  if (d) rest = rest.replace(d[0], ' ')
-  const w = WEIGHT_RE.exec(rest)
-  if (w) rest = rest.replace(w[0], ' ')
-  if (!d && !w) return { m: { ...empty, flag: 'no carton figures in QB desc' }, rest }
-
-  const units = d ? [d[2], d[4], d[6]].map((u) => (u ? (/cm|mm/i.test(u) ? 'metric' : 'in') : null)) : []
-  const weightUnit = w ? (/kg/i.test(w[2]) ? 'kg' : 'lb') : null
-
-  if (d && units.includes('metric')) return { m: { ...empty, flag: `metric dims "${d[0].trim()}" -- not converted (0045 is inches)` }, rest }
-  if (weightUnit === 'kg') return { m: { ...empty, flag: `weight in kg "${w![0]}" -- not converted (0045 is pounds)` }, rest }
-
-  const explicitIn = units.some((u) => u === 'in')
-  const allUnitless = units.length > 0 && units.every((u) => u === null)
-  let basis = ''
-  if (d && explicitIn) basis = 'explicit inches'
-  else if (d && allUnitless && weightUnit === 'lb') basis = 'unitless dims + lbs (house pattern, P257281 confirmed inches)'
-  else if (d && allUnitless) return { m: { ...empty, flag: `unitless dims "${d[0].trim()}" with no lbs weight -- unit ambiguous` }, rest }
-
-  const m: Measured = {
-    case_length_in: d ? Number(d[1]) : null,
-    case_width_in: d ? Number(d[3]) : null,
-    case_height_in: d ? Number(d[5]) : null,
-    case_weight_lb: w ? Number(w[1]) : null,
-    basis: basis || (w ? 'weight only (lbs)' : ''),
-    flag: '',
-  }
-  if (!d) m.flag = 'weight only, no dims'
-  else if (!w) m.flag = 'dims only, no weight'
-  const bad = implausibleCaseMeasurement(m)
-  if (bad) return { m: { ...empty, flag: `implausible: ${bad}` }, rest }
-  return { m, rest }
-}
+// Carton parsing lives in lib/qb-carton.ts (shared with the New products page).
 
 // Spotted in this QuickBooks data. Flagged for a human, never auto-corrected.
 const SUSPECTED_TYPOS: Record<string, string> = {
