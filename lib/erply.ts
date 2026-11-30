@@ -78,8 +78,9 @@ export function erplyQty(raw: number | string | null | undefined): number {
 // Distribution Chain 54%, Exclusive 38%, Retail 0%) now expresses each
 // tier as a real discount off this stored price, mirrored from the same
 // numbers already live in Erply's own price lists. All 3,029 products'
-// price_cents were doubled to match on 2026-08-21 (see
-// price_rebase_backup_20260821 in Supabase for the pre-migration values).
+// price_cents were doubled to match on 2026-08-21 (the pre-migration values
+// were in price_rebase_backup_20260821, dropped by migration 0081; a copy is
+// kept outside the repo).
 const RETAIL_MULTIPLIER = 1
 
 // Storefront prices are rounded to quarters, skipping .75: a price lands on
