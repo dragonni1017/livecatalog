@@ -45,20 +45,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Items must be a non-empty array.' }, { status: 400 })
     }
 
-    // Upsert: on conflict (email where order_placed_at IS NULL) update items/name/updated_at.
-    // Supabase upsert with onConflict targets the unique index.
-    const { error } = await db.from('cart_sessions').upsert(
-      {
-        email,
-        name: sanitizeGreetingName(body.name),
-        items,
-        updated_at: new Date().toISOString(),
-      },
-      {
-        onConflict: 'email',
-        ignoreDuplicates: false,
-      },
-    )
+    // One open cart per email: the unique index is PARTIAL (email WHERE
+    // order_placed_at IS NULL), and PostgREST's upsert can't target a partial
+    // index -- `onConflict: 'email'` failed every save with "no unique or
+    // exclusion constraint matching the ON CONFLICT specification". So update
+    // the open cart, insert one if there is none, and if a concurrent save
+    // inserted first (unique violation), update that one instead.
+    const row = { name: sanitizeGreetingName(body.name), items, updated_at: new Date().toISOString() }
+    const updateOpenCart = () =>
+      db.from('cart_sessions').update(row).eq('email', email).is('order_placed_at', null).select('id')
+    let { data: updated, error } = await updateOpenCart()
+    if (!error && !updated?.length) {
+      ;({ error } = await db.from('cart_sessions').insert({ email, ...row }))
+      if (error?.code === '23505') ({ data: updated, error } = await updateOpenCart())
+    }
 
     if (error) {
       console.error('[cart-session] upsert failed:', error.message)
