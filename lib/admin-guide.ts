@@ -156,6 +156,13 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         after: 'Rename changes the name in Erply, WooCommerce and the website, and only if nobody changed it in the meantime.',
       },
       {
+        screen: 'Description review',
+        href: '/admin/description-review',
+        what: 'Product descriptions written from each product’s photo. Rows with a photo note are where the photo disagreed with the name or details.',
+        steps: ['Compare the description with the photo, edit it if needed, and click Approve, or Skip to leave the product without one.'],
+        after: 'Approve writes the description to the website only if the product still has none. A hidden product with a description, photo, price and category then shows up on Show these?.',
+      },
+      {
         screen: 'Credit applications',
         href: '/admin/credit-applications',
         what: 'Net-30 / net-60 requests from buyers.',
