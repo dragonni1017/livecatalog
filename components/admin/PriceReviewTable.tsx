@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { readApiError } from '@/lib/admin-fetch'
-import { parseDollars } from '@/lib/price-review'
+import { bulkApprovable, parseDollars } from '@/lib/price-review'
 
 export interface ReviewRow {
   id: string
@@ -122,16 +122,76 @@ function Row({ row }: { row: ReviewRow }) {
   )
 }
 
+// "Approve all": approves the rows on screen at their suggested price, one by
+// one through the same single-row route as the Approve button (audit row
+// first, guarded write, held price), so each product gets its own audit row
+// and a row whose price changed meanwhile is refused, not overwritten.
+function ApproveAll({ rows }: { rows: ReviewRow[] }) {
+  const router = useRouter()
+  const ready = bulkApprovable(rows)
+  const [progress, setProgress] = useState<{ done: number; failed: string[] } | null>(null)
+  const running = progress != null && progress.done + progress.failed.length < ready.length
+
+  async function run() {
+    const ok = window.confirm(
+      `Approve ${ready.length} price${ready.length === 1 ? '' : 's'} at the suggested price?\n\n` +
+      'Each is set on the website now and held until Erply has the same price. ' +
+      'Use the batch and group filters first to approve only some.',
+    )
+    if (!ok) return
+    let done = 0
+    const failed: string[] = []
+    setProgress({ done, failed })
+    for (const r of ready) {
+      try {
+        const res = await fetch('/admin/api/price-review', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: r.id, action: 'approve', cents: r.suggested_cents }),
+        })
+        const err = await readApiError(res, 'Could not save.')
+        if (err) failed.push(`${r.sku}: ${err}`)
+        else done++
+      } catch {
+        failed.push(`${r.sku}: network error`)
+      }
+      setProgress({ done, failed: [...failed] })
+    }
+    router.refresh()
+  }
+
+  if (ready.length === 0 && !progress) return null
+  return (
+    <div className="ml-auto flex flex-col items-end gap-1">
+      <button
+        onClick={run}
+        disabled={running || ready.length === 0}
+        className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+      >
+        {running ? `Approving ${progress!.done + progress!.failed.length} of ${ready.length}…` : `Approve all ${ready.length} at the suggested price`}
+      </button>
+      {progress && !running && (
+        <div className="text-xs text-gray-600">
+          Approved {progress.done}.{progress.failed.length > 0 && ` ${progress.failed.length} not approved:`}
+          {progress.failed.map((f) => <div key={f} className="text-red-600">{f}</div>)}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function PriceReviewTable({ rows }: { rows: ReviewRow[] }) {
   const [view, setView] = useState<'pending' | 'approved' | 'skipped'>('pending')
   const [group, setGroup] = useState('all')
+  const [batch, setBatch] = useState('all')
   const counts = useMemo(() => ({
     pending: rows.filter((r) => r.status === 'pending').length,
     approved: rows.filter((r) => r.status === 'approved').length,
     skipped: rows.filter((r) => r.status === 'skipped').length,
   }), [rows])
-  const groups = useMemo(() => [...new Set(rows.filter((r) => r.status === view).map((r) => r.grp))].sort(), [rows, view])
-  const shown = rows.filter((r) => r.status === view && (group === 'all' || r.grp === group))
+  const batches = useMemo(() => [...new Set(rows.filter((r) => r.status === view).map((r) => r.batch))].sort().reverse(), [rows, view])
+  const groups = useMemo(() => [...new Set(rows.filter((r) => r.status === view && (batch === 'all' || r.batch === batch)).map((r) => r.grp))].sort(), [rows, view, batch])
+  const shown = rows.filter((r) => r.status === view && (batch === 'all' || r.batch === batch) && (group === 'all' || r.grp === group))
 
   return (
     <div>
@@ -139,20 +199,29 @@ export default function PriceReviewTable({ rows }: { rows: ReviewRow[] }) {
         {(['pending', 'approved', 'skipped'] as const).map((v) => (
           <button
             key={v}
-            onClick={() => { setView(v); setGroup('all') }}
+            onClick={() => { setView(v); setGroup('all'); setBatch('all') }}
             className={'rounded-md px-3 py-1.5 text-sm font-semibold ' + (view === v ? 'bg-red-600 text-white' : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50')}
           >
             {v === 'pending' ? 'To decide' : v === 'approved' ? 'Approved' : 'Skipped'} ({counts[v]})
           </button>
         ))}
         <select
+          value={batch}
+          onChange={(e) => { setBatch(e.target.value); setGroup('all') }}
+          className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900"
+        >
+          <option value="all">All batches</option>
+          {batches.map((b) => <option key={b} value={b}>{b}</option>)}
+        </select>
+        <select
           value={group}
           onChange={(e) => setGroup(e.target.value)}
-          className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900"
+          className="rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900"
         >
           <option value="all">All groups</option>
           {groups.map((g) => <option key={g} value={g}>{g}</option>)}
         </select>
+        {view === 'pending' && <ApproveAll key={`${batch}|${group}`} rows={shown} />}
       </div>
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
         <table className="w-full text-left">

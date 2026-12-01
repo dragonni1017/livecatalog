@@ -26,6 +26,15 @@ export function parseDollars(text: string): number | null {
   return Math.round(Number(t) * 100)
 }
 
+/**
+ * Rows "Approve all" may approve: still pending, with a suggestion already on
+ * the price grid. Each is then approved through the same single-row route
+ * (audit row first, guarded write), so nothing here writes anything.
+ */
+export function bulkApprovable<T extends { status: string; suggested_cents: number | null }>(rows: T[]): T[] {
+  return rows.filter((r) => r.status === 'pending' && r.suggested_cents != null && isOnPriceGrid(r.suggested_cents))
+}
+
 export function parseReviewBody(body: unknown): ReviewRequest | { error: string } {
   if (!body || typeof body !== 'object') return { error: 'Invalid request' }
   const b = body as Record<string, unknown>
