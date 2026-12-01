@@ -4,6 +4,7 @@ import SyncControls from '@/components/admin/SyncControls'
 import { getAdminClient } from '@/lib/supabase'
 import type { SyncRunRow } from '@/lib/sync-runs'
 import SyncRunHistory from './SyncRunHistory'
+import WooVisibilityRuns, { type WooVisibilityRun } from './WooVisibilityRuns'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,6 +15,12 @@ export default async function AdminSyncPage() {
     .select('*')
     .order('started_at', { ascending: false })
     .limit(30)
+  // Not head:true, so a missing table shows as an error instead of an empty list.
+  const { data: wooRuns, error: wooRunsError } = await getAdminClient()
+    .from('woo_visibility_runs')
+    .select('*')
+    .order('started_at', { ascending: false })
+    .limit(24)
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -45,6 +52,8 @@ export default async function AdminSyncPage() {
         <SyncControls configured={configured} />
 
         <SyncRunHistory runs={(runs ?? []) as (SyncRunRow & { id: number })[]} loadFailed={!!runsError} />
+
+        <WooVisibilityRuns runs={(wooRuns ?? []) as WooVisibilityRun[]} loadFailed={!!wooRunsError} />
       </div>
     </div>
   )

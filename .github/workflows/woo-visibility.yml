@@ -1,0 +1,29 @@
+# Hourly WordPress show/hide job (app/api/cron/woo-visibility).
+# Runs here because Vercel's Hobby plan only allows daily crons. Needs the repo
+# secret CRON_SECRET (the same value as the CRON_SECRET env var in Vercel).
+# The route itself is dry unless WOO_VISIBILITY_MODE=apply is set in Vercel.
+name: woo-visibility
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call the show/hide job
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET secret is not set"; exit 1; fi
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 290 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            https://lyusa.app/api/cron/woo-visibility)
+          cat body.json; echo
+          # 409 = refused by the caps: worth a red run so someone looks.
+          test "$code" = "200"
