@@ -181,7 +181,10 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         screen: 'Price review',
         href: '/admin/price-review',
         what: 'Prices to decide, each with a suggested price and the reason.',
-        steps: ['Check or change the price and click Approve, or Skip.'],
+        steps: [
+          'Check or change the price and click Approve, or Skip.',
+          'To accept every suggestion on screen at once, pick the batch (and group) first, then click Approve all at the suggested price.',
+        ],
         after: 'Approved prices show on the website right away and are “held” until the same price is in Erply.',
       },
       {

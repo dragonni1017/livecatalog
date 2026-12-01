@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isOnPriceGrid, parseDollars, parseReviewBody } from '@/lib/price-review'
+import { bulkApprovable, isOnPriceGrid, parseDollars, parseReviewBody } from '@/lib/price-review'
 
 describe('isOnPriceGrid (.00, .25, .50, never .75)', () => {
   it('accepts grid prices and rejects the rest', () => {
@@ -46,5 +46,19 @@ describe('parseReviewBody', () => {
     expect(parseReviewBody({ id: 'a', action: 'delete' })).toHaveProperty('error')
     expect(parseReviewBody({ id: 'a', action: 'approve' })).toHaveProperty('error')
     expect(parseReviewBody({ id: 'a', action: 'approve', cents: 0 })).toHaveProperty('error')
+  })
+})
+
+describe('bulkApprovable (Approve all)', () => {
+  it('takes only pending rows whose suggestion is already on the price grid', () => {
+    const rows = [
+      { id: 'a', status: 'pending', suggested_cents: 1550 },
+      { id: 'b', status: 'pending', suggested_cents: 675 },  // .75: not on the grid
+      { id: 'c', status: 'pending', suggested_cents: null },  // no suggestion
+      { id: 'd', status: 'approved', suggested_cents: 500 },
+      { id: 'e', status: 'skipped', suggested_cents: 500 },
+      { id: 'f', status: 'pending', suggested_cents: 0 },
+    ]
+    expect(bulkApprovable(rows).map((r) => r.id)).toEqual(['a'])
   })
 })
