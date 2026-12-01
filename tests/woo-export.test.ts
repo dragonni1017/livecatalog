@@ -90,7 +90,7 @@ describe('WooCommerce category paths', () => {
     expect(wooCategoryPath(null)).toBeNull()
     // Every path is trimmed and uses WooCommerce's " > " separator.
     for (const { path } of Object.values(WOO_CATEGORY_PATHS)) expect(path).toMatch(/^\S(.*\S)?$/)
-    expect(Object.keys(WOO_CATEGORY_PATHS)).toHaveLength(43)
+    expect(Object.keys(WOO_CATEGORY_PATHS)).toHaveLength(57)
   })
 
   it('uses the path in the Categories column and leaves out a product with no mapping', () => {

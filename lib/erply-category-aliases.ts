@@ -25,6 +25,11 @@
  * group on every sync run (this cron runs every 30 minutes) if category
  * were reassigned on every update, not just on first insert.
  */
+// 2026-12-01: 14 Erply subgroups are no longer folded in. They are catalog
+// categories of their own with the SAME name (Squishy / Slime, Bubbles,
+// Fidgets, Sticks Toys, Tumblers, Ceramic Cups, Speaker Cups, Pens, Notebooks,
+// Erasers, Mirrors, Slippers, Hair Bands, Beanies; lib/category-groups.ts), so
+// they pass through unchanged and a new product lands in the right one.
 export const ERPLY_CATEGORY_ALIASES: Record<string, string> = {
   // Bucket: single Erply group, differently-named Supabase category
   Crochets: 'Crochet',
@@ -37,37 +42,23 @@ export const ERPLY_CATEGORY_ALIASES: Record<string, string> = {
   'Seasonal Items': 'Seasonal & Holiday',
 
   // Bucket: Toys & Novelties spans several Erply subgroups
-  Bubbles: 'Toys & Novelties',
-  'Squishy / Slime': 'Toys & Novelties',
   Toys: 'Toys & Novelties',
-  Fidgets: 'Toys & Novelties',
-  'Sticks Toys': 'Toys & Novelties',
 
   // Bucket: Stationery & Office spans several Erply subgroups
-  Pens: 'Stationery & Office',
-  Erasers: 'Stationery & Office',
   Sharpeners: 'Stationery & Office',
   'Stationary Supplies': 'Stationery & Office',
-  Notebooks: 'Stationery & Office',
 
   // Bucket: Drinkware & Cups spans several Erply subgroups
-  'Speaker Cups': 'Drinkware & Cups',
-  Tumblers: 'Drinkware & Cups',
-  'Ceramic Cups': 'Drinkware & Cups',
   Drinkware: 'Drinkware & Cups',
   'Plastic Cups': 'Drinkware & Cups',
 
   // Bucket: Accessories & Apparel spans several Erply subgroups
   Accessories: 'Accessories & Apparel',
-  Slippers: 'Accessories & Apparel',
-  'Hair Bands': 'Accessories & Apparel',
-  Beanies: 'Accessories & Apparel',
   Hats: 'Accessories & Apparel',
 
   // Bucket: Beauty & Personal Care spans two Erply subgroups
   // (Bags/Purses is its own real category, deliberately NOT aliased here)
   'Beauty Supplies': 'Beauty & Personal Care',
-  Mirrors: 'Beauty & Personal Care',
 }
 
 export function resolveErplyCategoryAlias(erplyGroupName: string): string {

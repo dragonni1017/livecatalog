@@ -15,10 +15,12 @@ export const DEPARTMENTS: Department[] = [
     name: 'Florals & Gifts',
     categories: ['Papers', 'Ribbons', 'Floral Supplies', 'Floral Boxes', 'Floral Basket', 'Gift Bags', 'Flowers', 'Flower Spray', 'Leis', 'Bows', 'Mesh Paper', 'Crowns', 'Candles', 'Gifts', 'Flower Bears', 'Forever Roses'],
   },
-  { name: 'Toys', categories: ['Toys & Novelties', 'Plush', '3D Printed', 'Crochet', 'Skateboard'] },
-  { name: 'Accessories & Beauty', categories: ['Keychains', 'Bags/Purses', 'Accessories & Apparel', 'Beauty & Personal Care', 'Umbrella', 'Blankets'] },
-  { name: 'Drinkware', categories: ['Drinkware & Cups', 'Plate Set'] },
-  { name: 'Stationery & Office', categories: ['Stationery & Office'] },
+  // Subcategories split out 2026-12-01 carry the Erply/WordPress group's own
+  // name (Squishy / Slime, Tumblers, Pens, ...; lib/erply-category-aliases.ts).
+  { name: 'Toys', categories: ['Toys & Novelties', 'Squishy / Slime', 'Bubbles', 'Fidgets', 'Sticks Toys', 'Plush', '3D Printed', 'Crochet', 'Skateboard'] },
+  { name: 'Accessories & Beauty', categories: ['Keychains', 'Bags/Purses', 'Accessories & Apparel', 'Slippers', 'Hair Bands', 'Beanies', 'Beauty & Personal Care', 'Mirrors', 'Umbrella', 'Blankets'] },
+  { name: 'Drinkware', categories: ['Drinkware & Cups', 'Tumblers', 'Ceramic Cups', 'Speaker Cups', 'Plate Set'] },
+  { name: 'Stationery & Office', categories: ['Stationery & Office', 'Pens', 'Notebooks', 'Erasers'] },
   { name: 'LED & Electronics', categories: ['LED', 'LED/Electronics', 'Lamps', 'Dome', 'Fan', 'Speakers', 'Humidifier'] },
   { name: 'Home & Decor', categories: ['Deco', 'Picture Frames', 'Signs/Animals', 'Chairs', 'Candy'] },
   { name: 'Seasonal', categories: ['Seasonal & Holiday'] },

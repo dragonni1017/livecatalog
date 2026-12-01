@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildVocabulary, closestWord, searchVariants, searchWords, suggestSearch, wordOrFilter } from '@/lib/search-terms'
+import { buildVocabulary, closestWord, searchTerms, searchVariants, searchWords, suggestSearch, wordOrFilter } from '@/lib/search-terms'
 
 describe('searchWords', () => {
   it('splits and strips PostgREST filter chars', () => {
@@ -108,7 +108,12 @@ describe('synonyms and category words', async () => {
     expect(categoryIdsFor('bear', cats)).toEqual([])
   })
   it('adds a category clause only when categories are given', () => {
-    expect(wordOrFilter('stationary', ['name'], cats)).toBe('name.ilike.%stationary%,name.ilike.%stationery%,name.ilike.%stationerie%,name.ilike.%stationarie%,category_id.in.(cat-001)')
+    const f = wordOrFilter('stationary', ['name'], cats)
+    expect(f.startsWith('name.ilike.%stationary%,name.ilike.%stationery%,')).toBe(true)
+    // The subcategories split out of Stationery & Office (2026-12-01) ride along as name terms.
+    expect(f).toContain('name.ilike.%pens%')
+    expect(f).toContain('name.ilike.%notebook%')
+    expect(f.endsWith(',category_id.in.(cat-001)')).toBe(true)
     expect(wordOrFilter('stationary', ['name'])).not.toContain('category_id')
     expect(wordOrFilter('x', ['name'], [{ id: 'bad,id', name: 'Xylo' }])).toBe('name.ilike.%x%')
   })
@@ -117,5 +122,14 @@ describe('synonyms and category words', async () => {
       expect(k).toMatch(/^[a-z]+$/)
       for (const v of vs) expect(v).toMatch(/^[a-z]+$/)
     }
+  })
+})
+
+describe('broad words still find the subcategories split out 2026-12-01', () => {
+  it('stationery/stationary find pens, notebooks and erasers; toys find squishies; drinkware finds tumblers; beauty finds mirrors', () => {
+    for (const w of ['stationery', 'stationary']) expect(searchTerms(w)).toEqual(expect.arrayContaining(['pens', 'notebook', 'eraser']))
+    expect(searchTerms('toys')).toEqual(expect.arrayContaining(['squish', 'slime', 'bubble', 'fidget']))
+    expect(searchTerms('drinkware')).toEqual(expect.arrayContaining(['tumbler', 'cups']))
+    expect(searchTerms('beauty')).toEqual(expect.arrayContaining(['mirror']))
   })
 })

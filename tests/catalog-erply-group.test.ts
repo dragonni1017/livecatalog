@@ -34,12 +34,15 @@ describe('erplyGroupForCategory', () => {
 })
 
 describe('catalogCategoryFor', () => {
-  const names = ['Papers', 'Plush', 'Toys & Novelties']
+  const names = ['Papers', 'Plush', 'Toys & Novelties', 'Bubbles', 'Squishy / Slime']
   it('keeps a catalog name and converts a legacy Erply group label', () => {
     expect(catalogCategoryFor('papers', names)).toBe('Papers')
     expect(catalogCategoryFor('Florals/Gifts / Papers', names)).toBe('Papers')
     expect(catalogCategoryFor('Toys / Plush Toys', names)).toBe('Plush')
-    expect(catalogCategoryFor('Toys / Bubbles', names)).toBe('Toys & Novelties')
+    // Split out 2026-12-01: an Erply subgroup that is now a catalog category of its own.
+    expect(catalogCategoryFor('Toys / Bubbles', names)).toBe('Bubbles')
+    // A group still folded in (Erply "Toys") keeps going to the broad category.
+    expect(catalogCategoryFor('Toys', names)).toBe('Toys & Novelties')
     expect(catalogCategoryFor('Floral Papers', names)).toBeNull()
     expect(catalogCategoryFor(null, names)).toBeNull()
   })
@@ -50,6 +53,6 @@ describe('group names containing " / "', () => {
     expect(groupNameSuffixes('Toys / Squishy / Slime')).toEqual(['Slime', 'Squishy / Slime', 'Toys / Squishy / Slime'])
     expect(groupLabelMatches('Toys / Squishy / Slime', 'Squishy / Slime')).toBe(true)
     expect(groupLabelMatches('Toys / Squishy / Slime', 'Toys')).toBe(false)
-    expect(catalogCategoryFor('Toys / Squishy / Slime', ['Toys & Novelties'])).toBe('Toys & Novelties')
+    expect(catalogCategoryFor('Toys / Squishy / Slime', ['Toys & Novelties', 'Squishy / Slime'])).toBe('Squishy / Slime')
   })
 })

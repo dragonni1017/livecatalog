@@ -59,6 +59,21 @@ export const WOO_CATEGORY_PATHS: Record<string, WooCategoryPath> = {
   Speakers: { path: 'LED/Electronics', guess: true },
   'Stationery & Office': { path: 'General Merchandise > Stationary Supplies' },
   'Toys & Novelties': { path: 'Toys' },
+  // Split out of the broad categories 2026-12-01, same names as the WooCommerce subcategories.
+  'Squishy / Slime': { path: 'Toys > Squishy / Slime' },
+  Bubbles: { path: 'Toys > Bubbles' },
+  Fidgets: { path: 'Toys > Fidgets' },
+  'Sticks Toys': { path: 'Toys > Sticks Toys' },
+  Slippers: { path: 'Toys > Slippers' },
+  Tumblers: { path: 'Drinkware > Tumblers' },
+  'Ceramic Cups': { path: 'Drinkware > Ceramic Cups' },
+  'Speaker Cups': { path: 'Drinkware > Speaker Cups' },
+  Pens: { path: 'General Merchandise > Stationary Supplies > Pens' },
+  Notebooks: { path: 'General Merchandise > Stationary Supplies > Notebooks' },
+  Erasers: { path: 'General Merchandise > Stationary Supplies > Erasers' },
+  Mirrors: { path: 'General Merchandise > Mirrors' },
+  'Hair Bands': { path: 'General Merchandise > Hair Bands' },
+  Beanies: { path: 'General Merchandise > Beanies' },
   Umbrella: { path: 'General Merchandise > Umbrella' },
 }
 

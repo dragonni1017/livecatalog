@@ -43,7 +43,14 @@ export function searchVariants(word: string): string[] {
  */
 export const SEARCH_SYNONYMS: Record<string, string[]> = {
   // "Stationery & Office" is a category; no product name says stationery.
-  stationary: ['stationery'],
+  // Synonyms aren't chained, so each spelling lists the subcategories split
+  // out of Stationery & Office on 2026-12-01 (Pens, Notebooks, Erasers).
+  stationary: ['stationery', 'pens', 'notebook', 'eraser', 'sharpener'],
+  stationery: ['pens', 'notebook', 'eraser', 'sharpener'],
+  // Likewise for Toys & Novelties, Drinkware & Cups and Beauty & Personal Care.
+  toy: ['squish', 'slime', 'bubble', 'fidget'],
+  drinkware: ['tumbler', 'cups'],
+  beauty: ['mirror'],
   journal: ['notebook'],
   diary: ['notebook'],
   memo: ['notebook'],
