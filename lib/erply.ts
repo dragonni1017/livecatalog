@@ -608,7 +608,20 @@ export async function findErplyCodes(codes: string[], concurrency = 4): Promise<
  * Does NOT verify. The caller must re-read with getErplyProductByCode rather
  * than trust this response -- lib/product-name-fix.ts does.
  */
+/**
+ * saveProduct WITHOUT a productID creates a new product: a script passing an
+ * undefined id (sent as "undefined") made 226 blank products in Erply on
+ * 2026-12-01. Every "change this product" helper below checks the id first and
+ * refuses rather than create.
+ */
+export function assertErplyProductId(productId: unknown): asserts productId is number {
+  if (typeof productId !== 'number' || !Number.isInteger(productId) || productId <= 0) {
+    throw new Error(`Refusing to save: ${JSON.stringify(productId)} is not an Erply productID (saveProduct without one creates a new product).`)
+  }
+}
+
 export async function saveErplyProductName(productId: number, name: string): Promise<void> {
+  assertErplyProductId(productId)
   if (!isConfigured()) {
     throw new Error('Erply is not configured in this environment. No name was written.')
   }
@@ -631,6 +644,7 @@ export async function saveErplyProductName(productId: number, name: string): Pro
  * verify; re-read with getErplyProductByCode.
  */
 export async function saveErplyProductBarcode(productId: number, barcode: string): Promise<void> {
+  assertErplyProductId(productId)
   if (!isConfigured()) {
     throw new Error('Erply is not configured in this environment. No barcode was written.')
   }
@@ -646,6 +660,7 @@ export async function saveErplyProductBarcode(productId: number, barcode: string
  * getErplyProductByCode (isActive).
  */
 export async function archiveErplyProduct(productId: number): Promise<void> {
+  assertErplyProductId(productId)
   if (!isConfigured()) {
     throw new Error('Erply is not configured in this environment. Nothing was archived.')
   }
@@ -654,6 +669,8 @@ export async function archiveErplyProduct(productId: number): Promise<void> {
 }
 
 export async function saveErplyProductGroup(productId: number, groupId: number): Promise<void> {
+  assertErplyProductId(productId)
+  if (!Number.isInteger(groupId) || groupId <= 0) throw new Error(`Refusing to save: ${JSON.stringify(groupId)} is not an Erply groupID.`)
   if (!isConfigured()) {
     throw new Error('Erply is not configured in this environment. No group was written.')
   }
