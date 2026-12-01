@@ -57,3 +57,21 @@ describe('groupCategories', () => {
     expect(g.every((d) => d.count === null)).toBe(true)
   })
 })
+
+describe('subcategories split out 2026-12-01', () => {
+  it('places each new subcategory in its department, named like its Erply group', async () => {
+    const { departmentOf } = await import('@/lib/category-groups')
+    const { resolveErplyCategoryAlias } = await import('@/lib/erply-category-aliases')
+    const placed: Record<string, string> = {
+      'Squishy / Slime': 'Toys', Bubbles: 'Toys', Fidgets: 'Toys', 'Sticks Toys': 'Toys',
+      Tumblers: 'Drinkware', 'Ceramic Cups': 'Drinkware', 'Speaker Cups': 'Drinkware',
+      Pens: 'Stationery & Office', Notebooks: 'Stationery & Office', Erasers: 'Stationery & Office',
+      Mirrors: 'Accessories & Beauty', Slippers: 'Accessories & Beauty', 'Hair Bands': 'Accessories & Beauty', Beanies: 'Accessories & Beauty',
+    }
+    for (const [name, dept] of Object.entries(placed)) {
+      expect(departmentOf(name)).toBe(dept)
+      // The sync passes the Erply group through unchanged, so a new product lands in it.
+      expect(resolveErplyCategoryAlias(name)).toBe(name)
+    }
+  })
+})
