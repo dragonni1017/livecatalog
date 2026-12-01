@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { getAdminClient, supabase } from '@/lib/supabase'
 import PrintButton from '@/components/admin/PrintButton'
-import { applyTierDiscount } from '@/lib/order-rules'
+import { tierUnitPriceCents } from '@/lib/order-rules'
 import { loadPriceOptions, resolvePriceScope } from '@/lib/price-scope'
 import type { Category, Product } from '@/lib/types'
 
@@ -131,7 +131,7 @@ export default async function PriceListPage({ searchParams }: PriceListPageProps
                 <tr key={p.id} className="border-b border-gray-100">
                   <td className="py-1.5 pr-3 font-mono text-xs text-gray-500 align-top whitespace-nowrap">{p.sku}</td>
                   <td className="py-1.5 pr-3">{p.name}</td>
-                  <td className="py-1.5 text-right font-semibold whitespace-nowrap">{formatPrice(applyTierDiscount(p.price_cents, priceScope.discountPct))}</td>
+                  <td className="py-1.5 text-right font-semibold whitespace-nowrap">{formatPrice(tierUnitPriceCents(p.price_cents, p.case_price_cents, priceScope))}</td>
                 </tr>
               ))}
             </tbody>

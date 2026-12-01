@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { useCart } from '@/lib/cart-context'
-import { useTierDiscount } from '@/lib/use-tier-discount'
+import { useTierRule } from '@/lib/use-tier-discount'
 import { useIsRep } from '@/lib/use-is-rep'
-import { applyTierDiscount } from '@/lib/order-rules'
+import { tierUnitPriceCents } from '@/lib/order-rules'
 import type { CartItem } from '@/lib/types'
 import type { PriceTier } from '@/lib/rep-tier-shared'
 
@@ -12,7 +12,8 @@ import type { PriceTier } from '@/lib/rep-tier-shared'
 const MAX_QTY = 9999
 
 interface AddToCartButtonProps {
-  product: Omit<CartItem, 'qty'> & { stockQty: number }
+  // caseCents: products.case_price_cents (migration 0084), for case-priced tiers.
+  product: Omit<CartItem, 'qty'> & { stockQty: number; caseCents?: number | null }
   // 'card' is the compact control used inside the ProductCard link; 'detail'
   // is the full-width version on the product page.
   variant?: 'card' | 'detail'
@@ -30,8 +31,8 @@ interface AddToCartButtonProps {
 export default function AddToCartButton({ product, variant = 'card', unitsPerCase, tiers }: AddToCartButtonProps) {
   const { addItem } = useCart()
   const { isRep } = useIsRep()
-  const discountPercent = useTierDiscount(tiers ?? [])
-  const effectivePriceCents = applyTierDiscount(product.priceCents, discountPercent)
+  const tierRule = useTierRule(tiers ?? [])
+  const effectivePriceCents = tierUnitPriceCents(product.priceCents, product.caseCents, tierRule)
   const [qty, setQty] = useState(1)
   const [justAdded, setJustAdded] = useState(false)
   // Sold out or not, it can go on a quote: anything over stock is a backorder

@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/supabase'
 import { getSessionUser } from '@/lib/auth-server'
 import { buildLineItems } from '@/lib/order-submission'
-import { applyTierDiscount } from '@/lib/order-rules'
+import { NO_TIER, tierUnitPriceCents, type TierRule } from '@/lib/order-rules'
 import { TIER_COOKIE } from '@/lib/rep-tier-shared'
-import { resolveCustomerPricing } from '@/lib/customer-pricing'
+import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing'
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
 
 export const dynamic = 'force-dynamic'
@@ -48,28 +48,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: built.error }, { status: 500 })
     }
 
-    let discountPct = 0
+    let rule: TierRule = NO_TIER
     const sessionUser = await getSessionUser()
     if (sessionUser?.app_metadata?.role === 'rep') {
       const tierCode = request.cookies.get(TIER_COOKIE)?.value
       if (tierCode) {
         const { data: tier } = await db
           .from('price_tiers')
-          .select('discount_percent, active')
+          .select('discount_percent, case_multiplier, active')
           .eq('code', tierCode)
           .maybeSingle()
-        if (tier?.active) discountPct = Number(tier.discount_percent)
+        if (tier?.active) rule = { discountPct: Number(tier.discount_percent), caseMultiplier: caseMultiplierOf(tier) }
       }
     } else if (sessionUser?.email) {
       // A logged-in customer's own pricing (assigned tier, else flat
       // discount) — the same helper as the real order charge in
       // app/api/orders/route.ts, never the client cookie.
-      discountPct = (await resolveCustomerPricing(db, sessionUser.email)).discountPct
+      const p = await resolveCustomerPricing(db, sessionUser.email)
+      rule = { discountPct: p.discountPct, caseMultiplier: p.caseMultiplier }
     }
+    const discountPct = rule.discountPct
 
     const prices: Record<string, number> = {}
     for (const li of built.lineItems) {
-      prices[li.product_id] = applyTierDiscount(li.unit_price_cents, discountPct)
+      prices[li.product_id] = tierUnitPriceCents(li.unit_price_cents, li.case_price_cents, rule)
     }
 
     // Optional promo code: the same better-of rule and function as the real
@@ -89,8 +91,15 @@ export async function POST(request: NextRequest) {
         promo = { code, applied: false, discountCents: 0, reason: loaded.reason }
       } else {
         const r = priceWithPromotion(
-          built.lineItems.map((li) => ({ product_id: li.product_id, base_total_cents: li.line_total_cents, overridden: custom.has(li.product_id) })),
-          { tierPct: discountPct, promo: loaded.promotion, eligible: (id) => loaded.eligible.has(id) },
+          built.lineItems.map((li) => ({
+            product_id: li.product_id,
+            base_total_cents: li.line_total_cents,
+            overridden: custom.has(li.product_id),
+            unit_price_cents: li.unit_price_cents,
+            qty: li.qty,
+            case_price_cents: li.case_price_cents,
+          })),
+          { tierPct: discountPct, caseMultiplier: rule.caseMultiplier, promo: loaded.promotion, eligible: (id) => loaded.eligible.has(id) },
         )
         promo = {
           code: loaded.promotion.code,

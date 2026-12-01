@@ -19,6 +19,10 @@ export interface Product {
   name: string
   description: string | null
   price_cents: number
+  // The QuickBooks case price, kept exactly (migration 0084). Case-priced
+  // tiers price from it (lib/order-rules.ts tierUnitPriceCents); null =
+  // percent off price_cents, as before.
+  case_price_cents?: number | null
   // What price_cents is quoted per. Admin-facing only — never shown to
   // customers on the storefront, so public catalog queries don't select it.
   unit_type?: UnitType

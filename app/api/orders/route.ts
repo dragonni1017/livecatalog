@@ -3,11 +3,11 @@ import { getAdminClient } from '@/lib/supabase'
 import { getSessionUser } from '@/lib/auth-server'
 import { validateOrderInput, validateOrderMinimum } from '@/lib/order-validation'
 import { notifyReps, notifyCustomer } from '@/lib/order-emails'
-import { isSignedInAsOrderEmail } from '@/lib/order-rules'
+import { isSignedInAsOrderEmail, tierLabel, usesCasePrice } from '@/lib/order-rules'
 import { buildLineItems, insertOrder, saveBackorders } from '@/lib/order-submission'
 import { autoAssignOrder } from '@/lib/order-auto-assign'
 import { TIER_COOKIE } from '@/lib/rep-tier-shared'
-import { resolveCustomerPricing } from '@/lib/customer-pricing'
+import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing'
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
 import { estimateSalesTax, loadTaxInputs, taxColumns } from '@/lib/sales-tax'
 import { todayPacific } from '@/lib/collections'
@@ -55,6 +55,8 @@ export async function POST(request: NextRequest) {
     // TierSwitcher's display-only cookie, but re-verified here against the
     // actual session and price_tiers table, never trusted from the client.
     let discountPct = 0
+    // The tier's case_multiplier (migration 0084): prices from the case price.
+    let caseMultiplier: number | null = null
     let repUserId: string | null = null
     let appliedTierCode: string | null = null
 
@@ -65,11 +67,12 @@ export async function POST(request: NextRequest) {
       if (tierCode) {
         const { data: tier } = await db
           .from('price_tiers')
-          .select('code, discount_percent, active')
+          .select('code, discount_percent, case_multiplier, active')
           .eq('code', tierCode)
           .maybeSingle()
         if (tier?.active) {
           discountPct = Number(tier.discount_percent)
+          caseMultiplier = caseMultiplierOf(tier)
           repUserId = sessionUser!.id
           appliedTierCode = tier.code
           // Attribution comes from the verified session, not client input.
@@ -95,6 +98,7 @@ export async function POST(request: NextRequest) {
       // Same rule as the cart preview and priced price lists (lib/customer-pricing.ts).
       const pricing = await resolveCustomerPricing(db, orderEmail)
       discountPct = pricing.discountPct
+      caseMultiplier = pricing.caseMultiplier
       if (pricing.tierCode) appliedTierCode = pricing.tierCode
     }
 
@@ -135,8 +139,15 @@ export async function POST(request: NextRequest) {
       eligible = loaded.eligible
     }
     const pricing = priceWithPromotion(
-      lineItems.map((li) => ({ product_id: li.product_id, base_total_cents: li.line_total_cents, overridden: overriddenProductIds.has(li.product_id) })),
-      { tierPct: discountPct, promo: promoArg, eligible: eligible ? (id) => eligible!.has(id) : undefined },
+      lineItems.map((li) => ({
+        product_id: li.product_id,
+        base_total_cents: li.line_total_cents,
+        overridden: overriddenProductIds.has(li.product_id),
+        unit_price_cents: li.unit_price_cents,
+        qty: li.qty,
+        case_price_cents: li.case_price_cents,
+      })),
+      { tierPct: discountPct, caseMultiplier, promo: promoArg, eligible: eligible ? (id) => eligible!.has(id) : undefined },
     )
     lineItems.forEach((li, i) => {
       li.line_total_cents = pricing.totals[i]
@@ -225,7 +236,14 @@ export async function POST(request: NextRequest) {
       .is('order_placed_at', null)
 
     await Promise.allSettled([
-      notifyReps({ referenceCode, contact, lineItems, subtotalCents, outOfStock, discountPct, tax: taxColumns(tax) }),
+      notifyReps({
+        referenceCode, contact, lineItems, subtotalCents, outOfStock, discountPct,
+        // A case-priced tier isn't a flat percent, so say which tier priced it.
+        pricingNote: caseMultiplier && appliedTierCode && lineItems.some((li) => usesCasePrice({ discountPct, caseMultiplier }, li.case_price_cents))
+          ? `${tierLabel(appliedTierCode)} tier pricing applied`
+          : undefined,
+        tax: taxColumns(tax),
+      }),
       notifyCustomer({ referenceCode, accessToken, contact, lineItems, subtotalCents, tax: taxColumns(tax) }),
       // Owner for follow-up (docs/ORDER-FOLLOW-UP-PLAN.md part 2). Catches its own errors.
       autoAssignOrder(db, orderId),

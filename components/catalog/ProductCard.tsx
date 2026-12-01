@@ -102,7 +102,7 @@ export default async function ProductCard({ product }: ProductCardProps) {
         <div className="mt-auto flex items-center justify-between pt-2">
           <div>
             {settings.show_price_listing && (
-              <ProductCardPrice priceCents={product.price_cents} tiers={tiers} />
+              <ProductCardPrice priceCents={product.price_cents} caseCents={product.case_price_cents} tiers={tiers} />
             )}
           </div>
           {settings.show_stock_listing && <StockBadge qty={product.stock_qty} />}
@@ -114,6 +114,7 @@ export default async function ProductCard({ product }: ProductCardProps) {
               sku: product.sku,
               name: displayName,
               priceCents: product.price_cents,
+              caseCents: product.case_price_cents,
               imageUrl: product.image_url,
               stockQty: product.stock_qty,
             }}

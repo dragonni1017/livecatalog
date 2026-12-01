@@ -99,6 +99,66 @@ export function applyTierDiscount(cents: number, discountPercent: number): numbe
   return roundCentsToQuarter(adjusted)
 }
 
+// ── Case-price tiers (decided 2026-12-01, migration 0084) ──────────────────
+// The QuickBooks price is the CASE price (products.case_price_cents). A tier
+// with a case_multiplier prices from it: case x multiplier, rounded UP to the
+// nickel (Distribution Chain x1.1, Wholesale x1.2, Exclusive x1.5). Retail is
+// case x2 rounded UP to the quarter, .75 allowed. A product with no case
+// price, or a tier with no multiplier, falls back to the old percent off
+// retail (applyTierDiscount), so nothing changes until case prices load.
+
+/** Rounds cents UP to the next multiple of `step` (5 = nickel, 25 = quarter). */
+export function roundCentsUpTo(cents: number, step: number): number {
+  // The small tolerance absorbs float noise (100 x 1.1 = 110.00000000000001),
+  // which would otherwise round a clean price up a whole step.
+  return Math.ceil(cents / step - 1e-6) * step
+}
+
+export function caseTierUnitCents(caseCents: number, multiplier: number): number {
+  return roundCentsUpTo(caseCents * multiplier, 5)
+}
+
+/** Retail from the case price: x2, up to the quarter. */
+export function retailFromCaseCents(caseCents: number): number {
+  return roundCentsUpTo(caseCents * 2, 25)
+}
+
+/** How a tier (or a customer's flat discount) prices a product. */
+export interface TierRule {
+  discountPct: number
+  /** price_tiers.case_multiplier; null/absent = percent-off-retail only. */
+  caseMultiplier?: number | null
+}
+
+export const NO_TIER: TierRule = { discountPct: 0, caseMultiplier: null }
+
+/** True when this rule prices from the case price for this product. */
+export function usesCasePrice(rule: TierRule, caseCents: number | null | undefined): boolean {
+  return Number(rule.caseMultiplier) > 0 && Number(caseCents) > 0
+}
+
+/**
+ * One unit at a tier. From the case price when both exist, never above the
+ * retail price it's given (a tier never costs more than retail); otherwise the
+ * percent off retail, as before.
+ */
+export function tierUnitPriceCents(priceCents: number, caseCents: number | null | undefined, rule: TierRule): number {
+  if (usesCasePrice(rule, caseCents)) return Math.min(priceCents, caseTierUnitCents(Number(caseCents), Number(rule.caseMultiplier)))
+  return applyTierDiscount(priceCents, rule.discountPct)
+}
+
+/** "case +20%" for a case-priced tier, else formatTierAdjustment's "50% off". */
+export function formatTierRule(rule: TierRule): string {
+  const m = Number(rule.caseMultiplier)
+  if (m > 0) return `case +${Math.round((m - 1) * 1000) / 10}%`
+  return formatTierAdjustment(rule.discountPct)
+}
+
+/** Is a tier price in effect (for the struck-through retail price)? */
+export function tierApplies(rule: TierRule, caseCents: number | null | undefined): boolean {
+  return usesCasePrice(rule, caseCents) || rule.discountPct > 0
+}
+
 // price_tiers.code ('distribution_chain') -> display label ('Distribution Chain').
 export function tierLabel(code: string): string {
   return code
