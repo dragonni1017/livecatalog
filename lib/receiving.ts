@@ -8,8 +8,8 @@
  * stranded — the gap that made receiving two half-workflows instead of one.
  */
 
-import { roundCentsToQuarterSkip75 } from './order-rules'
-import { packSpecConvention, parseProductName } from './product-naming'
+import { roundCentsToQuarterSkip75 } from './order-rules.ts'
+import { packSpecConvention, parseProductName } from './product-naming.ts'
 
 export interface ReceivingLine {
   match_status: string
