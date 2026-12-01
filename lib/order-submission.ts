@@ -22,6 +22,9 @@ export interface LineItem {
   // the rep confirms timing. Saved to order_items.backorder_qty by
   // saveBackorders() -- submit_order() ignores this key.
   backorder_qty: number
+  // products.case_price_cents, for case-price tiers (lib/order-rules.ts
+  // tierUnitPriceCents). submit_order() ignores this key too.
+  case_price_cents?: number | null
 }
 
 /** Units of a line not covered by stock (negative stock counts as none). */
@@ -39,7 +42,7 @@ export async function buildLineItems(
 ): Promise<{ lineItems: LineItem[]; outOfStock: string[]; error?: undefined } | { error: string }> {
   const { data: products, error: prodErr } = await db
     .from('products')
-    .select('id, sku, name, price_cents, stock_qty, is_active, manually_hidden, volume_tiers')
+    .select('id, sku, name, price_cents, case_price_cents, stock_qty, is_active, manually_hidden, volume_tiers')
     .in('id', items.map((i) => i.productId))
 
   if (prodErr) {
@@ -73,6 +76,7 @@ export async function buildLineItems(
       unit_price_cents: unitPrice, qty: item.qty,
       line_total_cents: unitPrice * item.qty,
       backorder_qty: backorder,
+      case_price_cents: p.case_price_cents ?? null,
     })
   }
 

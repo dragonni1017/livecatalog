@@ -21,7 +21,7 @@ export const getActivePriceTiers = cache(async (): Promise<PriceTier[]> => {
   const db = getAdminClient()
   const { data } = await db
     .from('price_tiers')
-    .select('code, label, discount_percent')
+    .select('code, label, discount_percent, case_multiplier')
     .eq('active', true)
     .order('display_order')
   return (data ?? []) as PriceTier[]

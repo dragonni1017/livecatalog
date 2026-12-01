@@ -1,5 +1,5 @@
 import type { getAdminClient } from '@/lib/supabase'
-import { applyTierDiscount, formatPriceCents } from '@/lib/order-rules'
+import { applyTierDiscount, formatPriceCents, tierUnitPriceCents, usesCasePrice, type TierRule } from '@/lib/order-rules'
 import { todayPacific } from '@/lib/collections'
 
 // Promo codes (migration 0064). One rule, used by the cart preview
@@ -53,6 +53,21 @@ export interface PricedLine {
   base_total_cents: number
   /** True when a rep set this line's price by hand. */
   overridden?: boolean
+  /** For case-price tiers (lib/order-rules.ts tierUnitPriceCents): unit price, qty, case price. */
+  unit_price_cents?: number
+  qty?: number
+  case_price_cents?: number | null
+}
+
+/** A line at tier/customer pricing, before any code. */
+function tierLineTotal(l: PricedLine, rule: TierRule): number {
+  if (l.overridden) return l.base_total_cents
+  // Case-price tiers price per unit (x qty, nothing rounded on the total).
+  if (l.unit_price_cents != null && l.qty != null && usesCasePrice(rule, l.case_price_cents)) {
+    return Math.min(l.base_total_cents, tierUnitPriceCents(l.unit_price_cents, l.case_price_cents, rule) * l.qty)
+  }
+  // Same condition the order route always used: only a positive tier discounts.
+  return rule.discountPct > 0 ? applyTierDiscount(l.base_total_cents, rule.discountPct) : l.base_total_cents
 }
 
 export interface PromoPricing {
@@ -69,10 +84,16 @@ export interface PromoPricing {
 /** Pure: tier pricing, then the better-of comparison with the code. */
 export function priceWithPromotion(
   lines: PricedLine[],
-  opts: { tierPct: number; promo?: Pick<Promotion, 'code' | 'percent_off' | 'min_subtotal_cents'> | null; eligible?: (productId: string) => boolean },
+  opts: {
+    tierPct: number
+    /** The tier's case_multiplier, when it prices from the case price. */
+    caseMultiplier?: number | null
+    promo?: Pick<Promotion, 'code' | 'percent_off' | 'min_subtotal_cents'> | null
+    eligible?: (productId: string) => boolean
+  },
 ): PromoPricing {
-  // Same condition the order route always used: only a positive tier discounts.
-  const tierTotals = lines.map((l) => (l.overridden || !(opts.tierPct > 0) ? l.base_total_cents : applyTierDiscount(l.base_total_cents, opts.tierPct)))
+  const rule: TierRule = { discountPct: opts.tierPct, caseMultiplier: opts.caseMultiplier ?? null }
+  const tierTotals = lines.map((l) => tierLineTotal(l, rule))
   const subtotalBeforeCents = tierTotals.reduce((a, b) => a + b, 0)
   const promo = opts.promo
   if (!promo) return { totals: tierTotals, subtotalBeforeCents, promoDiscountCents: 0, applied: false }

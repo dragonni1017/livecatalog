@@ -15,4 +15,6 @@ export interface PriceTier {
   code: string
   label: string
   discount_percent: number
+  /** Migration 0084: prices from the product's case price when set. */
+  case_multiplier?: number | string | null
 }

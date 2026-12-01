@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { getSessionUser } from '@/lib/auth-server'
 import { getAdminClient } from '@/lib/supabase'
-import { formatTierAdjustment } from '@/lib/order-rules'
+import { formatTierRule } from '@/lib/order-rules'
+import { caseMultiplierOf } from '@/lib/customer-pricing'
 import SignOutButton from '@/components/rep/SignOutButton'
 
 export const dynamic = 'force-dynamic'
@@ -16,7 +17,7 @@ export default async function RepHomePage() {
   const db = getAdminClient()
   const { data: tiers } = await db
     .from('price_tiers')
-    .select('code, label, discount_percent, active')
+    .select('code, label, discount_percent, case_multiplier, active')
     .order('display_order')
 
   return (
@@ -65,7 +66,7 @@ export default async function RepHomePage() {
             <thead>
               <tr className="border-b border-gray-100 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                 <th className="py-2">Tier</th>
-                <th className="py-2 text-right">Discount</th>
+                <th className="py-2 text-right">Price</th>
                 <th className="py-2 text-right">Status</th>
               </tr>
             </thead>
@@ -74,7 +75,7 @@ export default async function RepHomePage() {
                 <tr key={t.code}>
                   <td className="py-2 text-gray-900">{t.label}</td>
                   <td className="py-2 text-right tabular-nums text-gray-700">
-                    {formatTierAdjustment(t.discount_percent)}
+                    {formatTierRule({ discountPct: Number(t.discount_percent), caseMultiplier: caseMultiplierOf(t) })}
                   </td>
                   <td className="py-2 text-right">
                     {t.active ? (

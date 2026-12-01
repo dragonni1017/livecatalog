@@ -46,6 +46,8 @@ export async function notifyReps(args: {
   subtotalCents: number
   outOfStock: string[]
   discountPct?: number
+  /** Replaces the "N% discount" note when the tier priced from case prices (migration 0084). */
+  pricingNote?: string
   /** Estimated sales tax snapshot (lib/sales-tax.ts taxColumns). */
   tax?: OrderTaxFields
 }): Promise<void> {
@@ -55,7 +57,7 @@ export async function notifyReps(args: {
     return
   }
 
-  const { referenceCode, contact, lineItems, subtotalCents, outOfStock, discountPct, tax } = args
+  const { referenceCode, contact, lineItems, subtotalCents, outOfStock, discountPct, pricingNote, tax } = args
   const who = contact.company?.trim() || contact.name.trim()
   const subject = `New order request ${referenceCode} — ${who} (${formatPriceCents(subtotalCents)})`
 
@@ -77,7 +79,7 @@ export async function notifyReps(args: {
     `  CC:      ${cc || '—'}\n\n` +
     `Items\n${itemLines}\n\n` +
     `Subtotal: ${formatPriceCents(subtotalCents)}` +
-    (discountPct ? ` (${discountPct}% customer discount applied)` : '') +
+    (pricingNote ? ` (${pricingNote})` : discountPct ? ` (${discountPct}% customer discount applied)` : '') +
     `\n` +
     taxBlock(tax, subtotalCents, 'estimate only; QuickBooks charges the real tax') +
     `\n` +

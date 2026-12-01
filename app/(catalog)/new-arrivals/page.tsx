@@ -20,7 +20,7 @@ function arrivedSince(sinceMs: number, showAll: boolean) {
   let query = supabase
     .from('products')
     .select(
-      'id, sku, barcode, name, description, price_cents, category_id, image_url, stock_qty, is_active, manually_hidden, created_at, updated_at, category:categories!products_category_id_fkey(id, name, slug, display_order)',
+      'id, sku, barcode, name, description, price_cents, case_price_cents, category_id, image_url, stock_qty, is_active, manually_hidden, created_at, updated_at, category:categories!products_category_id_fkey(id, name, slug, display_order)',
     )
   // An admin's "show all products" view keeps hidden and inactive ones.
   if (!showAll) query = query.eq('is_active', true).eq('manually_hidden', false)

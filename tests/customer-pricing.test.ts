@@ -10,6 +10,7 @@ describe('pickCustomerPricing (the one rule for order, cart and price list)', ()
   it('uses an active assigned tier', () => {
     expect(pickCustomerPricing({ discount_percent: 0, price_tier_code: 'wholesale' }, wholesale)).toEqual({
       discountPct: 50,
+      caseMultiplier: null,
       tierCode: 'wholesale',
       tierLabel: 'Wholesale',
     })
@@ -18,7 +19,7 @@ describe('pickCustomerPricing (the one rule for order, cart and price list)', ()
     expect(pickCustomerPricing({ discount_percent: 10, price_tier_code: 'wholesale' }, wholesale).discountPct).toBe(50)
   })
   it('falls back to the flat discount when the tier is inactive or missing', () => {
-    expect(pickCustomerPricing({ discount_percent: '12.5', price_tier_code: 'base' }, base)).toEqual({ discountPct: 12.5, tierCode: null, tierLabel: null })
+    expect(pickCustomerPricing({ discount_percent: '12.5', price_tier_code: 'base' }, base)).toEqual({ discountPct: 12.5, caseMultiplier: null, tierCode: null, tierLabel: null })
     expect(pickCustomerPricing({ discount_percent: 7, price_tier_code: 'gone' }, null).discountPct).toBe(7)
   })
   it("ignores a tier row that isn't the customer's assigned tier", () => {
@@ -83,18 +84,18 @@ describe('resolveCustomerPricing', () => {
 
 describe('resolvePriceScope', () => {
   it('catalog by default', async () => {
-    expect(await resolvePriceScope(db, undefined)).toEqual({ discountPct: 0, label: null })
+    expect(await resolvePriceScope(db, undefined)).toEqual({ discountPct: 0, caseMultiplier: null, label: null })
   })
   it('an active tier', async () => {
-    expect(await resolvePriceScope(db, 'tier:exclusive')).toEqual({ discountPct: 38, label: 'Exclusive tier, 38% off' })
+    expect(await resolvePriceScope(db, 'tier:exclusive')).toEqual({ discountPct: 38, caseMultiplier: null, label: 'Exclusive tier, 38% off' })
   })
   it('an inactive or unknown tier falls back to catalog price', async () => {
     expect((await resolvePriceScope(db, 'tier:base')).discountPct).toBe(0)
     expect((await resolvePriceScope(db, 'tier:nope')).discountPct).toBe(0)
   })
   it("a customer gets exactly their own pricing, named in the header", async () => {
-    expect(await resolvePriceScope(db, `customer:${CUST_TIER}`)).toEqual({ discountPct: 50, label: 'Acme Florist (Wholesale tier, 50% off)' })
-    expect(await resolvePriceScope(db, `customer:${CUST_FLAT}`)).toEqual({ discountPct: 15, label: 'Flat Co (15% off)' })
+    expect(await resolvePriceScope(db, `customer:${CUST_TIER}`)).toEqual({ discountPct: 50, caseMultiplier: null, label: 'Acme Florist (Wholesale tier, 50% off)' })
+    expect(await resolvePriceScope(db, `customer:${CUST_FLAT}`)).toEqual({ discountPct: 15, caseMultiplier: null, label: 'Flat Co (15% off)' })
   })
   it('the price shown equals what an order would charge', async () => {
     const scope = await resolvePriceScope(db, `customer:${CUST_TIER}`)

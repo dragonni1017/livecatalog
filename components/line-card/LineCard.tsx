@@ -5,7 +5,7 @@ import PrintButton from '@/components/admin/PrintButton'
 import type { Category } from '@/lib/types'
 import { resolveCategorySlug } from '@/lib/category-slugs'
 import { MAX_LINE_CARD_SKUS as MAX_SKUS, parseSkuList, splitPackSpec } from '@/lib/line-card'
-import { applyTierDiscount } from '@/lib/order-rules'
+import { tierUnitPriceCents } from '@/lib/order-rules'
 import { loadPriceOptions, resolvePriceScope } from '@/lib/price-scope'
 import { qrProductUrl, qrPath } from '@/lib/qr'
 import { loadCollectionProductIds } from '@/lib/collections'
@@ -30,6 +30,7 @@ interface CardProduct {
   sku: string
   name: string
   price_cents: number
+  case_price_cents: number | null
   stock_qty: number
   image_url: string | null
   image_urls: string[] | null
@@ -67,7 +68,7 @@ function ProductQr({ productId }: { productId: string }) {
   )
 }
 
-const SELECT = 'id, sku, name, price_cents, stock_qty, image_url, image_urls, category_id'
+const SELECT = 'id, sku, name, price_cents, case_price_cents, stock_qty, image_url, image_urls, category_id'
 
 async function loadProducts(categoryIds: string[], skus: string[], inStockOnly: boolean): Promise<CardProduct[]> {
   const db = getAdminClient()
@@ -148,8 +149,8 @@ export default async function LineCard({
     resolvePriceScope(db, priceParam),
     loadPriceOptions(db),
   ])
-  // Same per-unit math as an order (applyTierDiscount, quarter-rounded).
-  const unitPrice = (cents: number) => applyTierDiscount(cents, priceScope.discountPct)
+  // Same per-unit math as an order (tierUnitPriceCents).
+  const unitPrice = (p: CardProduct) => tierUnitPriceCents(p.price_cents, p.case_price_cents, priceScope)
   const notFound = skus.length > 0
     ? skus.filter((s) => !products.some((p) => p.sku.toUpperCase() === s.toUpperCase()))
     : []
@@ -324,7 +325,7 @@ export default async function LineCard({
                       <div className="mt-auto flex items-end justify-between gap-2 pt-1">
                         <div className={showQr ? 'flex flex-col' : 'contents'}>
                           <span className="font-mono text-[10px] text-gray-500">{p.sku}</span>
-                          {!hidePrices && <span className="text-sm font-bold">{formatPrice(unitPrice(p.price_cents))}</span>}
+                          {!hidePrices && <span className="text-sm font-bold">{formatPrice(unitPrice(p))}</span>}
                         </div>
                         {showQr && <ProductQr productId={p.id} />}
                       </div>

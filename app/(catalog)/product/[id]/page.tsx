@@ -239,7 +239,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             )}
 
             {settings.show_price_detail && (
-              <ProductDetailPrice priceCents={product.price_cents} volumeTiers={product.volume_tiers} tiers={tiers} />
+              <ProductDetailPrice priceCents={product.price_cents} caseCents={product.case_price_cents} volumeTiers={product.volume_tiers} tiers={tiers} />
             )}
 
             {settings.show_stock_detail && (
@@ -262,6 +262,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 sku: product.sku,
                 name: displayName,
                 priceCents: product.price_cents,
+                caseCents: product.case_price_cents,
                 imageUrl: product.image_url,
                 stockQty: product.stock_qty,
               }}
