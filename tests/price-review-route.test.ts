@@ -134,3 +134,34 @@ describe('skip / reopen', () => {
     expect(db.tables.price_review_items[0].status).toBe('pending')
   })
 })
+
+// The two kinds of row in the 2026-12-01 QuickBooks batch: a new product
+// created hidden at $0 (awaiting_price), and a shown product whose price is
+// held from an earlier review.
+describe('approve: new product at $0, and a shown product with a held price', () => {
+  it('a new $0 product gets its price and hold, stays hidden and lands in Ready to show', async () => {
+    const { isReadyToShow } = await import('../lib/needs-pricing')
+    db.tables.products[0] = { id: 'p1', sku: 'T642303', name: 'Man Beer Mug', price_cents: 0, held_price_cents: null, is_active: true, manually_hidden: true, awaiting_price: true }
+    const res = await call({ id: 'r1', action: 'approve', cents: 1550 })
+    expect(res.status).toBe(200)
+    const p = db.tables.products[0]
+    expect(p).toMatchObject({ price_cents: 1550, held_price_cents: 1550, manually_hidden: true, awaiting_price: true })
+    expect(db.tables.audit_log[0]).toMatchObject({ action: 'product_price_held', old_value: '0', new_value: '1550' })
+    // Approving prices it; showing it is the separate Cleanup "Ready to show" step.
+    expect(isReadyToShow(p as never, new Set())).toBe(true)
+  })
+
+  it('a shown product with a held price moves to the new price and stays shown', async () => {
+    db.tables.products[0] = { id: 'p1', sku: 'T642212', name: 'Barrel Shaped Cups', price_cents: 1450, held_price_cents: 1450, is_active: true, manually_hidden: false, awaiting_price: false }
+    const res = await call({ id: 'r1', action: 'approve', cents: 1550 })
+    expect(res.status).toBe(200)
+    expect(db.tables.products[0]).toMatchObject({ price_cents: 1550, held_price_cents: 1550, manually_hidden: false })
+    expect(db.tables.audit_log[0]).toMatchObject({ old_value: '1450', new_value: '1550' })
+  })
+
+  it('refuses a price off the grid (.75) without writing', async () => {
+    const res = await call({ id: 'r1', action: 'approve', cents: 675 })
+    expect(res.status).toBe(400)
+    expect(db.log).toEqual([])
+  })
+})
