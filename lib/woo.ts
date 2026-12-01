@@ -162,6 +162,42 @@ export async function updateWooProductName(
   return { ok: true, name: decodeWooName(String(JSON.parse(body).name ?? '')) }
 }
 
+/**
+ * Every product's id, SKU, status and price, for the show/hide job
+ * (lib/woo-visibility.ts). status=any so drafts are included. Throws on any
+ * failed page: a partial list must never be planned against.
+ */
+export async function listWooProductStatuses(): Promise<{ id: number; sku: string; status: string; price: string }[]> {
+  const out: { id: number; sku: string; status: string; price: string }[] = []
+  for (let page = 1; ; page++) {
+    const res = await wooFetch(`/wp-json/wc/v3/products?status=any&per_page=100&page=${page}&_fields=id,sku,status,price`)
+    if (!res.ok) throw new Error(`Woo HTTP ${res.status} listing products (page ${page})`)
+    const batch: { id: number; sku: string; status: string; price: string }[] = await res.json()
+    out.push(...batch)
+    if (page >= Number(res.headers.get('x-wp-totalpages') ?? 1) || batch.length === 0) break
+  }
+  return out
+}
+
+/**
+ * Sets product statuses (publish/draft) through the batch endpoint, 100 per
+ * call. Returns, per id, the status WooCommerce echoes back or the error.
+ */
+export async function setWooProductStatuses(updates: { id: number; status: 'publish' | 'draft' }[]): Promise<Map<number, { status?: string; error?: string }>> {
+  const result = new Map<number, { status?: string; error?: string }>()
+  for (let i = 0; i < updates.length; i += 100) {
+    const chunk = updates.slice(i, i + 100)
+    const res = await wooFetch('/wp-json/wc/v3/products/batch', { method: 'POST', body: JSON.stringify({ update: chunk }) })
+    if (!res.ok) {
+      for (const u of chunk) result.set(u.id, { error: `HTTP ${res.status}` })
+      continue
+    }
+    const body = await res.json()
+    for (const u of body.update ?? []) result.set(u.id, u.error ? { error: String(u.error.message ?? u.error.code) } : { status: u.status })
+  }
+  return result
+}
+
 export async function updateWooCustomerRole(wooCustomerId: number, roleSlug: string): Promise<WooCustomer> {
   const res = await wooFetch(`/wp-json/wc/v3/customers/${wooCustomerId}`, {
     method: 'PUT',
