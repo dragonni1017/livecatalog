@@ -45,8 +45,11 @@ const DISPLAY_PAGE_SIZE = 100
 // medians (lib/price-check.ts). Nor is 'small-photo': image sizes live in
 // Cloudinary, not the database (lib/photo-size.ts), so they're fetched only
 // when that tab is open.
-type CleanupTab = CleanupIssue | 'small-photo' | 'pricing' | 'case-price'
+// 'all' lists every product with any issue below (except small-photo, which
+// needs the Cloudinary calls), one chip per issue linking to its tab.
+type CleanupTab = CleanupIssue | 'small-photo' | 'pricing' | 'case-price' | 'all'
 const CLEANUP_TABS: CleanupTab[] = [
+  'all',
   'photo',
   'small-photo',
   ...CLEANUP_ISSUES.filter((i) => i !== 'photo'),
@@ -55,6 +58,7 @@ const CLEANUP_TABS: CleanupTab[] = [
 ]
 
 const TAB_LABELS: Record<CleanupTab, string> = {
+  all: 'All issues',
   photo: 'Needs photo',
   'small-photo': 'Photo too small',
   name: 'Name not to standard',
@@ -195,6 +199,7 @@ export default async function AdminCleanupPage({
     description: 0,
     pricing: 0,
     'case-price': casePriceById.size,
+    all: 0,
   }
   for (const flags of flagsById.values()) {
     for (const key of CLEANUP_ISSUES) if (flags[key]) counts[key] = (counts[key] ?? 0) + 1
@@ -226,6 +231,20 @@ export default async function AdminCleanupPage({
         (a.sku ?? '').localeCompare(b.sku ?? ''),
     )
   counts.pricing = readyAll.length + unpricedAll.length
+
+  // All issues: every tab a product appears on (small-photo aside), so one
+  // list shows everything left to do. Only "Needs pricing" stops a product
+  // from going live: the storefront and an order both refuse a $0 product
+  // (lib/order-submission.ts), and the "ready to show" half is priced but
+  // still hidden. Photo, name, category, description and case price are
+  // quality fixes; a product can be shown without them.
+  const pricingIds = new Set([...readyAll, ...unpricedAll].map((r) => r.id))
+  const issuesOf = (row: CleanupDbRow): CleanupTab[] => [
+    ...(pricingIds.has(row.id) ? (['pricing'] as CleanupTab[]) : []),
+    ...CLEANUP_ISSUES.filter((k) => flagsById.get(row.id)?.[k]),
+    ...(casePriceById.has(row.id) ? (['case-price'] as CleanupTab[]) : []),
+  ]
+  counts.all = activeRows.filter((r) => issuesOf(r).length > 0).length
 
   let readyRows: ReadyRow[] = []
   let unpricedRows: UnpricedRow[] = []
@@ -268,7 +287,9 @@ export default async function AdminCleanupPage({
 
   const filtered = activeRows.filter((row) => {
     if (issue === 'pricing') return false
-    if (issue === 'small-photo') {
+    if (issue === 'all') {
+      if (issuesOf(row).length === 0) return false
+    } else if (issue === 'small-photo') {
       if (!smallPhotoById?.has(row.id)) return false
     } else if (issue === 'case-price' ? !casePriceById.has(row.id) : !flagsById.get(row.id)?.[issue]) return false
     if (visibility === 'visible' && row.manually_hidden !== false) return false
@@ -382,6 +403,16 @@ export default async function AdminCleanupPage({
           </span>
         </form>
 
+        {issue === 'all' && (
+          <p className="mb-4 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
+            Every product with something left to fix, most stock first. Click a chip to fix that issue on its own
+            tab. Only <span className="font-medium text-red-700">Needs pricing</span> keeps a product off the
+            storefront; the rest (photo, name, category, description, case price) make it better but don&apos;t
+            stop it going live. To put a hidden product on the storefront, use{' '}
+            <Link href="/admin/show-review" className="underline">Show these?</Link> or Show on its product page.
+          </p>
+        )}
+
         {issue === 'small-photo' && (
           <p
             className={`mb-4 rounded-lg border px-4 py-3 text-sm ${
@@ -435,7 +466,7 @@ export default async function AdminCleanupPage({
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3 text-right">Stock</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">{issue === 'photo' || issue === 'small-photo' ? 'Photo' : 'Fix'}</th>
+                  <th className="px-4 py-3">{issue === 'photo' || issue === 'small-photo' ? 'Photo' : issue === 'all' ? 'Needs' : 'Fix'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -470,6 +501,24 @@ export default async function AdminCleanupPage({
                         )}
                       </td>
                       <td className="px-4 py-3">
+                        {issue === 'all' && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {issuesOf(row).map((k) => (
+                              <Link
+                                key={k}
+                                href={`/admin/cleanup?issue=${k}&q=${encodeURIComponent(row.sku ?? row.name)}`}
+                                title={k === 'pricing' ? 'Keeps it off the storefront' : 'Can go live without this'}
+                                className={
+                                  k === 'pricing'
+                                    ? 'rounded border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 hover:bg-red-100'
+                                    : 'rounded border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-100'
+                                }
+                              >
+                                {TAB_LABELS[k]}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                         {issue === 'photo' &&
                           (thumb ? (
                             <div className="flex items-center gap-2">
