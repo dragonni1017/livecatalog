@@ -34,6 +34,8 @@ export default async function AdminDashboard() {
   let caseCountsToReview = 0
   let caseCountsAge: QueueAge | null = null
   let pricesAge: QueueAge | null = null
+  let qbChangesToReview = 0
+  let qbChangesAge: QueueAge | null = null
   const nowIso = new Date().toISOString()
   try {
     const db = getAdminClient()
@@ -93,6 +95,16 @@ export default async function AdminDashboard() {
     if (!reviewError) {
       pricesToReview = reviewRows?.length ?? 0
       pricesAge = queueAge((reviewRows ?? []).map((r) => r.created_at), nowIso)
+    }
+
+    // QuickBooks changes queue (migration 0085). Errors just hide the card.
+    const { data: qbRows, error: qbError } = await db
+      .from('qb_change_review_items')
+      .select('id, detected_at')
+      .eq('status', 'pending')
+    if (!qbError) {
+      qbChangesToReview = qbRows?.length ?? 0
+      qbChangesAge = queueAge((qbRows ?? []).map((r) => r.detected_at), nowIso)
     }
 
 
@@ -227,6 +239,23 @@ export default async function AdminDashboard() {
                 <p className="text-sm text-amber-800 mt-0.5">
                   {pricesToReview} price{pricesToReview === 1 ? '' : 's'} to decide, each with a suggestion
                   <AgeNote age={pricesAge} />
+                </p>
+              </div>
+              <svg className="w-5 h-5 text-amber-400 group-hover:text-amber-600 transition-colors flex-shrink-0 ml-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </Link>
+          )}
+          {qbChangesToReview > 0 && (
+            <Link
+              href="/admin/quickbooks-changes"
+              className="flex items-center justify-between rounded-xl bg-amber-50 border border-amber-200 px-6 py-5 shadow-sm hover:border-amber-400 hover:shadow-md transition-all group"
+            >
+              <div>
+                <h2 className="text-base font-semibold text-amber-900">QuickBooks changes</h2>
+                <p className="text-sm text-amber-800 mt-0.5">
+                  {qbChangesToReview} change{qbChangesToReview === 1 ? '' : 's'} from QuickBooks to review
+                  <AgeNote age={qbChangesAge} />
                 </p>
               </div>
               <svg className="w-5 h-5 text-amber-400 group-hover:text-amber-600 transition-colors flex-shrink-0 ml-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
