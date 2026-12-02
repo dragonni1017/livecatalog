@@ -66,7 +66,7 @@ export function applyAdminProductFilters<Q extends { or: any; in: any; eq: any }
   memberIds: string[] | null,
 ): Q {
   let q = query
-  if (filters.q) q = q.or(`name.ilike.%${filters.q}%,sku.ilike.%${filters.q}%`)
+  if (filters.q) q = q.or(`name.ilike.%${filters.q}%,sku.ilike.%${filters.q}%,barcode.ilike.%${filters.q}%`)
   if (memberIds) q = q.in('id', memberIds.length > 0 ? memberIds : ['__none__'])
   if (filters.visibility === 'hidden') q = q.eq('manually_hidden', true)
   if (filters.visibility === 'visible') q = q.eq('manually_hidden', false)

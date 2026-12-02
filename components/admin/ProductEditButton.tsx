@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import ImageUploadField from './ImageUploadField'
+import SkuBarcodeEditor from './SkuBarcodeEditor'
 import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
 import { useBackdropDismiss } from '@/lib/use-backdrop-dismiss'
 
@@ -19,6 +20,8 @@ const UNIT_TYPE_LABELS: Record<UnitType, string> = {
 
 interface Props {
   id: string
+  sku?: string | null
+  barcode?: string | null
   name: string
   description: string | null
   imageUrl: string | null
@@ -30,7 +33,7 @@ interface Props {
   categories: Category[]
 }
 
-export default function ProductEditButton({ id, name, description, imageUrl, imageUrls = [], volumeTiers = [], priceCents, unitType, categoryIds, categories }: Props) {
+export default function ProductEditButton({ id, sku = null, barcode = null, name, description, imageUrl, imageUrls = [], volumeTiers = [], priceCents, unitType, categoryIds, categories }: Props) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({
@@ -153,6 +156,7 @@ export default function ProductEditButton({ id, name, description, imageUrl, ima
             </p>
 
             <div className="space-y-3">
+              <SkuBarcodeEditor id={id} sku={sku} barcode={barcode} />
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-600">Name</label>
                 <input

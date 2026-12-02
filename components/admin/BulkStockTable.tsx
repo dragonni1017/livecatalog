@@ -15,6 +15,7 @@ interface VolumeTier { min_qty: number; price_cents: number }
 interface Product {
   id: string
   sku: string | null
+  barcode: string | null
   name: string
   description: string | null
   image_url: string | null
@@ -144,7 +145,7 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                 </th>
                 <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Image</th>
                 <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Name</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">SKU</th>
+                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">SKU / Barcode</th>
                 <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Category</th>
                 <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Active</th>
                 <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Stock</th>
@@ -194,7 +195,10 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                       )}
                     </td>
                     <td className="px-4 py-3 text-gray-800 max-w-[220px] truncate">{p.name}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-600">{p.sku || '—'}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-600">
+                      <div>{p.sku || '—'}</div>
+                      <div className="text-gray-400" title="Barcode">{p.barcode || 'no barcode'}</div>
+                    </td>
                     <td className="px-4 py-3 text-xs text-gray-500">
                       {p.categoryIds.length > 0
                         ? p.categoryIds
@@ -222,6 +226,8 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                       <ProductEditButton
                         id={p.id}
+                        sku={p.sku}
+                        barcode={p.barcode}
                         name={p.name}
                         description={p.description}
                         imageUrl={p.image_url}
