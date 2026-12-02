@@ -682,6 +682,22 @@ export async function saveErplyProductBarcode(productId: number, barcode: string
 }
 
 /**
+ * Changes a product's code (the SKU; the sync reads it back as products.sku).
+ * productID + code only. Erply requires codes to be unique, so check first
+ * that no other product has it (getErplyProductByCode). Does NOT verify;
+ * re-read with getErplyProductByCode(newCode).
+ */
+export async function saveErplyProductCode(productId: number, code: string): Promise<void> {
+  assertErplyProductId(productId)
+  if (!code.trim()) throw new Error('Refusing to save an empty SKU.')
+  if (!isConfigured()) {
+    throw new Error('Erply is not configured in this environment. No SKU was written.')
+  }
+  const sessionKey = await getSessionKey()
+  await erplyPost({ request: 'saveProduct', sessionKey, productID: String(productId), code: code.trim() })
+}
+
+/**
  * Archives a product (active 0, status ARCHIVED), e.g. a duplicate created by
  * mistake. Erply keeps the record, so it can be restored in the back office;
  * the sync only walks active products, so the catalog stops seeing it.

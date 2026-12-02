@@ -23,6 +23,7 @@ interface VolumeTier { min_qty: number; price_cents: number }
 interface AdminProduct {
   id: string
   sku: string | null
+  barcode: string | null
   name: string
   description: string | null
   image_url: string | null
@@ -39,7 +40,7 @@ interface AdminProduct {
 }
 
 const PRODUCT_COLUMNS =
-  'id, sku, name, description, image_url, image_urls, is_active, manually_hidden, stock_qty, low_stock_threshold, volume_tiers, price_cents, unit_type, category:categories!products_category_id_fkey(id, name)'
+  'id, sku, barcode, name, description, image_url, image_urls, is_active, manually_hidden, stock_qty, low_stock_threshold, volume_tiers, price_cents, unit_type, category:categories!products_category_id_fkey(id, name)'
 
 export default async function AdminProductsPage({
   searchParams,
