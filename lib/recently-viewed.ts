@@ -39,10 +39,34 @@ export function readRecent(): RecentItem[] {
   }
 }
 
-export function rememberRecent(item: RecentItem): void {
+/** Without one product. Pure. */
+export function removeRecent(list: RecentItem[], id: string): RecentItem[] {
+  return list.filter((x) => x.id !== id)
+}
+
+// The browser's 'storage' event only reaches OTHER tabs; this tells the strip
+// on the same page that the list changed.
+export const RECENT_CHANGED_EVENT = 'recently-viewed-changed'
+
+function save(list: RecentItem[]): void {
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(addRecent(readRecent(), item)))
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list))
+    window.dispatchEvent(new Event(RECENT_CHANGED_EVENT))
   } catch {
     // Private mode / storage blocked: the strip just doesn't appear.
   }
+}
+
+export function rememberRecent(item: RecentItem): void {
+  save(addRecent(readRecent(), item))
+}
+
+/** The visitor removed one product from the strip. */
+export function forgetRecent(id: string): void {
+  save(removeRecent(readRecent(), id))
+}
+
+/** The visitor cleared the strip. */
+export function clearRecent(): void {
+  save([])
 }
