@@ -629,6 +629,49 @@ export async function saveErplyProductName(productId: number, name: string): Pro
   await erplyPost({ request: 'saveProduct', sessionKey, productID: String(productId), name })
 }
 
+// ── Case-price writes (docs/memory/project-case-price-tiers-20261201.md) ─────
+
+/** Erply tier price lists, by price_tiers.code (project-erply-customer-tiers). */
+export const ERPLY_TIER_PRICE_LISTS: Record<string, number> = { wholesale: 7, distribution_chain: 9, exclusive: 10 }
+
+/**
+ * Sets a product's selling (retail) price. `priceWithVAT` ONLY: `price` is not
+ * a saveProduct parameter and `netPrice` reads 0 on this account, and sending
+ * it zeroed all 2,871 prices on 2026-08-04. VAT is 0 here, so this is the
+ * shelf price. Proven live 2026-12-01. Does NOT verify; re-read with
+ * getErplyProductByCode.
+ */
+export async function saveErplyProductPrice(productId: number, dollars: number): Promise<void> {
+  assertErplyProductId(productId)
+  if (!(Number.isFinite(dollars) && dollars > 0)) throw new Error(`Refusing to save price ${dollars}: must be above $0.`)
+  if (!isConfigured()) throw new Error('Erply is not configured in this environment. No price was written.')
+  const sessionKey = await getSessionKey()
+  await erplyPost({ request: 'saveProduct', sessionKey, productID: String(productId), priceWithVAT: dollars.toFixed(2) })
+}
+
+/**
+ * A fixed price for one product on a price list (a PRODUCT rule, which
+ * overrides the list's PRODGROUP "% off": proven live 2026-12-01 with
+ * calculateShoppingCart). Adds the row, or updates it if the product is
+ * already on the list. Throws when Erply reports it didn't add the product.
+ * getProductsInPriceList ignores a productID filter, so a read-back means the
+ * whole list; Erply's itemsNotAddedToPriceList is the check here (0 refused,
+ * 0 wrong on read-back across 7,776 rows on 2026-12-01).
+ */
+export async function saveErplyPriceListPrice(listId: number, productId: number, dollars: number): Promise<void> {
+  assertErplyProductId(productId)
+  if (!(Number.isInteger(listId) && listId > 0)) throw new Error(`Refusing to save: ${listId} is not a price list id.`)
+  if (!(Number.isFinite(dollars) && dollars > 0)) throw new Error(`Refusing to save price ${dollars}: must be above $0.`)
+  if (!isConfigured()) throw new Error('Erply is not configured in this environment. No price was written.')
+  const sessionKey = await getSessionKey()
+  const data = await erplyPost<{ itemsNotAddedToPriceList?: unknown[] }>({
+    request: 'savePriceList', sessionKey, pricelistID: String(listId),
+    type1: 'PRODUCT', id1: String(productId), price1: dollars.toFixed(2),
+  })
+  const notAdded = data.records?.[0]?.itemsNotAddedToPriceList ?? []
+  if (notAdded.length) throw new Error(`Erply did not add product ${productId} to price list ${listId}.`)
+}
+
 /**
  * Moves an existing product to another product group. Same shape as
  * saveErplyProductName: productID plus groupID only, so nothing else on the

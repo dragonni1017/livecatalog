@@ -192,6 +192,20 @@ export default async function QuickBooksSetupPage() {
                 </div>
                 <span className="text-gray-400">&rarr;</span>
               </a>
+
+              <a
+                href="/admin/quickbooks-changes"
+                className="flex items-center justify-between rounded-lg border border-gray-200 px-4 py-3 hover:border-red-300 hover:shadow-sm transition-all"
+              >
+                <div>
+                  <p className="font-semibold text-gray-900">Review QuickBooks changes</p>
+                  <p className="text-gray-500">
+                    Price, description, new and inactive items since the last pull. Approving a price
+                    sets Erply and the catalog from the new case price.
+                  </p>
+                </div>
+                <span className="text-gray-400">&rarr;</span>
+              </a>
             </div>
           )}
         </div>

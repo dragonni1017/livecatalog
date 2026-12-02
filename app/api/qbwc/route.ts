@@ -7,6 +7,7 @@ import { safeEqual } from '@/lib/request-auth'
 import { isQbwcSessionLive } from '@/lib/qbwc-session'
 import { logAudit } from '@/lib/audit'
 import { taxMemoLine } from '@/lib/sales-tax'
+import { autoRequestItemPull, recordQbChanges } from '@/lib/qb-change-capture'
 import {
   buildCustomerAddRq,
   buildCustomerFullQueryRq,
@@ -425,6 +426,10 @@ async function handleSendRequestXML(db: Db, params: any): Promise<string> {
       await setPending(db, ticket, 'customer_full_query', null, null)
       return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildCustomerPullRequest(pull)))
     }
+    // Once a day the item pull requests itself (lib/qb-change-capture.ts), so
+    // QuickBooks price/description changes reach /admin/quickbooks-changes
+    // without anyone pressing the pull button.
+    await autoRequestItemPull(db).catch((e) => console.error('[qbwc] daily item pull request failed:', e))
     const itemPull = await getItemPullState(db)
     if (itemPull && (itemPull.status === 'requested' || itemPull.status === 'in_progress')) {
       if (itemPull.status === 'requested') await updateItemPullState(db, { status: 'in_progress' })
@@ -738,6 +743,18 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
             sales_price: i.salesPrice ?? null,
             is_active: i.isActive ?? null,
             pulled_at: new Date().toISOString(),
+          })
+        }
+
+        // Record what changed BEFORE the upsert overwrites the old values
+        // (/admin/quickbooks-changes). A failure here never stops the pull.
+        try {
+          await recordQbChanges(db, result.items)
+        } catch (e) {
+          console.error('[qbwc] QuickBooks change capture failed:', e)
+          await db.from('audit_log').insert({
+            action: 'qb_change_capture_failed', entity_type: 'qb_item_pull', entity_id: '1', entity_label: 'item pull',
+            new_value: String(e instanceof Error ? e.message : e).slice(0, 500), performed_by: 'qbwc',
           })
         }
 
