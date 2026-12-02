@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addRecent, parseRecent, RECENT_MAX, type RecentItem } from '@/lib/recently-viewed'
+import { addRecent, parseRecent, removeRecent, RECENT_MAX, type RecentItem } from '@/lib/recently-viewed'
 import { departmentPhotos } from '@/lib/category-groups'
 
 const item = (id: string): RecentItem => ({ id, name: `Product ${id}`, image_url: `https://x/${id}.jpg` })
@@ -39,5 +39,15 @@ describe('departmentPhotos', () => {
       cats,
     )
     expect(photos).toEqual({ 'Florals & Gifts': 'https://x/p2.jpg', Toys: 'https://x/p6.jpg' })
+  })
+})
+
+describe('removing from recently viewed', () => {
+  const item = (id: string): RecentItem => ({ id, name: id, image_url: null })
+  it('drops just that product, keeps the order', () => {
+    expect(removeRecent([item('a'), item('b'), item('c')], 'b').map((x) => x.id)).toEqual(['a', 'c'])
+  })
+  it('an id that is not there changes nothing', () => {
+    expect(removeRecent([item('a')], 'z').map((x) => x.id)).toEqual(['a'])
   })
 })
