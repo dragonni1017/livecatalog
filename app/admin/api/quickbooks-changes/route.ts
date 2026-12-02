@@ -85,22 +85,16 @@ export async function POST(request: NextRequest) {
     if (!(caseCents > 0)) return NextResponse.json({ error: 'QuickBooks has no price for it ($0). Skip or flag it.' }, { status: 409 })
     if (!item.product_id) return NextResponse.json({ error: 'No catalog product with this SKU. Skip or flag it.' }, { status: 409 })
 
-    const { data: tiers, error: tErr } = await db.from('price_tiers').select('code, case_multiplier, active')
-    if (tErr) throw tErr
-    const multipliers: Record<string, number> = {}
-    for (const t of (tiers ?? []) as { code: string; case_multiplier: number | string | null; active: boolean }[]) {
-      const m = Number(t.case_multiplier)
-      if (t.active && m > 0) multipliers[t.code] = m
-    }
-    const erply = await import('@/lib/erply')
-    const lists = Object.entries(multipliers).filter(([code]) => erply.ERPLY_TIER_PRICE_LISTS[code])
-    if (!lists.length) return NextResponse.json({ error: 'No case-priced tiers found (migration 0084).' }, { status: 500 })
+    const { loadCaseMultipliers, caseSummary, writeErplyCasePrices } = await import('@/lib/erply-case-pricing')
+    const multipliers = await loadCaseMultipliers(db)
+    if (!Object.keys(multipliers).length) return NextResponse.json({ error: 'No case-priced tiers found (migration 0084).' }, { status: 500 })
     const prices = pricesFromCase(caseCents, multipliers)
 
+    const erply = await import('@/lib/erply')
     const ep = await erply.getErplyProductByCode(item.sku)
     if (!ep) return NextResponse.json({ error: `${item.sku} isn't in Erply (or Erply isn't reachable). Skip or flag it.` }, { status: 409 })
 
-    const summary = `case ${(caseCents / 100).toFixed(2)}, retail ${(prices.retail / 100).toFixed(2)}; ` + lists.map(([code]) => `${code} ${(prices.tiers[code] / 100).toFixed(2)}`).join(', ')
+    const summary = caseSummary(caseCents, multipliers)
     // 1. Audit first: a failure here stops the change (logAudit would swallow it).
     const { error: aErr } = await db.from('audit_log').insert({
       action: 'qb_change_price_approved', entity_type: 'product', entity_id: item.product_id, entity_label: item.sku,
@@ -110,14 +104,9 @@ export async function POST(request: NextRequest) {
     })
     if (aErr) throw aErr
 
-    // 2. Price lists (tiers and retail), then 3. the product price = case.
-    for (const [code] of lists) await erply.saveErplyPriceListPrice(erply.ERPLY_TIER_PRICE_LISTS[code], ep.productId, prices.tiers[code] / 100)
-    await erply.saveErplyPriceListPrice(erply.ERPLY_RETAIL_PRICE_LIST, ep.productId, prices.retail / 100)
-    await erply.saveErplyProductPrice(ep.productId, caseCents / 100)
-    const back = await erply.getErplyProductByCode(item.sku)
-    if (!back || Math.round(Number(back.price) * 100) !== caseCents) {
-      return NextResponse.json({ error: `Erply price reads ${back?.price ?? '?'} after saving the case price ${(caseCents / 100).toFixed(2)}. The price lists were written; check ${item.sku} in Erply.` }, { status: 502 })
-    }
+    // 2. Price lists (tiers and retail), then 3. the product price = case, read back.
+    const written = await writeErplyCasePrices(ep.productId, item.sku, caseCents, multipliers)
+    if (!written.ok) return NextResponse.json({ error: written.error }, { status: 502 })
 
     // 4. Catalog.
     const { data: upd, error: uErr } = await db
