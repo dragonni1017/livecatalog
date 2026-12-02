@@ -3,8 +3,10 @@ import { hasBearerSecret } from '@/lib/request-auth'
 import { isWooConfigured, listWooProductStatuses, setWooProductStatuses } from '@/lib/woo'
 import { capsFromEnv, planVisibility, type CatalogVisibility } from '@/lib/woo-visibility'
 
-// GET /api/cron/woo-visibility   (hourly, from .github/workflows/woo-visibility.yml:
-// Vercel Hobby only allows daily crons)
+// GET /api/cron/woo-visibility   (hourly, from .github/workflows/woo-visibility.yml,
+// plus a daily Vercel cron at 09:30 UTC, vercel.json, after the 08:00 sync: GitHub
+// delays or drops scheduled runs, and none had fired 3 hours after the first
+// deploy on 2026-12-01. Vercel Hobby only allows daily crons.)
 //   ?dry=1   plan only, even when WOO_VISIBILITY_MODE=apply
 //
 // Makes ly-usa.com's published/draft status follow lyusa.app (lib/woo-visibility.ts):

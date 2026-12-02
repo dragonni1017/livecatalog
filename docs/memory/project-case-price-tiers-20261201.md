@@ -34,5 +34,31 @@ at case x2, "Wholesale 50% off" = case x1.0, a 17% cut. So case prices must
 be loaded into the catalog (and Erply's tier price lists made fixed
 per-product prices) BEFORE or WITH the retail push to Erply, never after.
 
+**DONE 2026-12-01/02** (catalog `case_price_cents` loaded for 2,671 via
+`data/load-case-prices-20261201.mts`; Erply via
+`data/erply-case-prices-20261201.mts`): 2,592 PRODUCT rules on each of
+Wholesale (7) / Distribution-Chain (9) / Exclusive (10), retail case x2 on
+2,416, catalog set to match and 335 hand-set holds cleared ("rule wins").
+All read back exactly. Erply facts proven live: a PRODUCT rule (`savePriceList`
+`type#=PRODUCT`, `id#`, `price#`, VAT 0 so price = final) **overrides** the
+list's PRODGROUP %; remove with `deleteProductInPriceList` +
+`priceListProductIDs` (row ids from `getProductsInPriceList`, NOT product ids;
+`removeItemsFromPricelist` errors 1011); check real prices with
+`calculateShoppingCart` (`rows['1'].finalPrice`). savePriceList is slow
+(~10 min per 2,600 rows).
+
+**ly-usa.com prices did NOT follow (2026-12-02).** Erply's Woo app doesn't
+carry price changes (2 of 2,416), and Woo prices match neither Erply nor the
+catalog. A direct push (`data/woo-prices-case-20261202.mts`) went wrong:
+**ly-usa.com shows and charges stored `regular_price` x2.4, and the REST API
+reads the filtered value too** ([[project-woo-price-integration-markup-bug]],
+still unfixed). Storing retail showed retail x2.4 on 2,451 products for ~10
+minutes; reverted by storing old shown / 2.4 (all 2,451 back within 1c, 0
+orders in the window). Woo stored prices are NOT case prices either (25 of
+2,448). Fix belongs to the WordPress team (remove the x2.4 filter), then the
+push script can run (it refuses without `--after-wordpress-filter-removed`).
+Also: Erply price changes made the Woo app re-publish 672 hidden products
+(drafted again by the catch-up); the GitHub hourly schedule had not fired once.
+
 Comparison script: `data/qb-case-price-tiers-compare-20261201.mts` (2,592
 priced; retail -17% median; 334 from $0).
