@@ -1,8 +1,29 @@
 ---
 name: project-woo-price-integration-markup-bug
-description: UPDATED 2026-08-17 -- full-catalog re-check (2,855/2,869 SKUs at exactly 2.400x) confirms Erply->WooCommerce sync itself is clean, bug is WooCommerce-side display/API filtering only; root cause still the Wholesale For WooCommerce plugin's REST_REQUEST paradox (see body); a second team now owns the live WooCommerce/plugin side -- do NOT attempt any live toggle/deactivate test on ly-usa.com from this repo's sessions anymore, read-only diagnostics only
+description: SOLVED 2026-12-02 -- the x2.4 is the must-use plugin "LA USA — Dynamic Tier Pricing" (wp-content/mu-plugins/la-usa-tier-pricing.php, not on the Plugins page); it shows stored price x2.4, so Erply now holds the CASE price. The Aug Wholesale-plugin theory was wrong (tested). There is no second team: the user owns ly-usa.com
 type: project
 ---
+**SOLVED 2026-12-02 (read this first; the August body below is history).**
+- **Cause:** a must-use plugin, **"LA USA — Dynamic Tier Pricing" v1.1.0**,
+  `wp-content/mu-plugins/la-usa-tier-pricing.php`. Must-use plugins load
+  automatically and do NOT appear on the Plugins page (only under Plugins ->
+  "Must-Use"), which is why August never found it. Found via
+  `wc/v3/system_status` -> `dropins_mu_plugins`. Its code was not read (file
+  managers on this WordPress.com Atomic host cannot see `mu-plugins`;
+  `uploads` is hidden too; needs SFTP or WordPress.com support).
+- **Behaviour, measured:** what is shown and charged (front end, Store API,
+  and wc/v3 reads) = stored `regular_price` x2.4. A PUT of 20.00 echoes 20.00
+  but every later read shows 48.00.
+- **Ruled out live (each deactivated by the user, then a save-and-read test):**
+  Wholesale For WooCommerce, NetSuite Integration for WooCommerce,
+  Woocommerce Sale Discount Scheduler. Not the cause.
+- **Decision (user):** ly-usa.com = case x2.4 is fine (more markup online).
+  So Erply holds the case price, the integration sends it, the plugin shows
+  x2.4. See [[project-case-price-tiers-20261201]].
+- **There is no other WordPress team: the user runs ly-usa.com.** The
+  "second team owns it, never toggle" notes below are obsolete; still let the
+  user do live plugin toggles themselves (the harness blocks browser clicks).
+
 
 **Confirmed live 2026-08-12 (read-only checks, no writes):** every priced
 product sampled on ly-usa.com shows `regular_price` = Erply's raw `price`

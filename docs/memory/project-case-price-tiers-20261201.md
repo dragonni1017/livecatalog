@@ -1,6 +1,6 @@
 ---
 name: project-case-price-tiers-20261201
-description: 2026-12-01 user's price rules — QuickBooks price is the CASE price; tiers case x1.1/x1.2/x1.5 up to the nickel, retail case x2 up to the quarter (.75 ok); migration 0084 + tierUnitPriceCents; Erply still to switch
+description: 2026-12-01/02 price model — QuickBooks = CASE price; Erply product price = case; Erply lists Retail 8 x2 (quarter up), Wholesale 7 x1.2, Dist-Chain 9 x1.1, Exclusive 10 x1.5 (nickel up), group rules = markups; lyusa.app retail = case x2; ly-usa.com = case x2.4 via its mu-plugin
 metadata:
   type: project
 ---
@@ -57,8 +57,42 @@ minutes; reverted by storing old shown / 2.4 (all 2,451 back within 1c, 0
 orders in the window). Woo stored prices are NOT case prices either (25 of
 2,448). Fix belongs to the WordPress team (remove the x2.4 filter), then the
 push script can run (it refuses without `--after-wordpress-filter-removed`).
+**2026-12-02 ~17:08-18:30 UTC, second incident:** the OLD Erply->Woo
+integration (woocom.erply.com "Erply To Woocommerce Sync API", config read
+via POST /v2/config/get with sessionKey+clientCode headers; `sync_price:true`)
+DOES push Erply's retail into Woo `regular_price` when a product changes in
+Erply (the 12-02 description seed set it off): 2,669 showed retail x2.4. Fixed
+by storing retail/2.4 (shows within 1c; 0 orders). The user then had the old
+integration switched OFF (`active:false`,
+`data/erply-woo-integration-toggle-20261202.mts --on` to undo) to try
+WooCommerce Integration 2.0. **Any integration with price sync on reproduces
+this until the x2.4 filter is gone.** 2.0 saved but couldn't register order
+webhooks ("shop did not answer"; same shopUnreachable as the old one).
 Also: Erply price changes made the Woo app re-publish 672 hidden products
 (drafted again by the catch-up); the GitHub hourly schedule had not fired once.
 
 Comparison script: `data/qb-case-price-tiers-compare-20261201.mts` (2,592
 priced; retail -17% median; 334 from $0).
+
+**FINAL MODEL, 2026-12-02 ~20:00 UTC (supersedes "Erply price = retail" above).**
+ly-usa.com's x2.4 is a must-use plugin ([[project-woo-price-integration-markup-bug]]),
+so the user chose: **Erply's product price = the CASE price**.
+- Erply lists (all fixed PRODUCT rows, one per priced product): Retail (8)
+  case x2 up to the quarter (POS walk-in = "Retail" group 21), Wholesale (7)
+  x1.2, Distribution-Chain (9) x1.1, Exclusive (10) x1.5, up to the nickel.
+  PRODGROUP rules are now MARKUPS on the case price (8 -100, 7 -20, 9 -10,
+  10 -50; negative discountPercent = markup) as a safety net for new products.
+  Lists/group renamed "base" -> "case" (group 20 "Case price").
+- Products without a QuickBooks price (809): case = old Erply retail / 2.
+- `lib/erply.ts erplyPrices()`: the sync reads Erply's price as the case
+  price -> `case_price_cents`, retail = case x2 up to the quarter (PR #320).
+- QuickBooks changes approval writes Erply price = case, Retail list = x2,
+  tier lists (PR #320).
+- ly-usa.com: WooCommerce Integration 2.0 (old v1 switched OFF,
+  `data/erply-woo-integration-toggle-20261202.mts --on` to revert) with price
+  sync "keep updated" sends the case price; the plugin shows case x2.4 (user
+  OK'd more markup online). 3,309 pushed by Erply, 164 it skipped were set
+  directly (`data/woo-case-prices-stuck-20261202.mts`).
+- Undo the Erply side: `data/erply-case-base-20261202.mts --undo=...-undo-2026-12-02T19-51-56.json`.
+- Every bulk Erply change makes the integration re-publish hidden products;
+  the hourly show/hide job (WOO_VISIBILITY_MAX_DRAFT=1000) cleans that up.
