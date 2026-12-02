@@ -49,12 +49,22 @@ const state = vi.hoisted(() => ({
   inserted: [] as Record<string, unknown>[],
   erply: new Map<string, { productId: number; name: string; barcode: string | null; sku: string }>(),
   erplyCreates: [] as Record<string, unknown>[],
+  erplyPriceWrites: [] as string[],
+  qbItems: [] as Record<string, unknown>[],
+  qbChangeUpdates: [] as Record<string, unknown>[],
 }))
 
 vi.mock('../lib/erply', () => ({
   isConfigured: () => true,
   getErplyProductGroups: async () => [{ id: 33, name: 'Accessories / Keychains' }],
   getErplyProductByCode: async (sku: string) => state.erply.get(sku.toUpperCase()) ?? null,
+  ERPLY_TIER_PRICE_LISTS: { wholesale: 7, distribution_chain: 9, exclusive: 10 },
+  ERPLY_RETAIL_PRICE_LIST: 8,
+  saveErplyPriceListPrice: async (list: number, _id: number, dollars: number) => { state.erplyPriceWrites.push(`list${list}=${dollars.toFixed(2)}`) },
+  saveErplyProductPrice: async (id: number, dollars: number) => {
+    state.erplyPriceWrites.push(`price=${dollars.toFixed(2)}`)
+    for (const p of state.erply.values()) if (p.productId === id) (p as Record<string, unknown>).price = dollars
+  },
   getErplyProductByBarcode: async (bc: string) => [...state.erply.values()].find((p) => p.barcode === bc) ?? null,
   createErplyProduct: async (input: { sku: string; name: string; barcode: string | null }) => {
     state.erplyCreates.push(input)
@@ -71,10 +81,19 @@ vi.mock('../lib/audit', () => ({ logAudit: async () => {} }))
 vi.mock('../lib/supabase', () => {
   const from = (table: string) => {
     let insertRow: Record<string, unknown> | null = null
+    let updateRow: Record<string, unknown> | null = null
     const b: Record<string, unknown> = {
-      select: () => b, order: () => b, range: () => b, single: () => b,
+      select: () => b, order: () => b, range: () => b, single: () => b, eq: () => b, in: () => b, ilike: () => b,
       insert: (r: Record<string, unknown>) => { insertRow = r; return b },
+      update: (r: Record<string, unknown>) => { updateRow = r; return b },
       then: (resolve: (v: unknown) => void) => {
+        if (table === 'audit_log') return resolve({ error: null })
+        if (table === 'price_tiers') return resolve({ data: [
+          { code: 'wholesale', case_multiplier: '1.2', active: true }, { code: 'distribution_chain', case_multiplier: '1.1', active: true },
+          { code: 'exclusive', case_multiplier: '1.5', active: true }, { code: 'retail', case_multiplier: null, active: true },
+        ], error: null })
+        if (table === 'qb_item_directory') return resolve({ data: state.qbItems, error: null })
+        if (table === 'qb_change_review_items') { if (updateRow) state.qbChangeUpdates.push(updateRow); return resolve({ data: [], error: null }) }
         if (table === 'categories') return resolve({ data: [{ id: 'cat-033', name: 'Keychains' }, { id: 'cat-041', name: 'Papers' }], error: null })
         if (insertRow) { state.inserted.push(insertRow); const r = { id: `prod-${state.products.length + 1}`, ...insertRow }; state.products.push(r); return resolve({ data: { id: r.id }, error: null }) }
         return resolve({ data: state.products.map((p) => ({ sku: p.sku, barcode: p.barcode })), error: null })
@@ -93,6 +112,9 @@ beforeEach(() => {
   state.inserted = []
   state.erply = new Map()
   state.erplyCreates = []
+  state.erplyPriceWrites = []
+  state.qbItems = []
+  state.qbChangeUpdates = []
 })
 
 describe('POST /admin/api/new-products/create', () => {
@@ -106,6 +128,23 @@ describe('POST /admin/api/new-products/create', () => {
     })
     // products.id comes from next_product_id() (0080): the route must never send one.
     expect(state.inserted[0]).not.toHaveProperty('id')
+  })
+
+  it('with a QuickBooks case price: priced in Erply (lists, then price = case) and the catalog, still hidden for a photo', async () => {
+    state.qbItems = [{ sales_price: '4.10', is_active: true }]
+    const res = await post([row()])
+    expect(res.status).toBe(200)
+    expect(state.erplyPriceWrites).toEqual(['list7=4.95', 'list9=4.55', 'list10=6.15', 'list8=8.25', 'price=4.10'])
+    expect(state.products[0]).toMatchObject({ price_cents: 825, case_price_cents: 410, awaiting_price: false, manually_hidden: true, needs_photo: true })
+    expect(state.qbChangeUpdates[0]).toMatchObject({ status: 'approved' })
+    expect(((await res.json()) as { results: { message: string }[] }).results[0].message).toContain('Priced: retail $8.25 (case $4.10)')
+  })
+
+  it('no QuickBooks price (or several items share the SKU): created at $0, awaiting a price', async () => {
+    state.qbItems = [{ sales_price: '4.10', is_active: true }, { sales_price: '5.00', is_active: true }]
+    await post([row()])
+    expect(state.erplyPriceWrites).toEqual([])
+    expect(state.products[0]).toMatchObject({ price_cents: 0, case_price_cents: null, awaiting_price: true })
   })
 
   it('creates nothing when any row fails a check (including one already in Erply)', async () => {

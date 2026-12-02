@@ -34,7 +34,16 @@ async function post(body: Record<string, unknown>): Promise<string | null> {
 
 function Effect({ row, multipliers }: { row: ChangeRow; multipliers: Record<string, number> }) {
   if (row.kind !== 'price') {
-    if (row.kind === 'new_item') return <span className="text-xs text-gray-500">Not in the catalog yet? Create it under <a href="/admin/new-products" className="text-red-600 hover:underline">New products</a>. Approve marks it reviewed.</span>
+    if (row.kind === 'new_item') {
+      if (row.product) return <span className="text-xs text-gray-500">Already a product. Mark reviewed.</span>
+      const p = (row.new_case_cents ?? 0) > 0 ? pricesFromCase(row.new_case_cents!, multipliers) : null
+      return (
+        <span className="text-xs text-gray-500">
+          Create opens New products with it filled in: Erply + catalog, hidden for a photo
+          {p ? <>, priced (case {money(row.new_case_cents)}, retail {money(p.retail)})</> : ', at $0 (no QuickBooks price)'}. The row closes once it exists.
+        </span>
+      )
+    }
     return <span className="text-xs text-gray-500">Approve marks it reviewed. Nothing is written.</span>
   }
   if (!row.product) return <span className="text-xs text-amber-700">No catalog product with this SKU.</span>
@@ -102,9 +111,15 @@ function Row({ row, multipliers }: { row: ChangeRow; multipliers: Record<string,
         {open ? (
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <button onClick={() => send('approve')} disabled={busy || (row.kind === 'price' && !canWrite(row))} className={`${btn} bg-green-600 text-white hover:bg-green-700`}>
-                {busy ? '…' : row.kind === 'price' ? 'Approve' : 'Mark reviewed'}
-              </button>
+              {row.kind === 'new_item' && !row.product ? (
+                <a href={`/admin/new-products?skus=${encodeURIComponent(row.sku)}`} className={`${btn} bg-green-600 text-white hover:bg-green-700`}>
+                  Create →
+                </a>
+              ) : (
+                <button onClick={() => send('approve')} disabled={busy || (row.kind === 'price' && !canWrite(row))} className={`${btn} bg-green-600 text-white hover:bg-green-700`}>
+                  {busy ? '…' : row.kind === 'price' ? 'Approve' : 'Mark reviewed'}
+                </button>
+              )}
               <button onClick={() => send('skip')} disabled={busy} className={`${btn} border border-gray-300 bg-white text-gray-600 hover:bg-gray-50`}>Skip</button>
               {row.status === 'pending' && (
                 <button onClick={flag} disabled={busy} className={`${btn} border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100`}>Flag</button>
@@ -203,6 +218,14 @@ export default function QbChangesTable({ rows, multipliers }: { rows: ChangeRow[
           {(Object.keys(KIND_LABEL) as QbChangeKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
         {view === 'pending' && <ApproveAll key={kind} rows={shown} />}
+        {view === 'pending' && (() => {
+          const fresh = shown.filter((r) => r.kind === 'new_item' && !r.product).slice(0, 100)
+          return fresh.length > 1 ? (
+            <a href={`/admin/new-products?skus=${encodeURIComponent(fresh.map((r) => r.sku).join(','))}`} className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700">
+              Create all {fresh.length} new items →
+            </a>
+          ) : null
+        })()}
       </div>
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
         <table className="w-full text-left">

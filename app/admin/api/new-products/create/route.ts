@@ -12,6 +12,7 @@ import {
 } from '@/lib/erply'
 import { implausibleCaseMeasurement } from '@/lib/measurements'
 import { checkCreateRows, proposedName, type CreateRow } from '@/lib/new-product-proposal'
+import { caseSummary, loadCaseMultipliers, qbCaseCentsForSku, writeErplyCasePrices } from '@/lib/erply-case-pricing'
 
 export const dynamic = 'force-dynamic'
 
@@ -80,6 +81,8 @@ export async function POST(request: NextRequest) {
     }
 
     const actor = await getActorEmail()
+    // Case-priced tiers (0084). A failure here only means no pricing at creation.
+    const multipliers = await loadCaseMultipliers(db).catch(() => ({}) as Record<string, number>)
     const results: { sku: string; ok: boolean; message: string; catalogId?: string }[] = []
     for (const r of rows) {
       const name = proposedName(r)!
@@ -98,6 +101,30 @@ export async function POST(request: NextRequest) {
           ? `Erply stored barcode "${back.barcode ?? ''}".`
           : ''
 
+      // Price it at creation when QuickBooks has its case price (2026-12-02):
+      // Erply product price = case, plus the Retail and tier list rows
+      // (lib/erply-case-pricing.ts); the catalog gets retail = case x2. It
+      // still starts hidden, for a photo. No QuickBooks price: $0, as before.
+      let priced: { caseCents: number; retail: number } | null = null
+      let priceNote = ''
+      const caseCents = back ? await qbCaseCentsForSku(db, r.sku).catch(() => null) : null
+      if (caseCents && Object.keys(multipliers).length) {
+        const { error: aErr } = await db.from('audit_log').insert({
+          action: 'erply_price_set', entity_type: 'product', entity_id: String(erplyId), entity_label: r.sku,
+          old_value: 'new product ($0)', new_value: caseSummary(caseCents, multipliers), performed_by: `${actor} (new product, written before apply)`,
+        })
+        if (aErr) priceNote = ' Not priced: the audit row failed.'
+        else {
+          try {
+            const w = await writeErplyCasePrices(erplyId, r.sku, caseCents, multipliers)
+            if (w.ok) priced = { caseCents, retail: w.retail }
+            else priceNote = ` Not priced: ${w.error}`
+          } catch (err) {
+            priceNote = ` Not priced: ${err instanceof Error ? err.message : String(err)}`
+          }
+        }
+      }
+
       const hasCase = r.caseLengthIn != null
       const { data, error } = await db
         .from('products')
@@ -106,11 +133,12 @@ export async function POST(request: NextRequest) {
           barcode: r.barcode,
           name,
           description: null,
-          price_cents: 0,
+          price_cents: priced?.retail ?? 0,
+          case_price_cents: priced?.caseCents ?? null,
           stock_qty: 0,
           is_active: true,
-          manually_hidden: true, // a visible $0 product is orderable
-          awaiting_price: true, // migration 0067
+          manually_hidden: true, // a visible $0 product is orderable; a priced one still needs a photo
+          awaiting_price: !priced, // migration 0067
           needs_photo: true,
           category_id: catIdByName.get(r.category.toLowerCase()) ?? null,
           image_url: null,
@@ -134,10 +162,18 @@ export async function POST(request: NextRequest) {
         entity_type: 'product',
         entity_id: data.id,
         entity_label: r.sku,
-        new_value: `${name} (Erply #${erplyId}, hidden at $0${r.barcode ? `, barcode ${r.barcode}` : ''})`,
+        new_value: `${name} (Erply #${erplyId}, hidden at ${priced ? `retail $${(priced.retail / 100).toFixed(2)}, case $${(priced.caseCents / 100).toFixed(2)}` : '$0'}${r.barcode ? `, barcode ${r.barcode}` : ''})`,
         performed_by: actor,
       })
-      results.push({ sku: r.sku, ok: true, message: warn || `Created (Erply #${erplyId}).`, catalogId: data.id })
+      // Close its "New item" row on /admin/quickbooks-changes, if there is one.
+      await db
+        .from('qb_change_review_items')
+        .update({ status: 'approved', decided_at: new Date().toISOString(), product_id: data.id, result: `Created as a product (Erply #${erplyId})${priced ? `, ${caseSummary(priced.caseCents, multipliers)}` : ', not priced'}.` })
+        .eq('kind', 'new_item')
+        .ilike('sku', r.sku.replace(/[%_\\]/g, (m) => `\\${m}`))
+        .in('status', ['pending', 'flagged'])
+      const priceMsg = priced ? ` Priced: retail $${(priced.retail / 100).toFixed(2)} (case $${(priced.caseCents / 100).toFixed(2)}).` : priceNote || ' No QuickBooks price: hidden at $0.'
+      results.push({ sku: r.sku, ok: true, message: (warn || `Created (Erply #${erplyId}).`) + priceMsg, catalogId: data.id })
     }
 
     return NextResponse.json({ results, created: results.filter((r) => r.ok).length })

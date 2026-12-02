@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
 import { proposedName, type CreateRow, type LookupRow } from '@/lib/new-product-proposal'
@@ -28,8 +28,8 @@ interface EditRow {
 const num = (s: string) => (s.trim() === '' ? null : Number(s))
 const str = (n: number | null | undefined) => (n == null ? '' : String(n))
 
-export default function NewProductsByList() {
-  const [text, setText] = useState('')
+export default function NewProductsByList({ initialText = '' }: { initialText?: string }) {
+  const [text, setText] = useState(initialText)
   const [rows, setRows] = useState<LookupRow[]>([])
   const [edits, setEdits] = useState<Record<string, EditRow>>({})
   const [categories, setCategories] = useState<string[]>([])
@@ -37,7 +37,7 @@ export default function NewProductsByList() {
   const [error, setError] = useState<string | null>(null)
   const [results, setResults] = useState<{ sku: string; ok: boolean; message: string }[] | null>(null)
 
-  async function lookup() {
+  async function lookup(source: string = text) {
     setBusy('lookup')
     setError(null)
     setResults(null)
@@ -45,7 +45,7 @@ export default function NewProductsByList() {
       const res = await fetch('/admin/api/new-products/lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text: source }),
       })
       const problem = await readApiError(res, 'Lookup failed')
       if (problem) return setError(problem)
@@ -78,6 +78,16 @@ export default function NewProductsByList() {
       setBusy(null)
     }
   }
+
+  // Arrived with ?skus= (the Create buttons on /admin/quickbooks-changes):
+  // look them up once, as if Look up had been pressed.
+  const autoLooked = useRef(false)
+  useEffect(() => {
+    if (!initialText || autoLooked.current) return
+    autoLooked.current = true
+    void lookup(initialText)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, [initialText])
 
   const toCreate: CreateRow[] = useMemo(
     () =>
@@ -141,7 +151,7 @@ export default function NewProductsByList() {
         />
         <button
           type="button"
-          onClick={lookup}
+          onClick={() => lookup()}
           disabled={busy !== null || !text.trim()}
           className="mt-3 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
         >
