@@ -19,6 +19,7 @@ const st = vi.hoisted(() => ({
 vi.mock('../lib/auth-server', () => ({ getActorEmail: async () => 'admin@example.com' }))
 vi.mock('../lib/erply', () => ({
   ERPLY_TIER_PRICE_LISTS: { wholesale: 7, distribution_chain: 9, exclusive: 10 },
+  ERPLY_RETAIL_PRICE_LIST: 8,
   getErplyProductByCode: async () => {
     st.calls.push('erply:read')
     return { productId: 61, name: 'Bow', price: st.calls.includes('erply:retail') ? (st.readBackRetail ?? st.erplyRetail) : 8.5, groupName: '', groupId: 1, barcode: null, isActive: true }
@@ -69,21 +70,21 @@ beforeEach(() => {
 })
 
 describe('approving a price change', () => {
-  it('audit row, Erply tier lists, Erply retail, read-back, then the catalog', async () => {
+  it('audit row, Erply price lists (tiers + retail), Erply price = case, read-back, then the catalog', async () => {
     const res = await call({ action: 'approve' })
     expect(res.status).toBe(200)
     expect(st.calls).toEqual([
       'erply:read', 'audit:qb_change_price_approved',
-      'erply:list7=4.95', 'erply:list9=4.55', 'erply:list10=6.15',
+      'erply:list7=4.95', 'erply:list9=4.55', 'erply:list10=6.15', 'erply:list8=8.25',
       'erply:retail', 'erply:read', 'catalog',
     ])
-    expect(st.erplyRetail).toBe(8.25)
+    expect(st.erplyRetail).toBe(4.1) // Erply's product price is the case price
     expect(st.productUpdates[0]).toMatchObject({ case_price_cents: 410, price_cents: 825, held_price_cents: null })
     expect(st.item).toMatchObject({ status: 'approved' })
   })
 
   it('a wrong Erply read-back stops before the catalog and leaves the row open', async () => {
-    st.readBackRetail = 8.5
+    st.readBackRetail = 8.25
     const res = await call({ action: 'approve' })
     expect(res.status).toBe(502)
     expect(st.calls).not.toContain('catalog')
