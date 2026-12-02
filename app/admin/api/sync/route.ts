@@ -21,6 +21,7 @@ function toSyncProducts(erply: ErplySyncProduct[]): SyncProduct[] {
     barcode: p.barcode,
     name: p.name,
     price_cents: syncPriceCents(p),
+    case_price_cents: p.caseCents,
     description: p.description || null,
     stock_qty: p.stockQty,
     image_url: p.imageUrl,

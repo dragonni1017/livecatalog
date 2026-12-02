@@ -13,6 +13,7 @@
 // resolves imports at runtime and needs the real extension. See tsconfig's
 // allowImportingTsExtensions.
 import { DEFAULT_TIER, type ErplyTier } from './tier-mapping.ts'
+import { retailFromCaseCents } from './order-rules.ts'
 
 // ── Erply API response shapes ─────────────────────────────────────────────────
 
@@ -69,37 +70,17 @@ export function erplyQty(raw: number | string | null | undefined): number {
   return Number.isFinite(n) ? Math.round(n) : 0
 }
 
-// Public catalog price (decided 2026-08-21, supersedes the 2026-08-06
-// decision this constant used to implement): the livecatalog storefront now
-// shows Erply's Retail-anchored price directly -- Erply's raw price/netPrice
-// already IS the retail price as of the 2026-08-04 pricing flip (see
-// docs/memory/project-retail-anchor-pricing-flip.md), so no multiplier is
-// needed here anymore. price_tiers.discount_percent (Wholesale 50%,
-// Distribution Chain 54%, Exclusive 38%, Retail 0%) now expresses each
-// tier as a real discount off this stored price, mirrored from the same
-// numbers already live in Erply's own price lists. All 3,029 products'
-// price_cents were doubled to match on 2026-08-21 (the pre-migration values
-// were in price_rebase_backup_20260821, dropped by migration 0081; a copy is
-// kept outside the repo).
-const RETAIL_MULTIPLIER = 1
-
-// Storefront prices are rounded to quarters, skipping .75: a price lands on
-// x.00, x.25, x.50, or rounds up to the next whole dollar (whichever of
-// those four stops is nearest) -- decided 2026-08-06, never x.75.
-function roundToQuarterSkip75(amount: number): number {
-  const dollars = Math.floor(amount)
-  const cents = Math.round((amount - dollars) * 100)
-  const stops = [0, 25, 50, 100]
-  let nearest = stops[0]
-  let minDiff = Infinity
-  for (const stop of stops) {
-    const diff = Math.abs(cents - stop)
-    if (diff < minDiff) {
-      minDiff = diff
-      nearest = stop
-    }
-  }
-  return nearest === 100 ? dollars + 1 : dollars + nearest / 100
+// Erply's product price is the CASE price (user, 2026-12-02; it was retail
+// from 2026-08-04 to 12-02). ly-usa.com stores what Erply sends and its
+// "LA USA — Dynamic Tier Pricing" must-use plugin shows it x2.4, so Erply has
+// to hold the case price for ly-usa.com to be right. The tiers live on
+// Erply's price lists (Retail 8 = case x2, Wholesale 7, Distribution-Chain 9,
+// Exclusive 10; docs/memory/project-case-price-tiers-20261201.md). The catalog
+// takes the case price from here and shows retail = case x2 up to the quarter.
+export function erplyPrices(erplyPrice: number): { price: number; caseCents: number | null } {
+  const caseCents = Math.round(Number(erplyPrice) * 100)
+  if (!(caseCents > 0)) return { price: 0, caseCents: null }
+  return { price: retailFromCaseCents(caseCents) / 100, caseCents }
 }
 
 // ── Normalized type used by the sync route ────────────────────────────────────
@@ -108,7 +89,10 @@ export interface ErplySyncProduct {
   sku: string
   barcode: string | null
   name: string
-  price: number       // dollars, not cents
+  /** Retail, dollars: case x2 up to the quarter (erplyPrices). */
+  price: number
+  /** Erply's own product price = the CASE price, in cents; null when Erply has none. */
+  caseCents: number | null
   categoryName: string
   description: string
   imageUrl: string | null
@@ -315,7 +299,7 @@ function normalizeProduct(p: ErplyProduct): ErplySyncProduct {
     sku: (p.code || String(p.productID)).trim(),
     barcode: p.code2?.trim() || null,
     name: p.name,
-    price: roundToQuarterSkip75((p.price ?? p.netPrice ?? 0) * RETAIL_MULTIPLIER),
+    ...erplyPrices(p.price ?? p.netPrice ?? 0),
     categoryName: p.groupName ?? '',
     description: p.description ?? '',
     imageUrl: primaryImage?.fullURL ?? primaryImage?.largeURL ?? null,
@@ -633,6 +617,8 @@ export async function saveErplyProductName(productId: number, name: string): Pro
 
 /** Erply tier price lists, by price_tiers.code (project-erply-customer-tiers). */
 export const ERPLY_TIER_PRICE_LISTS: Record<string, number> = { wholesale: 7, distribution_chain: 9, exclusive: 10 }
+/** Retail (case x2): the POS walk-in customer's group ("Retail", 21) uses it. */
+export const ERPLY_RETAIL_PRICE_LIST = 8
 
 /**
  * Sets a product's selling (retail) price. `priceWithVAT` ONLY: `price` is not
@@ -1034,6 +1020,7 @@ const STUB_PRODUCTS: ErplySyncProduct[] = [
     barcode: null,
     name: 'Demo Widget A',
     price: 29.99,
+    caseCents: null,
     categoryName: 'Widgets',
     description: 'A demonstration product — replace with real Erply data',
     imageUrl: null,
@@ -1045,6 +1032,7 @@ const STUB_PRODUCTS: ErplySyncProduct[] = [
     barcode: null,
     name: 'Demo Gadget B',
     price: 59.99,
+    caseCents: null,
     categoryName: 'Gadgets',
     description: 'Another demo product',
     imageUrl: null,
@@ -1056,6 +1044,7 @@ const STUB_PRODUCTS: ErplySyncProduct[] = [
     barcode: null,
     name: 'Demo Part C',
     price: 9.99,
+    caseCents: null,
     categoryName: 'Parts',
     description: '',
     imageUrl: null,

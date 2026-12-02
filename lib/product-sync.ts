@@ -56,6 +56,12 @@ export interface SyncProduct {
   barcode: string | null
   name: string
   price_cents: number
+  /**
+   * The case price (Erply's product price since 2026-12-02), set on every
+   * row of an Erply sync (null when Erply has none). Absent = the source has
+   * no case price (Excel), and the stored one is left alone.
+   */
+  case_price_cents?: number | null
   description: string | null
   /** null = the source didn't state a quantity (a blank Excel cell). */
   stock_qty: number | null
@@ -302,6 +308,8 @@ export async function syncToSupabase(
       name: p.name,
       price_cents: held.price_cents,
       ...(held.release ? { held_price_cents: null } : {}),
+      // Present on every Erply row (null included), so one key set per source.
+      ...(p.case_price_cents !== undefined ? { case_price_cents: p.case_price_cents } : {}),
       ...(setDescription ? { description: p.description } : {}),
       is_active: p.is_active,
       ...(setStock ? { stock_qty: p.stock_qty ?? 0 } : {}),

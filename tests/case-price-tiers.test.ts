@@ -109,3 +109,15 @@ describe('a customer tier carries its multiplier', () => {
     expect(pickCustomerPricing({ discount_percent: 10, price_tier_code: null }, null).caseMultiplier).toBeNull()
   })
 })
+
+describe("Erply's product price is the case price (2026-12-02)", async () => {
+  const { erplyPrices } = await import('../lib/erply')
+  it('the sync reads it as the case price and shows retail = case x2 up to the quarter', () => {
+    expect(erplyPrices(10)).toEqual({ price: 20, caseCents: 1000 })
+    expect(erplyPrices(4.1)).toEqual({ price: 8.25, caseCents: 410 })
+    expect(erplyPrices(1.85)).toEqual({ price: 3.75, caseCents: 185 })
+  })
+  it('no Erply price: $0 and no case price', () => {
+    expect(erplyPrices(0)).toEqual({ price: 0, caseCents: null })
+  })
+})
