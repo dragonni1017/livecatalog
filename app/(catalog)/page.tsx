@@ -306,7 +306,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               <Link
                 key={chip.label}
                 href={chip.href}
-                className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-red-700 hover:border-red-400"
+                className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-red-700 hover:border-red-400 md:py-1"
                 aria-label={`Remove ${chip.label}`}
               >
                 {chip.label}
@@ -314,7 +314,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               </Link>
             ))}
             {chips.length > 1 && (
-              <Link href={catalogHref({ sort, per: pageSize })} className="text-xs text-gray-500 underline hover:text-gray-700">
+              <Link href={catalogHref({ sort, per: pageSize })} className="-my-2 py-2 text-xs text-gray-500 underline hover:text-gray-700">
                 Clear all
               </Link>
             )}
@@ -356,7 +356,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
 
         {/* Pagination controls */}
         {totalPages > 1 && (
-          <div className="mt-8 flex items-center justify-center gap-2">
+          <div className="mt-8 flex items-center justify-center gap-1 sm:gap-2">
             {/* Prev */}
             {currentPage > 1 ? (
               <Link
@@ -387,7 +387,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
                     <Link
                       key={item}
                       href={pageUrl(item as number)}
-                      className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                      className={`min-w-9 rounded-md px-3 py-2 text-center text-sm font-medium transition-colors sm:min-w-10 ${
                         item === currentPage
                           ? 'bg-red-600 text-white'
                           : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'

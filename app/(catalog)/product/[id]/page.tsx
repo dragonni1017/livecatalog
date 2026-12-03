@@ -181,7 +181,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           <div className="flex flex-col gap-4 p-8">
             {product.category && settings.show_category_detail && (
               <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-                <Link href="/" className="-my-2 py-2 hover:text-red-600">All Products</Link>
+                <Link href="/" className="-mx-1 -my-2 px-1 py-2 hover:text-red-600">All Products</Link>
                 <span>/</span>
                 {/* The category's department (lib/category-groups.ts), when it has more than one category. */}
                 {(() => {
@@ -190,7 +190,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                   if (!dept || dept.categories.length < 2) return null
                   return (
                     <>
-                      <Link href={`/?dept=${departmentSlug(dept.name)}`} className="-my-2 py-2 hover:text-red-600">
+                      <Link href={`/?dept=${departmentSlug(dept.name)}`} className="-mx-1 -my-2 px-1 py-2 hover:text-red-600">
                         {dept.name}
                       </Link>
                       <span>/</span>
@@ -199,7 +199,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 })()}
                 <Link
                   href={`/?category=${product.category.slug}`}
-                  className="-my-2 py-2 font-medium text-red-600 hover:text-red-700"
+                  className="-mx-1 -my-2 px-1 py-2 font-medium text-red-600 hover:text-red-700"
                 >
                   {product.category.name}
                 </Link>

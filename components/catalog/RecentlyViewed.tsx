@@ -56,7 +56,7 @@ export default function RecentlyViewed({ excludeId, max = 6 }: { excludeId?: str
     <section aria-label="Recently viewed" className="mt-10">
       <div className="mb-3 flex items-baseline justify-between gap-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Recently viewed</h2>
-        <button type="button" onClick={clearRecent} className="text-xs text-gray-500 hover:text-red-600 hover:underline">
+        <button type="button" onClick={clearRecent} className="-m-2 p-2 text-xs text-gray-500 hover:text-red-600 hover:underline">
           Clear
         </button>
       </div>
@@ -82,9 +82,12 @@ export default function RecentlyViewed({ excludeId, max = 6 }: { excludeId?: str
                 onClick={() => forgetRecent(p.id)}
                 aria-label={`Remove ${p.name} from recently viewed`}
                 title="Remove"
-                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border border-gray-200 bg-white/90 text-sm leading-none text-gray-500 shadow-sm hover:border-red-300 hover:text-red-600"
+                className="group/x absolute right-0 top-0 flex h-9 w-9 items-center justify-center"
               >
-                ×
+                {/* The 24px circle is what shows; the 36px button around it is the tap area. */}
+                <span className="flex h-6 w-6 items-center justify-center rounded-full border border-gray-200 bg-white/90 text-sm leading-none text-gray-500 shadow-sm group-hover/x:border-red-300 group-hover/x:text-red-600">
+                  ×
+                </span>
               </button>
             </div>
           )
