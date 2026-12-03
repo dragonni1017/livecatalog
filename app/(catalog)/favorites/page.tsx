@@ -137,7 +137,7 @@ export default function FavoritesPage() {
           <p className="text-lg font-semibold text-gray-500">No saved items yet.</p>
           <Link
             href="/"
-            className="text-sm font-medium text-red-600 hover:text-red-700"
+            className="-my-2 inline-block py-2 text-sm font-medium text-red-600 hover:text-red-700"
           >
             Browse the catalog &rarr;
           </Link>
