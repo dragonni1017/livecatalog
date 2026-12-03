@@ -81,3 +81,5 @@ this note's IDs blindly — this was a fast-moving live edit, not something
 tested for drift-resistance. Next real decision: what makes a customer
 Retail vs Wholesale vs Exclusive etc. (order volume? manually tagged?
 imported from somewhere?) — nothing to derive this from yet.
+
+**UPDATE 2026-12-03:** tiers are now set on `/admin/customer-tiers` (classic bulk `saveCustomer` groupID, not the CRM API). See [[project-customer-tiers-sync-20261203]].

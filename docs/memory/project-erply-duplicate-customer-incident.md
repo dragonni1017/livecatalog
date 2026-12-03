@@ -120,3 +120,5 @@ customers if enabled right now. `linkedExisting:0` confirms no accumulated
 drift. Not yet re-enabled (`SYNC_CUSTOMERS_ENABLED` still unset) — that's a
 separate decision requiring explicit go-ahead, this only re-confirms the
 fix still holds up against current data.
+
+**UPDATE 2026-12-03:** re-armed by #330 (`lib/customer-sync.ts`): cap on creates per run, multi-address matching, Woo creates behind `SYNC_CUSTOMERS_CREATE_WOO`. Still off until `SYNC_CUSTOMERS_ENABLED=true`. See [[project-customer-tiers-sync-20261203]].
