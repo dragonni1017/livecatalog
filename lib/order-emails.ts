@@ -1,4 +1,5 @@
 import { isSmtpConfigured, sendMail } from '@/lib/email'
+import { sanitizeGreetingName } from '@/lib/cart-session-items'
 import { formatPriceCents, SHIPPING_NOTE } from '@/lib/order-rules'
 import type { CheckoutContact } from '@/lib/types'
 import { orderUrl } from '@/lib/order-access'
@@ -143,6 +144,19 @@ export async function notifyOrderStatusChange(args: {
   }
 }
 
+/**
+ * The name in "Hi …" on the customer confirmation. The order form is public
+ * and this mail goes out from the company mailbox to the address typed in, so
+ * the name is letters only (sanitizeGreetingName) AND name-shaped: at most 4
+ * words and 40 characters, else "there". Otherwise a "name" can carry a
+ * phishing sentence (security re-check 2026-12-03).
+ */
+export function greetingName(raw: unknown): string {
+  const name = sanitizeGreetingName(raw)
+  if (!name || name.length > 40 || name.split(' ').length > 4) return 'there'
+  return name
+}
+
 export async function notifyCustomer(args: {
   referenceCode: string
   /** order_requests.access_token, so the tracking link opens the page. */
@@ -167,7 +181,7 @@ export async function notifyCustomer(args: {
     .join('\n')
 
   const text =
-    `Hi ${contact.name.trim()},\n\n` +
+    `Hi ${greetingName(contact.name)},\n\n` +
     `Thanks for your request — we've received it and a member of our team will be in touch shortly to confirm availability and next steps.\n\n` +
     `Your reference: ${referenceCode}\n\n` +
     `Items requested\n${itemLines}\n\n` +

@@ -4,6 +4,9 @@ import { normalizeUsState } from '@/lib/us-states'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+/** Free-text checkout fields with a length cap (notes 2000, the rest 200). */
+const CONTACT_TEXT_FIELDS = ['name', 'email', 'phone', 'company', 'notes', 'placedByRep', 'poNumber', 'ccEmail', 'shipAddress1', 'shipAddress2', 'shipCity', 'shipState', 'shipZip'] as const
+
 export interface IncomingItem {
   productId: string
   qty: number
@@ -27,6 +30,14 @@ export function validateOrderInput(body: unknown): OrderInputResult {
 
   if (!contact.name?.trim() || !contact.email?.trim()) {
     return { ok: false, error: 'Name and email are required.', status: 400 }
+  }
+  // Generous caps for real input; stop megabyte-long fields reaching the DB and the rep email.
+  const tooLong = CONTACT_TEXT_FIELDS.find((k) => {
+    const v = (contact as unknown as Record<string, unknown>)[k]
+    return typeof v === 'string' && v.length > (k === 'notes' ? 2000 : 200)
+  })
+  if (tooLong) {
+    return { ok: false, error: `The ${tooLong} field is too long.`, status: 400 }
   }
   if (!EMAIL_RE.test(contact.email.trim())) {
     return { ok: false, error: 'Please enter a valid email address.', status: 400 }

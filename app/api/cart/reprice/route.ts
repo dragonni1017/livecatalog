@@ -6,8 +6,16 @@ import { NO_TIER, tierUnitPriceCents, type TierRule } from '@/lib/order-rules'
 import { TIER_COOKIE } from '@/lib/rep-tier-shared'
 import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing'
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
+import { clientIp, createRateLimiter } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+
+// Promo-code guessing: only FAILED codes count, so a cart re-pricing with a
+// valid code on every quantity change is never limited. Ten wrong codes in 10
+// minutes pauses code checks for that IP for 10 minutes (per server instance).
+const promoFailures = createRateLimiter({ limit: 10, windowMs: 10 * 60_000 })
+const promoBlockedUntil = new Map<string, number>()
+const PROMO_PAUSE_MS = 10 * 60_000
 
 interface IncomingItem {
   productId: string
@@ -85,9 +93,17 @@ export async function POST(request: NextRequest) {
           .filter((i: { customPrice?: unknown; productId?: unknown }) => i?.customPrice === true && typeof i.productId === 'string')
           .map((i: { productId: string }) => i.productId),
       )
-      const loaded = await loadPromotion(db, body.promoCode, built.lineItems.map((li) => li.product_id))
       const code = String(body.promoCode).trim().toUpperCase()
-      if (!loaded.promotion) {
+      const ip = clientIp(request)
+      const blocked = (promoBlockedUntil.get(ip) ?? 0) > Date.now()
+      const loaded = blocked ? null : await loadPromotion(db, body.promoCode, built.lineItems.map((li) => li.product_id))
+      if (!loaded) {
+        promo = { code, applied: false, discountCents: 0, reason: 'Too many promo code attempts. Please try again in a few minutes.' }
+      } else if (!loaded.promotion) {
+        if (!promoFailures.hit(ip)) {
+          promoBlockedUntil.set(ip, Date.now() + PROMO_PAUSE_MS)
+          if (promoBlockedUntil.size > 10_000) promoBlockedUntil.clear()
+        }
         promo = { code, applied: false, discountCents: 0, reason: loaded.reason }
       } else {
         const r = priceWithPromotion(
