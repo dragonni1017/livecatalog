@@ -9,6 +9,7 @@ import { logAudit } from '@/lib/audit'
 import { taxMemoLine } from '@/lib/sales-tax'
 import { autoRequestItemPull, recordQbChanges } from '@/lib/qb-change-capture'
 import { maybeRunWooVisibility } from '@/lib/woo-visibility-run'
+import { runPendingLiveStockSync } from '@/lib/erply-stock-live'
 import {
   buildCustomerAddRq,
   buildCustomerFullQueryRq,
@@ -371,6 +372,9 @@ async function handleAuthenticate(db: Db, params: any): Promise<string> {
   // run is an hour old (lib/woo-visibility-run.ts). After the response, so
   // QuickBooks never waits on it; a failure here can't touch the session.
   after(() => maybeRunWooVisibility(db).catch((e) => console.error('[qbwc] woo-visibility run failed:', e)))
+  // Same for an Erply stock sync a webhook left pending (lib/erply-stock-live.ts),
+  // so a register sale reaches the catalog within ~15 minutes.
+  after(() => runPendingLiveStockSync(db).catch((e) => console.error('[qbwc] pending stock sync failed:', e)))
   return authenticateResult(ticket, '') // '' = use the currently open company file
 }
 
