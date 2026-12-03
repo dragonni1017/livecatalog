@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/supabase'
+import { listActiveRepEmails } from '@/lib/reps'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,17 +10,7 @@ export const dynamic = 'force-dynamic'
 // the "CC sales rep" field, just listed instead of typed freehand.
 export async function GET() {
   try {
-    const db = getAdminClient()
-    const { data, error } = await db.auth.admin.listUsers({ perPage: 200 })
-    if (error) throw error
-
-    const reps = (data?.users ?? [])
-      .filter((u) => u.app_metadata?.role === 'rep' && (!u.banned_until || new Date(u.banned_until).getTime() < Date.now()))
-      .map((u) => u.email)
-      .filter((email): email is string => Boolean(email))
-      .sort()
-
-    return NextResponse.json({ reps })
+    return NextResponse.json({ reps: await listActiveRepEmails(getAdminClient()) })
   } catch (err) {
     console.error('[api/reps] error:', err)
     return NextResponse.json({ reps: [] })

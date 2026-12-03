@@ -44,6 +44,10 @@ const UNGATED_API_ROOTS = [
   '/api/rep/auth',
   '/api/qbwc',
   '/api/sync',
+  // Vercel/GitHub cron jobs (waiting digest, show/hide, Erply readiness). Each
+  // checks CRON_SECRET itself; missing here until 2026-12-03, so turning the
+  // gate on would have silently stopped them.
+  '/api/cron',
   '/api/webhooks',
 ]
 

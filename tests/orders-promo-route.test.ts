@@ -71,7 +71,9 @@ const body = (extra: Record<string, unknown> = {}) => ({
   contact: { name: 'Buyer', email: 'buyer@example.com', shipAddress1: '1 Main', shipCity: 'Austin', shipState: 'TX', shipZip: '78701' },
   ...extra,
 })
-const post = (b: unknown) => POST(new NextRequest('http://x/api/orders', { method: 'POST', body: JSON.stringify(b) }))
+// Each request from its own IP: /api/orders allows 10 per 15 minutes per IP.
+let ipN = 0
+const post = (b: unknown) => POST(new NextRequest('http://x/api/orders', { method: 'POST', body: JSON.stringify(b), headers: { 'x-forwarded-for': `10.0.0.${++ipN}` } }))
 
 const PROMO = {
   id: 'promo-1', code: 'HOLIDAY10', name: 'Holiday', percent_off: '10.00', is_active: true, starts_on: null, ends_on: null,

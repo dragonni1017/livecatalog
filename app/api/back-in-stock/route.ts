@@ -20,11 +20,15 @@ export async function POST(req: NextRequest) {
 
     const supabase = getAdminClient()
 
-    // Verify product exists and is out of stock
+    // Verify product exists, is on the storefront, and is out of stock. Inactive
+    // or hidden products answer like unknown ones, so this can't be used to
+    // read their stock (security re-check 2026-12-03).
     const { data: product, error: productError } = await supabase
       .from('products')
       .select('id, stock_qty')
       .eq('id', productId.trim())
+      .eq('is_active', true)
+      .eq('manually_hidden', false)
       .single()
 
     if (productError || !product) {

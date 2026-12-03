@@ -11,8 +11,15 @@ import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
 import { estimateSalesTax, loadTaxInputs, taxColumns } from '@/lib/sales-tax'
 import { todayPacific } from '@/lib/collections'
+import { clientIp, createRateLimiter } from '@/lib/rate-limit'
+import { listActiveRepEmails, withRepOnlyCc } from '@/lib/reps'
 
 export const dynamic = 'force-dynamic'
+
+// Each order emails the customer address typed in. Ten per 15 minutes per IP
+// is far above a real buyer and stops the endpoint being used as a mail relay
+// (per server instance, lib/rate-limit.ts).
+const limiter = createRateLimiter({ limit: 10, windowMs: 15 * 60_000 })
 
 function isMockMode(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
@@ -20,6 +27,9 @@ function isMockMode(): boolean {
 }
 
 export async function POST(request: NextRequest) {
+  if (!limiter.hit(clientIp(request))) {
+    return NextResponse.json({ error: 'Too many order requests from this connection. Please wait a few minutes and try again.' }, { status: 429 })
+  }
   try {
     const body = await request.json()
 
@@ -235,16 +245,24 @@ export async function POST(request: NextRequest) {
       .eq('email', contact.email.trim())
       .is('order_placed_at', null)
 
+    // Order emails are only CC'd to real reps (lib/reps.ts); the form's CC
+    // fields are public input. If the rep list can't be read, nobody is CC'd.
+    const repEmails = await listActiveRepEmails(db).catch((err) => {
+      console.error('[orders] could not load reps; order emails go without CC:', err)
+      return [] as string[]
+    })
+    const mailContact = withRepOnlyCc(contact, repEmails)
+
     await Promise.allSettled([
       notifyReps({
-        referenceCode, contact, lineItems, subtotalCents, outOfStock, discountPct,
+        referenceCode, contact: mailContact, lineItems, subtotalCents, outOfStock, discountPct,
         // A case-priced tier isn't a flat percent, so say which tier priced it.
         pricingNote: caseMultiplier && appliedTierCode && lineItems.some((li) => usesCasePrice({ discountPct, caseMultiplier }, li.case_price_cents))
           ? `${tierLabel(appliedTierCode)} tier pricing applied`
           : undefined,
         tax: taxColumns(tax),
       }),
-      notifyCustomer({ referenceCode, accessToken, contact, lineItems, subtotalCents, tax: taxColumns(tax) }),
+      notifyCustomer({ referenceCode, accessToken, contact: mailContact, lineItems, subtotalCents, tax: taxColumns(tax) }),
       // Owner for follow-up (docs/ORDER-FOLLOW-UP-PLAN.md part 2). Catches its own errors.
       autoAssignOrder(db, orderId),
     ]).then((results) => {

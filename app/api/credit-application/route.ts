@@ -1,37 +1,71 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/supabase'
 import { isSmtpConfigured, sendMail } from '@/lib/email'
+import { clientIp, createRateLimiter } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
+// Public form. Every submission is stored and emailed to SALES_ALERT_TO, so
+// fields are type-checked and capped, and each IP gets 5 an hour (per server
+// instance, lib/rate-limit.ts). Security re-check 2026-12-03.
+const limiter = createRateLimiter({ limit: 5, windowMs: 60 * 60_000 })
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** A trimmed string, or null when missing/blank. Non-strings count as missing; numbers are accepted as text. */
+function text(v: unknown): string | null {
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v)
+  if (typeof v !== 'string') return null
+  return v.trim() || null
+}
+
 export async function POST(request: NextRequest) {
+  if (!limiter.hit(clientIp(request))) {
+    return NextResponse.json({ error: 'Too many applications from this connection. Please try again later.' }, { status: 429 })
+  }
   try {
-    const body = await request.json()
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
+    if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })
 
-    const companyName = body.company_name?.trim()
-    const contactName = body.contact_name?.trim()
-    const email = body.email?.trim().toLowerCase()
-    const requestedTerms = body.requested_terms ?? 'net-30'
+    const f = {
+      companyName: text(body.company_name),
+      contactName: text(body.contact_name),
+      email: text(body.email)?.toLowerCase() ?? null,
+      phone: text(body.phone),
+      address: text(body.address),
+      yearsInBusiness: text(body.years_in_business),
+      annualPurchaseEstimate: text(body.annual_purchase_estimate),
+      tradeReferences: text(body.trade_references),
+      notes: text(body.notes),
+    }
+    const requestedTerms = text(body.requested_terms) ?? 'net-30'
 
-    if (!companyName || !contactName || !email) {
+    if (!f.companyName || !f.contactName || !f.email) {
       return NextResponse.json({ error: 'Company name, contact name, and email are required.' }, { status: 400 })
+    }
+    if (!EMAIL_RE.test(f.email)) {
+      return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 })
     }
     if (!['net-30', 'net-60'].includes(requestedTerms)) {
       return NextResponse.json({ error: 'Invalid terms selection.' }, { status: 400 })
     }
+    const caps: [keyof typeof f, number][] = [['tradeReferences', 4000], ['notes', 4000], ['address', 500]]
+    for (const [k, v] of Object.entries(f) as [keyof typeof f, string | null][]) {
+      const max = caps.find(([c]) => c === k)?.[1] ?? 200
+      if (v && v.length > max) return NextResponse.json({ error: 'One of the fields is too long.' }, { status: 400 })
+    }
 
     const db = getAdminClient()
     const { error } = await db.from('credit_applications').insert({
-      company_name:             companyName,
-      contact_name:             contactName,
-      email,
-      phone:                    body.phone?.trim() || null,
-      address:                  body.address?.trim() || null,
-      years_in_business:        body.years_in_business || null,
-      annual_purchase_estimate: body.annual_purchase_estimate || null,
+      company_name:             f.companyName,
+      contact_name:             f.contactName,
+      email:                    f.email,
+      phone:                    f.phone,
+      address:                  f.address,
+      years_in_business:        f.yearsInBusiness,
+      annual_purchase_estimate: f.annualPurchaseEstimate,
       requested_terms:          requestedTerms,
-      trade_references:         body.trade_references?.trim() || null,
-      notes:                    body.notes?.trim() || null,
+      trade_references:         f.tradeReferences,
+      notes:                    f.notes,
     })
 
     if (error) throw error
@@ -41,25 +75,25 @@ export async function POST(request: NextRequest) {
     if (isSmtpConfigured() && to) {
       await sendMail({ kind: 'credit_application',
         to,
-        subject: `Net-terms application — ${companyName}`,
+        subject: `Net-terms application — ${f.companyName}`,
         text: [
           `New net-terms credit application received.`,
           ``,
-          `Company:   ${companyName}`,
-          `Contact:   ${contactName}`,
-          `Email:     ${email}`,
-          `Phone:     ${body.phone || '—'}`,
-          `Address:   ${body.address || '—'}`,
+          `Company:   ${f.companyName}`,
+          `Contact:   ${f.contactName}`,
+          `Email:     ${f.email}`,
+          `Phone:     ${f.phone || '—'}`,
+          `Address:   ${f.address || '—'}`,
           ``,
           `Requested terms:         ${requestedTerms}`,
-          `Years in business:       ${body.years_in_business || '—'}`,
-          `Est. annual purchases:   ${body.annual_purchase_estimate || '—'}`,
+          `Years in business:       ${f.yearsInBusiness || '—'}`,
+          `Est. annual purchases:   ${f.annualPurchaseEstimate || '—'}`,
           ``,
           `Trade references:`,
-          body.trade_references || '(none provided)',
+          f.tradeReferences || '(none provided)',
           ``,
           `Additional notes:`,
-          body.notes || '(none)',
+          f.notes || '(none)',
           ``,
           `Review at: ${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://livecatalog.vercel.app'}/admin/credit-applications`,
         ].join('\n'),
