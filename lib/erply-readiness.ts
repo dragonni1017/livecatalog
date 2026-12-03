@@ -34,6 +34,12 @@ export interface ReadinessReport {
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`
 
+/** Erply warehouse ids in use: ERPLY_ACTIVE_WAREHOUSES ("1,2"), default warehouse 1 only. */
+export function activeWarehouses(env: string | undefined): Set<number> {
+  const ids = String(env ?? '').split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0)
+  return new Set(ids.length ? ids : [1])
+}
+
 export async function runErplyReadiness(db: Db, opts: { examples?: number } = {}): Promise<ReadinessReport> {
   const EXAMPLES = opts.examples ?? 5
   const cc = process.env.ERPLY_CLIENT_CODE
@@ -143,10 +149,15 @@ export async function runErplyReadiness(db: Db, opts: { examples?: number } = {}
   flag('negative_stock', neg.length > 0, `${neg.length} products below zero${ex(neg.map((p) => `${p.sku} ${p.stockQty}`))}`)
   line(`  · warehouse 1: ${zero.length} at zero, ${products.length - fake.length - neg.length - zero.length} with a real-looking count`)
   const activeSkus = new Set(products.map((p) => p.sku.toUpperCase()))
+  // Only warehouses in use count (activeWarehouses); others get an info line.
+  // As of 2026-12-03 only warehouse 1 is used; Store LA (2) is not.
+  const inUse = activeWarehouses(process.env.ERPLY_ACTIVE_WAREHOUSES)
   for (const w of warehouses.records.map((r) => Number(r.warehouseID)).filter((id) => id !== 1)) {
     const rows = (await getErplyStock(w)).filter((r) => activeSkus.has(String(r.sku).toUpperCase()))
     const inStock = rows.filter((r) => Number(r.stockQty) > 0).length
-    flag(`warehouse_${w}_empty`, inStock === 0, `warehouse ${w} (${warehouses.records.find((r) => Number(r.warehouseID) === w)?.name}): ${inStock} products in stock, so its registers show everything as out of stock`)
+    const name = warehouses.records.find((r) => Number(r.warehouseID) === w)?.name
+    if (inUse.has(w)) flag(`warehouse_${w}_empty`, inStock === 0, `warehouse ${w} (${name}): ${inStock} products in stock, so its registers show everything as out of stock`)
+    else line(`  · warehouse ${w} (${name}): not in use (ERPLY_ACTIVE_WAREHOUSES), ${inStock} products in stock`)
   }
 
   // ── 5. Customers ───────────────────────────────────────────────────────────
