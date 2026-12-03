@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true })
     }
 
-    await sendMail({
+    await sendMail({ kind: 'order_reply',
       to: process.env.SALES_ALERT_TO,
       subject: `Customer message — ${order.reference_code}`,
       text:

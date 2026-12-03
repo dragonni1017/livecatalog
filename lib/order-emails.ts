@@ -90,6 +90,7 @@ export async function notifyReps(args: {
     `Reply to this email to reach the customer directly.\n`
 
   await sendMail({
+    kind: 'order_reps',
     to,
     subject,
     text,
@@ -136,7 +137,7 @@ export async function notifyOrderStatusChange(args: {
   }
 
   try {
-    await sendMail({ to: order.customer_email, subject, text, replyTo, from })
+    await sendMail({ kind: 'order_status', to: order.customer_email, subject, text, replyTo, from })
   } catch (mailErr) {
     console.error('[admin/orders PATCH] customer email failed:', mailErr)
   }
@@ -180,6 +181,7 @@ export async function notifyCustomer(args: {
     `— L & Y USA\n`
 
   await sendMail({
+    kind: 'order_customer',
     to,
     subject,
     text,

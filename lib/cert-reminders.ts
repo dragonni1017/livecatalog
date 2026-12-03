@@ -85,7 +85,7 @@ export interface CertReminderResult {
 /** Nightly job. Never throws: the caller records the result in sync_runs. */
 export async function checkCertificateReminders(
   db: ReturnType<typeof getAdminClient>,
-  send: (args: { to: string; subject: string; text: string }) => Promise<void> = sendMail,
+  send: (args: { to: string; subject: string; text: string; kind?: string }) => Promise<unknown> = sendMail,
   today: string = todayPacific(),
 ): Promise<CertReminderResult> {
   if (send === sendMail && !isSmtpConfigured()) return { skipped: 'SMTP not configured', due: 0, sent: 0, failed: 0 }
@@ -102,7 +102,7 @@ export async function checkCertificateReminders(
   for (const { cert, kind, days } of due) {
     try {
       const { subject, text } = certEmail(cert, kind, days)
-      await send({ to: cert.email, subject, text })
+      await send({ kind: 'resale_cert_reminder', to: cert.email, subject, text })
       const column = kind === 'reminder' ? 'reminder_sent_at' : 'expired_notice_sent_at'
       await db.from('resale_certificates').update({ [column]: new Date().toISOString() }).eq('id', cert.id)
       sent++

@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
         continue
       }
       try {
-        await sendMail({ to, subject: mail.subject, text: mail.text })
+        await sendMail({ kind: 'waiting_digest', to, subject: mail.subject, text: mail.text })
         results.push({ to, subject: mail.subject, result: 'sent' })
       } catch (err) {
         // One bad mailbox shouldn't stop the others.

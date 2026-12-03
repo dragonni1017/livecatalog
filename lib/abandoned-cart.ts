@@ -46,7 +46,7 @@ export async function checkAbandonedCarts(db: ReturnType<typeof getAdminClient>)
       // Nothing left that we'd vouch for: mark it handled and send nothing.
       if (itemLines && isSmtpConfigured()) {
         const greetingName = sanitizeGreetingName(session.name)
-        await sendMail({
+        await sendMail({ kind: 'abandoned_cart',
           to: session.email,
           subject: 'You left something behind — L & Y USA',
           text:
