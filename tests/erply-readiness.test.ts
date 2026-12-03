@@ -8,3 +8,13 @@ describe('isIntegrationProblem', () => {
     expect(integrationProblems({ problems: [{ key: 'unpriced', text: 'a' }, { key: 'price_list_9', text: 'b' }] })).toEqual([{ key: 'price_list_9', text: 'b' }])
   })
 })
+
+describe('activeWarehouses', () => {
+  it('defaults to warehouse 1 only; ERPLY_ACTIVE_WAREHOUSES adds more', async () => {
+    const { activeWarehouses } = await import('@/lib/erply-readiness')
+    expect([...activeWarehouses(undefined)]).toEqual([1])
+    expect([...activeWarehouses('')]).toEqual([1])
+    expect([...activeWarehouses('1, 2')]).toEqual([1, 2])
+    expect([...activeWarehouses('x')]).toEqual([1])
+  })
+})
