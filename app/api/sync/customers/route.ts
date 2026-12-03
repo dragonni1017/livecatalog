@@ -32,6 +32,7 @@ import { hasBearerSecret } from '@/lib/request-auth'
 import { getErplyCustomers, createErplyCustomer, isConfigured as isErplyConfigured } from '@/lib/erply'
 import { getAllWooCustomers, createWooCustomer, updateWooCustomerRole, isWooConfigured } from '@/lib/woo'
 import { getAdminClient } from '@/lib/supabase'
+import { recordJobRun, type JobRunStatus } from '@/lib/job-runs'
 import { maxCreateFromEnv, runCustomerSync, type CustomerLinkRow, type CustomerSyncDeps } from '@/lib/customer-sync'
 
 export const dynamic = 'force-dynamic'
@@ -87,7 +88,15 @@ export async function GET(request: NextRequest) {
   }
 
   const dryRun = request.nextUrl.searchParams.get('apply') !== 'true'
+  // The scheduled run (?apply=true) is recorded in job_runs (0089) for the
+  // dashboard's job health panel; hand-run dry runs aren't, so they can't hide
+  // a missed night.
+  const startedAt = Date.now()
+  const record = async (status: JobRunStatus, message: string, details?: Record<string, unknown>) => {
+    if (!dryRun) await recordJobRun(getAdminClient(), { job: 'customer_sync', status, startedAt, message, details })
+  }
   if (!dryRun && process.env.SYNC_CUSTOMERS_ENABLED !== 'true') {
+    await record('off', 'Turned off: SYNC_CUSTOMERS_ENABLED is not true.')
     return NextResponse.json({
       ok: true,
       skipped: true,
@@ -96,10 +105,10 @@ export async function GET(request: NextRequest) {
   }
   // Never run against either side in stub mode.
   if (!isErplyConfigured() || !isWooConfigured()) {
+    await record('off', 'Erply and/or WooCommerce not configured.')
     return NextResponse.json({ ok: true, skipped: true, reason: 'Erply and/or WooCommerce not configured — customer sync skipped' })
   }
 
-  const startedAt = Date.now()
   try {
     const result = await runCustomerSync(realDeps(), {
       dryRun,
@@ -109,12 +118,16 @@ export async function GET(request: NextRequest) {
     const durationMs = Date.now() - startedAt
     const { outcome, errors, ...rest } = result
     console.log(`[sync/customers] ${outcome === 'refused' ? 'REFUSED' : dryRun ? 'DRY RUN' : 'APPLIED'} in ${durationMs}ms`, JSON.stringify({ ...rest, errors: errors.length }))
+    const counts = { ...rest, errors: errors.length, durationMs }
     if (outcome === 'refused') {
+      await record('refused', result.reason, counts)
       return NextResponse.json({ ok: false, refused: true, durationMs, ...rest, errors }, { status: 409 })
     }
+    if (!dryRun) await record(errors.length ? 'error' : 'ok', `Erply created ${rest.erplyCreated}, ly-usa.com created ${rest.wooCreated}, linked ${rest.linkedExisting}, roles ${rest.wooRoleUpdated}${errors.length ? `, ${errors.length} errors: ${errors[0]}` : ''}`, counts)
     return NextResponse.json({ ok: true, syncedAt: new Date().toISOString(), durationMs, ...rest, errors })
   } catch (err) {
     console.error('[sync/customers] Failed:', err)
+    await record('error', err instanceof Error ? err.message : 'Unknown error')
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 })
   }
 }
