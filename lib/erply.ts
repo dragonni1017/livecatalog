@@ -919,6 +919,7 @@ interface ErplyCustomerRaw {
   firstName?: string
   lastName?: string
   companyName?: string
+  fullName?: string
 }
 
 async function fetchCustomerPage(
@@ -1026,6 +1027,91 @@ export async function createErplyCustomer(input: {
   const customerID = data.records?.[0]?.customerID
   if (!customerID) throw new Error(`saveCustomer returned no customerID: ${JSON.stringify(data)}`)
   return { customerID: String(customerID) }
+}
+
+// ── Customer tiers (/admin/customer-tiers, lib/customer-tiers.ts) ─────────────
+
+export interface ErplyDirectoryCustomer {
+  customerID: number
+  groupID: number
+  email: string | null
+  name: string | null
+  company: string | null
+}
+
+/**
+ * Every Erply customer, unfiltered: unlike getErplyCustomers, keeps records
+ * with no email or a shared one, since a tier belongs to the customer record.
+ */
+export async function getErplyCustomerDirectory(): Promise<ErplyDirectoryCustomer[]> {
+  if (!isConfigured()) return []
+  const sessionKey = await getSessionKey()
+  const first = await fetchCustomerPage(sessionKey, 1)
+  const all: ErplyCustomerRaw[] = [...first.customers]
+  for (let page = 2; all.length < first.total; page++) {
+    const { customers } = await fetchCustomerPage(sessionKey, page)
+    if (customers.length === 0) break
+    all.push(...customers)
+  }
+  return all.map((c) => {
+    const person = [c.firstName?.trim(), c.lastName?.trim()].filter(Boolean).join(' ')
+    return {
+      customerID: Number(c.customerID),
+      groupID: Number(c.groupID),
+      email: c.email?.trim() || null,
+      name: person || c.fullName?.trim() || null,
+      company: c.companyName?.trim() || null,
+    }
+  })
+}
+
+/**
+ * Sets customer groups through Erply's bulk API: up to 100 saveCustomer calls
+ * per HTTP request (verified live 2026-12-03 on two test customers: each
+ * sub-request answers ok, and getCustomers reads the new group back). Returns
+ * the customers whose sub-request failed, with Erply's error code.
+ */
+export async function saveErplyCustomerGroups(changes: { customerID: number; groupID: number }[]): Promise<Map<number, string>> {
+  const failed = new Map<number, string>()
+  if (changes.length === 0) return failed
+  if (!isConfigured()) throw new Error('[erply] saveErplyCustomerGroups called while Erply is not configured (stub mode)')
+  const sessionKey = await getSessionKey()
+  for (let i = 0; i < changes.length; i += 100) {
+    const chunk = changes.slice(i, i + 100)
+    const requests = chunk.map((c, j) => ({ requestName: 'saveCustomer', requestID: j + 1, customerID: c.customerID, groupID: c.groupID }))
+    const res = await fetch(apiUrl(), {
+      method: 'POST',
+      body: new URLSearchParams({ clientCode: process.env.ERPLY_CLIENT_CODE!, sessionKey, requests: JSON.stringify(requests) }),
+    })
+    if (!res.ok) {
+      for (const c of chunk) failed.set(c.customerID, `HTTP ${res.status}`)
+      continue
+    }
+    const json = await res.json() as { status?: { responseStatus?: string; errorCode?: number }; requests?: { status?: { requestID?: number; responseStatus?: string; errorCode?: number } }[] }
+    const byRequest = new Map((json.requests ?? []).map((r) => [Number(r.status?.requestID), r.status]))
+    chunk.forEach((c, j) => {
+      const st = byRequest.get(j + 1)
+      if (st?.responseStatus !== 'ok') failed.set(c.customerID, `Erply ${st?.errorCode ?? json.status?.errorCode ?? 'no answer'}`)
+    })
+  }
+  return failed
+}
+
+/** Current group of each customer, read live (for the read-back after a change). */
+export async function getErplyCustomerGroupIds(customerIDs: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>()
+  if (customerIDs.length === 0 || !isConfigured()) return out
+  const sessionKey = await getSessionKey()
+  for (let i = 0; i < customerIDs.length; i += 100) {
+    const data = await erplyPost<ErplyCustomerRaw>({
+      request: 'getCustomers',
+      sessionKey,
+      customerIDs: customerIDs.slice(i, i + 100).join(','),
+      recordsOnPage: '100',
+    })
+    for (const c of data.records ?? []) out.set(Number(c.customerID), Number(c.groupID))
+  }
+  return out
 }
 
 // ── Stub data (used when Erply credentials are not yet configured) ─────────────
