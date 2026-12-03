@@ -26,6 +26,7 @@ import type { ImportResult } from '@/lib/types'
 import { recordSyncRun } from '@/lib/sync-runs'
 import { checkStockDrift } from '@/lib/stock-drift'
 import { checkCertificateReminders } from '@/lib/cert-reminders'
+import { withStockSyncLock } from '@/lib/erply-stock-live'
 
 /**
  * Resale-certificate expiry emails (lib/cert-reminders.ts). Never throws; any
@@ -47,7 +48,9 @@ async function runCertReminders(db: Parameters<typeof checkCertificateReminders>
 // Hobby and Pro plans without checking which tier this project is on —
 // raise it (Pro allows up to 300s) if a real run still times out against
 // the full ~3,000-product catalog.
-export const maxDuration = 60
+// 300 since 2026-12-03: the stock step may wait up to a minute for a
+// webhook-started stock sync to finish (lib/erply-stock-live.ts).
+export const maxDuration = 300
 
 function isAuthorized(request: NextRequest): boolean {
   // Fails closed when CRON_SECRET is unset -- see lib/request-auth.ts.
@@ -159,8 +162,12 @@ export async function GET(request: NextRequest) {
     let stockSync: unknown = { skipped: 'not run' }
     let stockDrift: unknown = { skipped: 'not run' }
     try {
+      // Under the same lock as the webhook-started runs (lib/erply-stock-live.ts),
+      // so the two never overlap and apply the same change twice.
       const erplyStock = await getErplyStock(1)
-      stockSync = await syncStockFromErply(erplyStock, db)
+      const locked = await withStockSyncLock(db, () => syncStockFromErply(erplyStock, db))
+      if (locked === null) throw new Error('a webhook-started stock sync held the lock for over a minute; skipped tonight')
+      stockSync = locked
       // 3c. Did the stock sync leave the catalog matching Erply? Read-only,
       // from the stock already fetched; see lib/stock-drift.ts. A failure
       // here is reported as skipped, not as an error: it's a health check,
