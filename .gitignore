@@ -74,3 +74,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Written by `next dev` / `next build` (Next.js 16.5 agentUpgrade notes); not ours.
+AGENTS.md
