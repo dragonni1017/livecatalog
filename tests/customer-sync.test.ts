@@ -9,7 +9,7 @@ const erply = (customerID: string, email: string, tier: ErplySyncCustomer['tier'
 const woo = (id: number, email: string, role = 'default_wholesaler'): WooCustomer => ({ id, email, first_name: '', last_name: '', role })
 
 /** Fakes for every dependency; `log` records the order of writes. */
-function fakes(lists: { links?: CustomerLinkRow[]; erply?: ErplySyncCustomer[]; woo?: WooCustomer[] }) {
+function fakes(lists: { links?: CustomerLinkRow[]; erply?: ErplySyncCustomer[]; woo?: WooCustomer[]; skip?: string[] }) {
   const log: string[] = []
   let nextWoo = 900, nextErply = 5000
   const deps: CustomerSyncDeps = {
@@ -22,6 +22,7 @@ function fakes(lists: { links?: CustomerLinkRow[]; erply?: ErplySyncCustomer[]; 
     createWooCustomer: async (i) => { log.push(`createWoo ${i.email}`); return { id: nextWoo++ } },
     updateWooCustomerRole: async (id, role) => { log.push(`role ${id} ${role}`) },
     createErplyCustomer: async (i) => { log.push(`createErply ${i.email} ${i.tier}`); return { customerID: String(nextErply++) } },
+    loadSkipEmails: async () => lists.skip ?? ['junk@example.com'],
   }
   return { deps, log }
 }
@@ -99,10 +100,21 @@ describe('runCustomerSync', () => {
     expect(log).toEqual([])
   })
 
-  it('skips staff and known junk Woo accounts', async () => {
-    const { deps, log } = fakes({ woo: [woo(1, 'boss@x.com', 'administrator'), woo(2, 'test@gmail.com', 'customer')] })
+  it('skips staff accounts and the customer_sync_skips list', async () => {
+    const { deps, log } = fakes({ woo: [woo(1, 'boss@x.com', 'administrator'), woo(2, 'Junk@Example.com', 'customer')] })
     expect(await runCustomerSync(deps, apply)).toMatchObject({ skippedStaffAccount: 1, skippedKnownNonSync: 1, erplyCreated: 0 })
     expect(log).toEqual([])
+  })
+})
+
+describe('runCustomerSync: empty skip list', () => {
+  it('refuses an apply run and writes nothing, but a dry run still counts', async () => {
+    const { deps, log } = fakes({ woo: [woo(20, 'signup@x.com', 'customer')], skip: [] })
+    const r = await runCustomerSync(deps, apply)
+    expect(r).toMatchObject({ outcome: 'refused', erplyCreated: 1 })
+    expect((r as { reason: string }).reason).toMatch(/customer_sync_skips is empty/)
+    expect(log).toEqual([])
+    expect(await runCustomerSync(deps, { ...apply, dryRun: true })).toMatchObject({ outcome: 'done', dryRun: true, erplyCreated: 1 })
   })
 })
 
