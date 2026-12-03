@@ -1,5 +1,8 @@
 # Hourly WordPress show/hide job (app/api/cron/woo-visibility).
-# Runs here because Vercel's Hobby plan only allows daily crons. Needs the repo
+# Runs here because Vercel's Hobby plan only allows daily crons. GitHub drops
+# most scheduled runs (1 of ~43 fired 2026-12-01..03), so the reliable hourly is
+# the QuickBooks Web Connector's (lib/woo-visibility-run.ts); this is a backup,
+# and Actions > Run workflow is a manual trigger. Needs the repo
 # secret CRON_SECRET (the same value as the CRON_SECRET env var in Vercel).
 # The route itself is dry unless WOO_VISIBILITY_MODE=apply is set in Vercel.
 name: woo-visibility

@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { XMLParser } from 'fast-xml-parser'
 import { getAdminClient } from '@/lib/supabase'
 import { ilikeExact } from '@/lib/order-access'
@@ -8,6 +8,7 @@ import { isQbwcSessionLive } from '@/lib/qbwc-session'
 import { logAudit } from '@/lib/audit'
 import { taxMemoLine } from '@/lib/sales-tax'
 import { autoRequestItemPull, recordQbChanges } from '@/lib/qb-change-capture'
+import { maybeRunWooVisibility } from '@/lib/woo-visibility-run'
 import {
   buildCustomerAddRq,
   buildCustomerFullQueryRq,
@@ -39,6 +40,8 @@ const ITEM_PULL_PAGE_SIZE = 100
 const QB_INCOME_ACCOUNT_NAME = 'Revenue'
 
 export const dynamic = 'force-dynamic'
+// The hourly WordPress show/hide run (~40s) rides on authenticate via after().
+export const maxDuration = 300
 
 // SOAP endpoint for Intuit's QuickBooks Web Connector (QBWC) — a Windows
 // service on the machine running QuickBooks Desktop that polls this
@@ -363,6 +366,11 @@ async function handleAuthenticate(db: Db, params: any): Promise<string> {
     console.error('[qbwc] failed to open session:', insertError.message)
     return authenticateResult('', 'nvu')
   }
+  // The Web Connector calls in every 15 minutes, around the clock, which GitHub's
+  // hourly schedule doesn't manage: run the WordPress show/hide job when the last
+  // run is an hour old (lib/woo-visibility-run.ts). After the response, so
+  // QuickBooks never waits on it; a failure here can't touch the session.
+  after(() => maybeRunWooVisibility(db).catch((e) => console.error('[qbwc] woo-visibility run failed:', e)))
   return authenticateResult(ticket, '') // '' = use the currently open company file
 }
 

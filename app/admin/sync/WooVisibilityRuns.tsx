@@ -1,6 +1,8 @@
 // Recent WordPress show/hide runs (migration 0083, /api/cron/woo-visibility).
 // Server component; the page passes the rows in.
 
+import WooVisibilityApplyAnyway from '@/components/admin/WooVisibilityApplyAnyway'
+
 export interface WooVisibilityRun {
   id: number
   mode: 'dry' | 'apply'
@@ -32,6 +34,7 @@ export default function WooVisibilityRuns({ runs, loadFailed }: { runs: WooVisib
       <p className="mt-1 text-sm text-gray-500">
         Every hour, ly-usa.com&apos;s published/draft status is set to follow this catalog: hidden or $0 here means draft
         there. Erply&apos;s WordPress integration publishes every active Erply product, so this puts hidden ones back.
+        A run that would change more than its limit is refused; if the numbers are expected, use Apply anyway.
       </p>
       {loadFailed ? (
         <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -46,7 +49,7 @@ export default function WooVisibilityRuns({ runs, loadFailed }: { runs: WooVisib
               <tr><th className="px-3 py-2">When</th><th className="px-3 py-2">Result</th><th className="px-3 py-2">What it did</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {runs.map((r) => (
+              {runs.map((r, i) => (
                 <tr key={r.id} className="align-top">
                   <td className="px-3 py-2 whitespace-nowrap text-gray-700">{when(r.started_at)}</td>
                   <td className="px-3 py-2">
@@ -54,7 +57,7 @@ export default function WooVisibilityRuns({ runs, loadFailed }: { runs: WooVisib
                     {r.mode === 'dry' && <span className="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">dry run</span>}
                   </td>
                   <td className="px-3 py-2 text-gray-700">
-                    {r.mode === 'apply'
+                    {r.mode === 'apply' && r.status !== 'refused'
                       ? `Drafted ${r.drafted}, published ${r.published}${r.failed ? `, ${r.failed} failed` : ''}`
                       : `Would draft ${r.to_draft}, publish ${r.to_publish}`}
                     {r.message && <div className="text-xs text-gray-500">{r.message}</div>}
@@ -64,6 +67,7 @@ export default function WooVisibilityRuns({ runs, loadFailed }: { runs: WooVisib
                         {(r.details!.changes!.length > 5) && ` and ${r.details!.changes!.length - 5} more`}
                       </div>
                     )}
+                    {i === 0 && r.status === 'refused' && <WooVisibilityApplyAnyway publish={r.to_publish} draft={r.to_draft} />}
                   </td>
                 </tr>
               ))}
