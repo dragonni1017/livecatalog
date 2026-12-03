@@ -60,7 +60,8 @@ vi.mock('../lib/supabase', () => ({
   getAdminClient: () => ({
     from: (t: string) => {
       const b: Record<string, unknown> = {
-        select: () => b, order: () => b,
+        select: () => b, order: () => b, limit: () => b,
+        maybeSingle: async () => ({ data: st.runs.at(-1) ?? null, error: null }),
         range: async (from: number, to: number) => ({ data: st.products.slice(from, to + 1), error: null }),
         insert: async (rows: Record<string, unknown> | Record<string, unknown>[]) => { (t === 'audit_log' ? st.audit : st.runs).push(...([] as Record<string, unknown>[]).concat(rows)); return { error: null } },
       }
@@ -69,7 +70,12 @@ vi.mock('../lib/supabase', () => ({
   }),
 }))
 
+vi.mock('../lib/auth-server', () => ({ getSessionUser: async () => ({ email: 'owner@example.com' }) }))
+
 const { GET } = await import('../app/api/cron/woo-visibility/route')
+const { POST: applyAnyway } = await import('../app/admin/api/woo-visibility/route')
+const { runCaps, isWooVisibilityDue, maybeRunWooVisibility } = await import('../lib/woo-visibility-run')
+const { getAdminClient } = await import('../lib/supabase')
 const call = (q = '', auth = 'Bearer s3cret') => GET(new NextRequest(`http://x/api/cron/woo-visibility${q}`, { headers: { authorization: auth } }))
 
 beforeEach(() => {
@@ -124,5 +130,67 @@ describe('GET /api/cron/woo-visibility', () => {
     const res = await call()
     expect(res.status).toBe(500)
     expect(st.sets).toEqual([])
+  })
+})
+
+describe('runCaps', () => {
+  it('raises the env caps to an explicit allowance, never lowers them', () => {
+    expect(runCaps({}, { publish: 200, draft: 0 })).toEqual({ maxDraft: 150, maxPublish: 200 })
+    expect(runCaps({ WOO_VISIBILITY_MAX_PUBLISH: '300' }, { publish: 200 })).toEqual({ maxDraft: 150, maxPublish: 300 })
+    expect(runCaps({}, { publish: -5, draft: 1.5 })).toEqual({ maxDraft: 150, maxPublish: 100 })
+  })
+})
+
+describe('isWooVisibilityDue', () => {
+  const now = new Date('2026-12-03T12:00:00Z')
+  it('is due with no run, or when the last one started 55+ minutes ago', () => {
+    expect(isWooVisibilityDue(null, now)).toBe(true)
+    expect(isWooVisibilityDue('2026-12-03T11:05:00Z', now)).toBe(true)
+    expect(isWooVisibilityDue('2026-12-03T11:30:00Z', now)).toBe(false)
+  })
+})
+
+describe('maybeRunWooVisibility (the Web Connector hourly)', () => {
+  it('runs when due and records a run, then skips until an hour has passed', async () => {
+    const db = getAdminClient() as never
+    expect(await maybeRunWooVisibility(db)).toBe(true)
+    expect(st.runs).toHaveLength(1)
+    expect(await maybeRunWooVisibility(db)).toBe(false)
+    expect(st.runs).toHaveLength(1)
+  })
+
+  it('is off with WOO_VISIBILITY_QBWC=off', async () => {
+    process.env.WOO_VISIBILITY_QBWC = 'off'
+    expect(await maybeRunWooVisibility(getAdminClient() as never)).toBe(false)
+    expect(st.runs).toEqual([])
+    delete process.env.WOO_VISIBILITY_QBWC
+  })
+})
+
+describe('POST /admin/api/woo-visibility (Apply anyway)', () => {
+  const post = (body: unknown) => applyAnyway(new NextRequest('http://x/admin/api/woo-visibility', { method: 'POST', body: JSON.stringify(body) }))
+
+  it('applies a refused plan when the admin allows those counts', async () => {
+    process.env.WOO_VISIBILITY_MODE = 'apply'
+    process.env.WOO_VISIBILITY_MAX_PUBLISH = '0'
+    const body = await (await post({ publish: 1, draft: 1 })).json()
+    expect(body).toMatchObject({ ok: true, published: 1, drafted: 1 })
+    expect(st.audit[0]).toMatchObject({ performed_by: 'owner@example.com (apply anyway)' })
+    delete process.env.WOO_VISIBILITY_MAX_PUBLISH
+  })
+
+  it('still refuses a plan bigger than what was allowed', async () => {
+    process.env.WOO_VISIBILITY_MODE = 'apply'
+    process.env.WOO_VISIBILITY_MAX_PUBLISH = '0'
+    st.products.push({ id: 'p3', sku: 'C', is_active: true, manually_hidden: false, price_cents: 500 })
+    st.woo.push({ id: 3, sku: 'C', status: 'draft', price: '5.00' })
+    const res = await post({ publish: 1, draft: 1 })
+    expect(res.status).toBe(409)
+    expect(st.sets).toEqual([])
+    delete process.env.WOO_VISIBILITY_MAX_PUBLISH
+  })
+
+  it('rejects a body without whole-number counts', async () => {
+    expect((await post({ publish: 'lots' })).status).toBe(400)
   })
 })
