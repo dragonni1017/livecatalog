@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { verifyTotp } from '@/lib/totp'
+import { TWO_FACTOR_COOKIE, twoFactorCookieOptions, twoFactorToken } from '@/lib/two-factor-gate'
 
 function makeSupabase(cookieStore: Awaited<ReturnType<typeof cookies>>) {
   return createServerClient(
@@ -61,6 +62,9 @@ export async function POST(request: NextRequest) {
       await supabase.auth.signOut()
       return NextResponse.json({ error: 'Invalid 2FA code', require2fa: true }, { status: 401 })
     }
+    // Proof of the code for middleware.ts, which otherwise only sees the
+    // Supabase session (lib/two-factor-gate.ts).
+    cookieStore.set(TWO_FACTOR_COOKIE.admin, await twoFactorToken(totpSecret, 'admin', data.user.id), twoFactorCookieOptions())
   }
 
   return NextResponse.json({ ok: true })
@@ -73,6 +77,7 @@ export async function GET(request: NextRequest) {
     const cookieStore = await cookies()
     const supabase = makeSupabase(cookieStore)
     await supabase.auth.signOut()
+    cookieStore.set(TWO_FACTOR_COOKIE.admin, '', { path: '/', maxAge: 0 })
     return NextResponse.redirect(new URL('/admin/login', request.url), { status: 303 })
   }
   return NextResponse.redirect(new URL('/admin', request.url), { status: 303 })
