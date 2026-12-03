@@ -8,6 +8,7 @@ const healthy: JobHealthInputs = {
   syncRuns: [{ source: 'cron', status: 'ok', started_at: hoursAgo(12) }],
   wooRun: { started_at: hoursAgo(0.5), mode: 'apply', status: 'ok', message: 'Nothing to change.' },
   customerRun: { started_at: hoursAgo(11), status: 'ok', message: 'Erply created 2' },
+  readinessRun: { started_at: hoursAgo(30), status: 'ok', message: '5 to-do item(s), no integration problems.' },
   qbSessionAt: hoursAgo(0.2),
   itemPull: { status: 'done', completed_at: hoursAgo(7), requested_at: hoursAgo(7), error_message: null },
   emails: { failed: 0, fallback: 0, sent: 4, lastAt: hoursAgo(3) },
@@ -17,7 +18,7 @@ const level = (i: JobHealthInputs, key: string) => jobHealth(i, NOW).find((j) =>
 describe('jobHealth', () => {
   it('everything recent and clean reads OK', () => {
     expect(jobHealth(healthy, NOW).map((j) => [j.key, j.level])).toEqual([
-      ['erply_sync', 'ok'], ['woo_visibility', 'ok'], ['customer_sync', 'ok'], ['qbwc', 'ok'], ['qb_item_pull', 'ok'], ['emails', 'ok'],
+      ['erply_sync', 'ok'], ['woo_visibility', 'ok'], ['customer_sync', 'ok'], ['erply_readiness', 'ok'], ['qbwc', 'ok'], ['qb_item_pull', 'ok'], ['emails', 'ok'],
     ])
   })
 
@@ -43,11 +44,19 @@ describe('jobHealth', () => {
   })
 
   it('no data yet is its own state', () => {
-    const empty: JobHealthInputs = { syncRuns: [], wooRun: null, customerRun: null, qbSessionAt: null, itemPull: null, emails: { failed: 0, fallback: 0, sent: 0, lastAt: null } }
+    const empty: JobHealthInputs = { syncRuns: [], wooRun: null, customerRun: null, readinessRun: null, qbSessionAt: null, itemPull: null, emails: { failed: 0, fallback: 0, sent: 0, lastAt: null } }
     expect(jobHealth(empty, NOW).every((j) => j.level === 'unknown')).toBe(true)
   })
 
   it('show/hide in dry mode reads Off', () => {
     expect(level({ ...healthy, wooRun: { ...healthy.wooRun!, mode: 'dry' } }, 'woo_visibility').level).toBe('off')
+  })
+})
+
+describe('jobHealth: Erply readiness', () => {
+  it('red on an integration problem or a missed week, OK otherwise', () => {
+    expect(level({ ...healthy, readinessRun: { started_at: hoursAgo(30), status: 'error', message: '1 integration problem(s): Retail (list 8) ...' } }, 'erply_readiness').level).toBe('warning')
+    expect(level({ ...healthy, readinessRun: { ...healthy.readinessRun!, started_at: hoursAgo(9 * 24) } }, 'erply_readiness').level).toBe('warning')
+    expect(level(healthy, 'erply_readiness').level).toBe('ok')
   })
 })
