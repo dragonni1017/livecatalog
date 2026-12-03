@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase'
 import { summarizeWaiting, type WaitingSummary } from '@/lib/order-age'
 import { loadHiddenSearchDemand } from '@/lib/hidden-search-demand-load'
 import { lastSeen, queueAge, type QueueAge } from '@/lib/queue-age'
+import { jobHealth, loadJobHealthInputs, type JobHealth } from '@/lib/job-health'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +37,7 @@ export default async function AdminDashboard() {
   let pricesAge: QueueAge | null = null
   let qbChangesToReview = 0
   let qbChangesAge: QueueAge | null = null
+  let jobs: JobHealth[] = []
   let emailFailed = 0
   let emailFallback = 0
   const nowIso = new Date().toISOString()
@@ -141,6 +143,9 @@ export default async function AdminDashboard() {
       .eq('status', 'pending')
       .is('replaced_at', null)
     certPending = certRows?.length ?? 0
+
+    // Background jobs: when each last ran and whether it worked (lib/job-health.ts).
+    jobs = jobHealth(await loadJobHealthInputs(db))
 
     // Email sends that failed or needed the From fallback in the last 7 days (0087, lib/email.ts).
     const { data: emailRows } = await db
@@ -281,6 +286,12 @@ export default async function AdminDashboard() {
           {todo.map((t) => <Tile key={t.href + t.title} {...t} />)}
         </Section>
 
+        {jobs.length > 0 && (
+          <Section title="Background jobs">
+            {jobs.map((j) => <JobTile key={j.key} job={j} />)}
+          </Section>
+        )}
+
         {sections.map((s) => (
           <Section key={s.title} title={s.title}>
             {s.tiles.map((t) => <Tile key={t.href + t.title} {...t} />)}
@@ -326,6 +337,30 @@ function Tile({ href, title, note, tone, age }: TileProps) {
         {note}
         <AgeNote age={age ?? null} />
       </p>
+    </Link>
+  )
+}
+
+const JOB_DOT: Record<JobHealth['level'], string> = {
+  ok: 'bg-green-500',
+  warning: 'bg-red-500',
+  off: 'bg-gray-400',
+  unknown: 'bg-amber-400',
+}
+const JOB_WORD: Record<JobHealth['level'], string> = { ok: 'OK', warning: 'Needs a look', off: 'Off', unknown: 'No data yet' }
+
+function JobTile({ job }: { job: JobHealth }) {
+  return (
+    <Link
+      href={job.href}
+      className={`group block rounded-lg border px-4 py-3 shadow-sm transition-all hover:shadow-md ${job.level === 'warning' ? TONES.red : TONES.plain}`}
+    >
+      <p className="flex items-center gap-2 text-sm font-semibold text-gray-900 group-hover:text-red-600">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${JOB_DOT[job.level]}`} aria-hidden />
+        {job.label}
+        <span className="ml-auto text-xs font-normal text-gray-500">{JOB_WORD[job.level]}</span>
+      </p>
+      <p className={`mt-0.5 text-xs ${job.level === 'warning' ? 'text-red-700' : 'text-gray-500'}`}>{job.message}</p>
     </Link>
   )
 }
