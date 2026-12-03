@@ -26,6 +26,7 @@ export interface JobHealthInputs {
   syncRuns: Pick<SyncRunRow, 'source' | 'status' | 'started_at'>[]
   wooRun: { started_at: string; mode: string; status: string; message: string | null } | null
   customerRun: { started_at: string; status: string; message: string | null } | null
+  readinessRun: { started_at: string; status: string; message: string | null } | null
   qbSessionAt: string | null
   itemPull: { status: string | null; completed_at: string | null; requested_at: string | null; error_message: string | null } | null
   emails: { failed: number; fallback: number; sent: number; lastAt: string | null }
@@ -74,6 +75,17 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
     out.push({ key: 'customer_sync', label: 'Customer sync (Erply ↔ ly-usa.com)', href: '/admin/customer-tiers', level, message, lastRun: r?.started_at ?? null })
   }
 
+  // Erply readiness check, weekly on Mondays (job_runs, lib/erply-readiness-run.ts).
+  {
+    const r = i.readinessRun
+    let level: HealthLevel, message: string
+    if (!r) { level = 'unknown'; message = 'No check yet (Mondays, or Run now).' }
+    else if ((now - Date.parse(r.started_at)) / HOUR > 8 * 24) { level = 'warning'; message = `No check for ${ago(r.started_at, now).replace(' ago', '')}; it should run weekly.` }
+    else if (r.status !== 'ok') { level = 'warning'; message = r.message ?? 'The latest check found a problem.' }
+    else { level = 'ok'; message = r.message ?? 'Checked this week.' }
+    out.push({ key: 'erply_readiness', label: 'Erply readiness', href: '/admin/erply-readiness', level, message, lastRun: r?.started_at ?? null })
+  }
+
   // QuickBooks Web Connector: calls in every 15 minutes.
   {
     const at = i.qbSessionAt
@@ -112,10 +124,11 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
 /** Reads each job's latest state. A table that can't be read counts as no data, not a crash. */
 export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>, now: number = Date.now()): Promise<JobHealthInputs> {
   const weekAgo = new Date(now - 7 * 24 * HOUR).toISOString()
-  const [sync, woo, cust, qb, pull, mail] = await Promise.all([
+  const [sync, woo, cust, ready, qb, pull, mail] = await Promise.all([
     db.from('sync_runs').select('source, status, started_at').order('started_at', { ascending: false }).limit(10),
     db.from('woo_visibility_runs').select('started_at, mode, status, message').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('job_runs').select('started_at, status, message').eq('job', 'customer_sync').order('started_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('job_runs').select('started_at, status, message').eq('job', 'erply_readiness').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('qb_sessions').select('opened_at').order('opened_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('qb_item_pull_state').select('status, completed_at, requested_at, error_message').eq('id', 1).maybeSingle(),
     db.from('email_log').select('status, sent_at').gte('sent_at', weekAgo).order('sent_at', { ascending: false }).limit(1000),
@@ -125,6 +138,7 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     syncRuns: (sync.data ?? []) as JobHealthInputs['syncRuns'],
     wooRun: (woo.data as JobHealthInputs['wooRun']) ?? null,
     customerRun: (cust.data as JobHealthInputs['customerRun']) ?? null,
+    readinessRun: (ready.data as JobHealthInputs['readinessRun']) ?? null,
     qbSessionAt: (qb.data as { opened_at: string } | null)?.opened_at ?? null,
     itemPull: (pull.data as JobHealthInputs['itemPull']) ?? null,
     emails: {

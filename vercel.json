@@ -14,6 +14,10 @@
       "schedule": "30 9 * * *"
     },
     {
+      "path": "/api/cron/erply-readiness",
+      "schedule": "0 10 * * 1"
+    },
+    {
       "path": "/api/cron/waiting-digest",
       "schedule": "0 15 * * 1"
     }

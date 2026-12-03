@@ -238,6 +238,7 @@ export default async function AdminDashboard() {
         { href: '/admin/quickbooks-changes', title: 'QuickBooks changes', note: 'Review QuickBooks price and item changes' },
         { href: '/admin/quickbooks', title: 'QuickBooks setup', note: 'Web Connector, item list, order sync' },
         { href: '/admin/sync', title: 'Erply sync', note: 'Sync runs and WordPress show/hide runs' },
+        { href: '/admin/erply-readiness', title: 'Erply readiness', note: 'Weekly Erply check; products the register cannot sell' },
         { href: '/admin/customer-tiers', title: 'Customer tiers', note: 'Which price each customer gets (Erply groups)' },
         { href: '/admin/emails', title: 'Emails', note: 'What the site sent, what failed, send a test' },
         { href: '/admin/import', title: 'Import from Excel', note: 'Update the catalog from an .xlsx file' },
