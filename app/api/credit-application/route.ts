@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     // Notify the sales team
     const to = process.env.SALES_ALERT_TO
     if (isSmtpConfigured() && to) {
-      await sendMail({
+      await sendMail({ kind: 'credit_application',
         to,
         subject: `Net-terms application — ${companyName}`,
         text: [

@@ -104,7 +104,7 @@ export async function PATCH(request: NextRequest) {
     let emailError: string | null = null
     if (decided && notify && isSmtpConfigured()) {
       try {
-        await sendMail({
+        await sendMail({ kind: 'credit_application_decision',
           to: existing.email,
           subject: status === 'approved'
             ? `Your net-terms application is approved — ${existing.company_name}`

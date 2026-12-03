@@ -38,7 +38,7 @@ export async function checkBackInStockAndNotify(db: DB): Promise<{ notified: num
     const raw = req.product
     const p = (Array.isArray(raw) ? raw[0] : raw) as ProductSnap
     try {
-      await sendMail({
+      await sendMail({ kind: 'back_in_stock',
         to: req.email,
         subject: `Back in stock: ${p.name}`,
         text:

@@ -82,7 +82,7 @@ export async function checkLowStockAndNotify(db: DB): Promise<LowStockResult> {
     `These products are at or below their reorder threshold:\n\n${lines}\n\n` +
     `Reorder as needed. (You won't be alerted again for these until they're restocked above their threshold and drop low again.)\n`
 
-  if (emailOn) await sendMail({ to: process.env.REORDER_ALERT_TO!, subject, text })
+  if (emailOn) await sendMail({ kind: 'low_stock', to: process.env.REORDER_ALERT_TO!, subject, text })
 
   // 5. Mark them alerted so they don't re-fire next sync.
   const skus = low.map((p) => p.sku)

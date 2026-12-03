@@ -36,9 +36,45 @@ interface MailArgs {
   from?: string
   // Optional CC recipient(s) — e.g. the sales rep on an order notification.
   cc?: string
+  // What this email is, for email_log (/admin/emails), e.g. 'order_customer'.
+  kind?: string
 }
 
-export async function sendMail({ to, subject, text, replyTo, from, cc }: MailArgs): Promise<void> {
+/** The mail server refused the From address (Titan: "553 ... Sender address rejected: not owned by user"). */
+export function isSenderRejected(err: unknown): boolean {
+  const e = err as { responseCode?: number; response?: string; message?: string } | null
+  const text = `${e?.response ?? ''} ${e?.message ?? ''}`
+  return /sender address rejected|not owned by user/i.test(text) || (e?.responseCode === 553 && /sender|from/i.test(text))
+}
+
+// One email_log row per send (migration 0087). Never throws: a logging problem
+// must not turn a sent email into a reported failure.
+async function logSend(row: { kind?: string; recipient: string; subject: string; from_address: string | undefined; status: 'sent' | 'sent_fallback' | 'failed'; error?: string }) {
+  try {
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return
+    const { getAdminClient } = await import('@/lib/supabase')
+    const { error } = await getAdminClient().from('email_log').insert({
+      kind: row.kind ?? null,
+      recipient: row.recipient,
+      subject: row.subject.slice(0, 300),
+      from_address: row.from_address ?? null,
+      status: row.status,
+      error: row.error ? row.error.slice(0, 500) : null,
+    })
+    if (error) console.error('[email] could not log the send:', error.message)
+  } catch (err) {
+    console.error('[email] could not log the send:', err)
+  }
+}
+
+/**
+ * Sends one email and logs it to email_log. When the server refuses the
+ * requested From (an address the SMTP mailbox doesn't own), it retries once
+ * from the mailbox itself, keeping replies pointed at the requested address,
+ * and logs that as sent_fallback so the setting gets fixed. Still throws when
+ * nothing was sent, as before.
+ */
+export async function sendMail({ to, subject, text, replyTo, from, cc, kind }: MailArgs): Promise<'sent' | 'sent_fallback'> {
   const port = parseInt(process.env.TITAN_SMTP_PORT ?? '465', 10)
 
   // Create the transporter per-call: serverless functions cold-start, so a
@@ -57,13 +93,30 @@ export async function sendMail({ to, subject, text, replyTo, from, cc }: MailArg
     socketTimeout: 15_000,
   })
 
-  await transporter.sendMail({
-    // Default the "from" to the authenticated mailbox if not explicitly set.
-    from: from || process.env.REORDER_ALERT_FROM || process.env.TITAN_SMTP_USER,
-    to,
-    subject,
-    text,
-    ...(replyTo ? { replyTo } : {}),
-    ...(cc ? { cc } : {}),
-  })
+  // Default the "from" to the authenticated mailbox if not explicitly set.
+  const mailbox = process.env.TITAN_SMTP_USER
+  const sender = from || process.env.REORDER_ALERT_FROM || mailbox
+  const send = (f: string | undefined, r: string | undefined) =>
+    transporter.sendMail({ from: f, to, subject, text, ...(r ? { replyTo: r } : {}), ...(cc ? { cc } : {}) })
+
+  try {
+    await send(sender, replyTo)
+    await logSend({ kind, recipient: to, subject, from_address: sender, status: 'sent' })
+    return 'sent'
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (isSenderRejected(err) && mailbox && sender && sender.toLowerCase() !== mailbox.toLowerCase()) {
+      try {
+        await send(mailbox, replyTo || sender)
+        await logSend({ kind, recipient: to, subject, from_address: mailbox, status: 'sent_fallback', error: `From ${sender} refused: ${message}` })
+        return 'sent_fallback'
+      } catch (retryErr) {
+        const retryMessage = retryErr instanceof Error ? retryErr.message : String(retryErr)
+        await logSend({ kind, recipient: to, subject, from_address: mailbox, status: 'failed', error: `From ${sender} refused, then from the mailbox: ${retryMessage}` })
+        throw retryErr
+      }
+    }
+    await logSend({ kind, recipient: to, subject, from_address: sender, status: 'failed', error: message })
+    throw err
+  }
 }

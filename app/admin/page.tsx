@@ -36,6 +36,8 @@ export default async function AdminDashboard() {
   let pricesAge: QueueAge | null = null
   let qbChangesToReview = 0
   let qbChangesAge: QueueAge | null = null
+  let emailFailed = 0
+  let emailFallback = 0
   const nowIso = new Date().toISOString()
   try {
     const db = getAdminClient()
@@ -140,6 +142,15 @@ export default async function AdminDashboard() {
       .is('replaced_at', null)
     certPending = certRows?.length ?? 0
 
+    // Email sends that failed or needed the From fallback in the last 7 days (0087, lib/email.ts).
+    const { data: emailRows } = await db
+      .from('email_log')
+      .select('status')
+      .in('status', ['failed', 'sent_fallback'])
+      .gte('sent_at', new Date(Date.now() - 7 * 86_400_000).toISOString())
+    emailFailed = (emailRows ?? []).filter((r) => r.status === 'failed').length
+    emailFallback = (emailRows ?? []).length - emailFailed
+
     const { data: stagedRows } = await db
       .from('shipments')
       .select('id')
@@ -161,6 +172,11 @@ export default async function AdminDashboard() {
       : []),
     ...(qbPending > 0 ? [{ href: '/admin/orders', title: 'Orders not in QuickBooks', tone: 'amber' as const, note: `${plural(qbPending, 'order')} not yet entered in QB` }] : []),
     ...(creditPending > 0 ? [{ href: '/admin/credit-applications', title: 'Net-terms applications', tone: 'amber' as const, note: `${plural(creditPending, 'application')} awaiting review` }] : []),
+    ...(emailFailed > 0
+      ? [{ href: '/admin/emails', title: 'Emails not sent', tone: 'red' as const, note: `${plural(emailFailed, 'email')} failed in the last 7 days` }]
+      : emailFallback > 0
+        ? [{ href: '/admin/emails', title: 'Email sender refused', tone: 'amber' as const, note: `${plural(emailFallback, 'email')} sent from the mailbox instead: fix SALES_ALERT_FROM` }]
+        : []),
     ...(certPending > 0 ? [{ href: '/admin/resale-certificates', title: 'Resale certificates', tone: 'amber' as const, note: `${plural(certPending, 'certificate')} awaiting review` }] : []),
     ...(qbChangesToReview > 0 ? [{ href: '/admin/quickbooks-changes', title: 'QuickBooks changes', tone: 'amber' as const, note: `${plural(qbChangesToReview, 'change')} from QuickBooks to review`, age: qbChangesAge }] : []),
     ...(pricesToReview > 0 ? [{ href: '/admin/price-review', title: 'Price review', tone: 'amber' as const, note: `${plural(pricesToReview, 'price')} to decide, each with a suggestion`, age: pricesAge }] : []),
@@ -218,6 +234,7 @@ export default async function AdminDashboard() {
         { href: '/admin/quickbooks', title: 'QuickBooks setup', note: 'Web Connector, item list, order sync' },
         { href: '/admin/sync', title: 'Erply sync', note: 'Sync runs and WordPress show/hide runs' },
         { href: '/admin/customer-tiers', title: 'Customer tiers', note: 'Which price each customer gets (Erply groups)' },
+        { href: '/admin/emails', title: 'Emails', note: 'What the site sent, what failed, send a test' },
         { href: '/admin/import', title: 'Import from Excel', note: 'Update the catalog from an .xlsx file' },
         { href: '/admin/imports', title: 'Import history', note: 'What each Excel import changed' },
       ],
