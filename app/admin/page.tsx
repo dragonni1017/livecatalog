@@ -5,6 +5,7 @@ import { summarizeWaiting, type WaitingSummary } from '@/lib/order-age'
 import { loadHiddenSearchDemand } from '@/lib/hidden-search-demand-load'
 import { lastSeen, queueAge, type QueueAge } from '@/lib/queue-age'
 import { jobHealth, loadJobHealthInputs, type JobHealth } from '@/lib/job-health'
+import { loadSetupInputs, setupSteps, type SetupStep } from '@/lib/setup-steps'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,6 +39,7 @@ export default async function AdminDashboard() {
   let qbChangesToReview = 0
   let qbChangesAge: QueueAge | null = null
   let jobs: JobHealth[] = []
+  let steps: SetupStep[] = []
   let emailFailed = 0
   let emailFallback = 0
   const nowIso = new Date().toISOString()
@@ -146,6 +148,8 @@ export default async function AdminDashboard() {
 
     // Background jobs: when each last ran and whether it worked (lib/job-health.ts).
     jobs = jobHealth(await loadJobHealthInputs(db))
+    // One-off steps only a person can do; each clears itself (lib/setup-steps.ts).
+    steps = setupSteps(await loadSetupInputs(db))
 
     // Email sends that failed or needed the From fallback in the last 7 days (0087, lib/email.ts).
     const { data: emailRows } = await db
@@ -283,6 +287,8 @@ export default async function AdminDashboard() {
           </div>
         </div>
 
+        {steps.length > 0 && <SetupSteps steps={steps} />}
+
         <Section title="To do">
           {todo.map((t) => <Tile key={t.href + t.title} {...t} />)}
         </Section>
@@ -363,6 +369,35 @@ function JobTile({ job }: { job: JobHealth }) {
       </p>
       <p className={`mt-0.5 text-xs ${job.level === 'warning' ? 'text-red-700' : 'text-gray-500'}`}>{job.message}</p>
     </Link>
+  )
+}
+
+function SetupSteps({ steps }: { steps: SetupStep[] }) {
+  const required = steps.filter((s) => !s.optional)
+  const optional = steps.filter((s) => s.optional)
+  const item = (s: SetupStep, n?: number) => (
+    <li key={s.id} className="flex gap-3 py-2">
+      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-amber-300 text-xs font-semibold text-amber-800">{n ?? '•'}</span>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-gray-900">
+          {s.href ? <Link href={s.href} className="hover:text-red-600 hover:underline">{s.title} →</Link> : s.title}
+        </p>
+        <p className="mt-0.5 text-xs text-gray-600">{s.how}</p>
+      </div>
+    </li>
+  )
+  return (
+    <section className="mb-8 rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-amber-900">Your setup steps</h2>
+      <p className="mt-1 text-xs text-amber-800">One-time steps only you can do. Each one disappears by itself once it&apos;s done.</p>
+      {required.length > 0 && <ol className="mt-2 divide-y divide-amber-100">{required.map((s, i) => item(s, i + 1))}</ol>}
+      {optional.length > 0 && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-xs font-semibold text-amber-900">Optional, recommended ({optional.length})</summary>
+          <ul className="mt-1 divide-y divide-amber-100">{optional.map((s) => item(s))}</ul>
+        </details>
+      )}
+    </section>
   )
 }
 
