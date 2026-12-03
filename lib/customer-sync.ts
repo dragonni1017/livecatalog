@@ -59,6 +59,8 @@ export interface CustomerSyncDeps {
   createWooCustomer(input: { email: string; firstName?: string | null; lastName?: string | null; roleSlug?: string | null }): Promise<{ id: number }>
   updateWooCustomerRole(wooCustomerId: number, roleSlug: string): Promise<unknown>
   createErplyCustomer(input: { email: string; firstName?: string | null; lastName?: string | null; tier: ErplyTier }): Promise<{ customerID: string }>
+  /** customer_sync_skips (0088): ly-usa.com addresses never pushed to Erply. */
+  loadSkipEmails(): Promise<string[]>
 }
 
 export interface CustomerSyncOptions {
@@ -87,39 +89,9 @@ export interface CustomerSyncCounts {
 export const PERFORMED_BY = 'cron /api/sync/customers'
 export const DEFAULT_MAX_CREATE = 50
 
-/**
- * ly-usa.com accounts never pushed to Erply. Triaged 2026-08-07: the 19
- * pre-2026 test/junk accounts (Dragon's call), plus real customers already in
- * Erply under a combined multi-address field. 18 of those 21 match by address
- * now (splitCustomerEmails) and were dropped 2026-12-03; the last 3 have no
- * address match in Erply, so they stay rather than become duplicates.
- */
-const KNOWN_NON_SYNC_WOO_EMAILS = new Set([
-  // Real customers, no address match in Erply (see above).
-  'sibia@lyusa.com',
-  'ollyollybr@gmail.com',
-  'sol@redhot.lanoraredhot.la',
-  // Pre-2026 test/junk accounts.
-  'testdemo@gmail.com',
-  'xya12@gmail.com',
-  'carletonhughes@gmail.com',
-  'dj@gmail.com',
-  'test@aol.com',
-  'test@gmail.com',
-  'dhanaji.zende@consociatesolutions.com',
-  'dhanaji.zende@consociatesolution.com',
-  'ujfvhufgbed@gmail.com',
-  'dhbydhbd@gmail.com',
-  'test4@gmail.com',
-  'test5@gmail.com',
-  'test6@gmail.com',
-  'test8@gmail.com',
-  'testuser5678ts@gmail.com',
-  'sachi1@gmail.com',
-  'abir@gmail.com',
-  'test1@gmail.com',
-  'test3@gmail.com',
-])
+// ly-usa.com accounts never pushed to Erply (test/junk accounts and a few real
+// customers with no address match in Erply) live in customer_sync_skips
+// (migration 0088), loaded by deps.loadSkipEmails: not in this public repo.
 
 export function maxCreateFromEnv(v: string | undefined): number {
   const n = Number(v)
@@ -138,6 +110,7 @@ interface Lists {
   links: CustomerLinkRow[]
   erply: ErplySyncCustomer[]
   woo: WooCustomer[]
+  skip: Set<string>
 }
 
 /**
@@ -229,7 +202,7 @@ async function reconcile(lists: Lists, opts: CustomerSyncOptions, deps: Customer
     if (!email) continue
     if (linkByWooId.has(wc.id) || linkByAddress.has(email)) continue // already linked
     if (NON_CUSTOMER_WOO_ROLES.has(wc.role)) { result.skippedStaffAccount++; continue }
-    if (KNOWN_NON_SYNC_WOO_EMAILS.has(email)) { result.skippedKnownNonSync++; continue }
+    if (lists.skip.has(email)) { result.skippedKnownNonSync++; continue }
     try {
       const existingErply = erplyByAddress.get(email)
       if (existingErply) {
@@ -267,9 +240,15 @@ export async function runCustomerSync(deps: CustomerSyncDeps, opts: CustomerSync
     links: await deps.loadLinks(),
     erply: await deps.getErplyCustomers(),
     woo: await deps.getWooCustomers(),
+    skip: new Set((await deps.loadSkipEmails()).map((e) => e.trim().toLowerCase()).filter(Boolean)),
   }
   const plan = await reconcile(lists, { ...opts, dryRun: true }, deps)
   if (opts.dryRun) return { outcome: 'done', dryRun: true, ...plan }
+  // An empty skip list most likely means the seed never ran (0088): its test
+  // accounts would become Erply customers. Refuse rather than guess.
+  if (lists.skip.size === 0) {
+    return { outcome: 'refused', reason: 'customer_sync_skips is empty: run data/customer-sync/seed-sync-skips.mjs --apply first. Nothing was written.', ...plan }
+  }
 
   const over = [
     plan.erplyCreated > opts.maxCreate ? `would create ${plan.erplyCreated} Erply customers` : '',

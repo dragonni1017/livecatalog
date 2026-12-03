@@ -73,6 +73,11 @@ function realDeps(): CustomerSyncDeps {
     createWooCustomer,
     updateWooCustomerRole,
     createErplyCustomer,
+    async loadSkipEmails() {
+      const { data, error } = await db.from('customer_sync_skips').select('email')
+      if (error) throw new Error(`Failed to load customer_sync_skips (migration 0088): ${error.message}`)
+      return (data ?? []).map((r: { email: string }) => r.email)
+    },
   }
 }
 
