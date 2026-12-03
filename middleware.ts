@@ -2,6 +2,18 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { CATALOG_COOKIE, hasCatalogAccess, isUngatedApi } from '@/lib/catalog-gate'
+import { hasTwoFactor, TWO_FACTOR_COOKIE, twoFactorSecret, type GatedRole } from '@/lib/two-factor-gate'
+
+/**
+ * With a TOTP secret configured for the role, the Supabase session alone isn't
+ * enough: the login route's signed two-factor cookie must also be there for
+ * this user (lib/two-factor-gate.ts). Off (true) when no secret is set.
+ */
+async function passedTwoFactor(request: NextRequest, role: GatedRole, userId: string): Promise<boolean> {
+  const secret = twoFactorSecret(role)
+  if (!secret) return true
+  return hasTwoFactor(request.cookies.get(TWO_FACTOR_COOKIE[role])?.value, secret, role, userId)
+}
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request })
@@ -34,7 +46,7 @@ export async function middleware(request: NextRequest) {
   // ── Admin: Supabase Auth role gate ───────────────────────────────────────
   if (pathname.startsWith('/admin')) {
     if (pathname === '/admin/login') return response
-    if (!sessionUser || sessionUser.app_metadata?.role !== 'admin') {
+    if (!sessionUser || sessionUser.app_metadata?.role !== 'admin' || !(await passedTwoFactor(request, 'admin', sessionUser.id))) {
       // API calls get a 401 with a JSON body, not a redirect to an HTML login
       // page. fetch() follows the redirect, lands on /admin/login, and the
       // caller's res.json() then throws on HTML — which surfaced to admins as
@@ -59,7 +71,7 @@ export async function middleware(request: NextRequest) {
   // bypass below), same as /admin/api/* inherits the admin gate.
   if (pathname.startsWith('/rep')) {
     if (pathname === '/rep/login') return response
-    if (!sessionUser || sessionUser.app_metadata?.role !== 'rep') {
+    if (!sessionUser || sessionUser.app_metadata?.role !== 'rep' || !(await passedTwoFactor(request, 'rep', sessionUser.id))) {
       const loginUrl = new URL('/rep/login', request.url)
       loginUrl.searchParams.set('from', pathname)
       return NextResponse.redirect(loginUrl)
