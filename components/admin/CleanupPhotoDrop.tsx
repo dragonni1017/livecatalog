@@ -322,6 +322,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
       </p>
 
       <div
+        role="presentation"
         onDragOver={(e) => {
           e.preventDefault()
           setDragging(true)
@@ -334,13 +335,13 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
       >
         <span className="text-gray-600">Drag a folder or photos here</span>
         <div className="flex gap-2">
-          <label className="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+          <label className="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-gray-900">
             Choose folder
-            <input type="file" multiple className="hidden" onChange={onPick} {...directoryProps} />
+            <input type="file" multiple className="sr-only" onChange={onPick} {...directoryProps} />
           </label>
-          <label className="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+          <label className="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-gray-900">
             Choose files
-            <input type="file" multiple accept=".jpg,.jpeg,.png,.webp" className="hidden" onChange={onPick} />
+            <input type="file" multiple accept=".jpg,.jpeg,.png,.webp" className="sr-only" onChange={onPick} />
           </label>
         </div>
       </div>
@@ -361,7 +362,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
           ))}
         </datalist>
         <label
-          className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-semibold focus-within:ring-2 focus-within:ring-gray-900 focus-within:ring-offset-1 ${
             bySku.has(cameraSku.trim().toUpperCase())
               ? 'cursor-pointer bg-gray-900 text-white hover:bg-gray-700'
               : 'cursor-not-allowed bg-gray-200 text-gray-500'
@@ -372,7 +373,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
             type="file"
             accept="image/*"
             capture="environment"
-            className="hidden"
+            className="sr-only"
             disabled={!bySku.has(cameraSku.trim().toUpperCase())}
             onChange={onCapture}
           />

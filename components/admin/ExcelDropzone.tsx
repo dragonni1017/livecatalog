@@ -212,11 +212,20 @@ export default function ExcelDropzone() {
           </div>
         )}
         <div
+          role="button"
+          tabIndex={0}
+          aria-label="Choose an Excel file to import (.xlsx or .xls), or drop one here"
           onClick={() => fileInputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              fileInputRef.current?.click()
+            }
+          }}
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
           onDrop={onDrop}
-          className={`relative flex flex-col items-center justify-center w-full rounded-xl border-2 border-dashed cursor-pointer transition-colors select-none ${
+          className={`relative flex flex-col items-center justify-center w-full rounded-xl border-2 border-dashed cursor-pointer transition-colors select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
             isDragging ? 'border-red-400 bg-red-50' : 'border-gray-300 bg-white hover:border-red-300 hover:bg-gray-50'
           }`}
           style={{ minHeight: '200px' }}
@@ -227,8 +236,8 @@ export default function ExcelDropzone() {
           <p className={`text-base font-medium ${isDragging ? 'text-red-600' : 'text-gray-600'}`}>
             Drag &amp; drop your Excel file here
           </p>
-          <p className="text-sm text-gray-400 mt-1">or click to browse</p>
-          <p className="text-xs text-gray-300 mt-2">.xlsx and .xls files only</p>
+          <p className="text-sm text-gray-500 mt-1">or click to browse</p>
+          <p className="text-xs text-gray-500 mt-2">.xlsx and .xls files only</p>
         </div>
         <input ref={fileInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={onFileChange} />
       </div>

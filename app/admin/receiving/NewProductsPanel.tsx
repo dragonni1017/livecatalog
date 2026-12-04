@@ -518,12 +518,12 @@ export default function NewProductsPanel({
             propose names, then review every row before creating it in Erply.
           </p>
         </div>
-        <label className="shrink-0 cursor-pointer rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+        <label className="shrink-0 cursor-pointer focus-within:ring-2 focus-within:ring-gray-900 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
           {busy === 'invoice' ? 'Reading…' : 'Attach Commercial Invoice'}
           <input
             type="file"
             accept=".xlsx,.xls"
-            className="hidden"
+            className="sr-only"
             disabled={busy !== null}
             onChange={(e) => {
               const f = e.target.files?.[0]
@@ -546,13 +546,13 @@ export default function NewProductsPanel({
           >
             {busy === 'catalog' ? 'Adding…' : 'Add created products to the catalog'}
           </button>
-          <label className="cursor-pointer rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+          <label className="cursor-pointer focus-within:ring-2 focus-within:ring-gray-900 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
             {busy === 'photos' ? 'Uploading…' : 'Upload photos for this container'}
             <input
               type="file"
               accept=".jpg,.jpeg,.png,.webp"
               multiple
-              className="hidden"
+              className="sr-only"
               disabled={busy !== null}
               onChange={(e) => {
                 if (e.target.files?.length) uploadPhotos(e.target.files)

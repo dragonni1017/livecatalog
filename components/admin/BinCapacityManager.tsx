@@ -250,7 +250,7 @@ export default function BinCapacityManager({ binTypes, bins }: { binTypes: BinTy
                 <th className="px-2 py-3 text-center font-semibold text-gray-700">H (in)</th>
                 <th className="px-2 py-3 text-center font-semibold text-gray-700">Max lb</th>
                 <th className="px-3 py-3 text-right font-semibold text-gray-700">Bins</th>
-                <th className="px-5 py-3 text-right font-semibold text-gray-700"></th>
+                <th className="px-5 py-3 text-right font-semibold text-gray-700"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">

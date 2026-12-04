@@ -130,11 +130,20 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
       <h2 className="mb-3 text-sm font-semibold text-gray-700">Upload CSV</h2>
 
       <div
+        role="button"
+        tabIndex={0}
+        aria-label="Choose a CSV file to upload (SKU, Qty per row), or drop one here"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            fileInputRef.current?.click()
+          }
+        }}
         onDrop={handleDrop}
         onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
         onDragLeave={() => setDragOver(false)}
         onClick={() => fileInputRef.current?.click()}
-        className={`rounded-xl border-2 border-dashed p-6 text-center transition-colors cursor-pointer ${
+        className={`rounded-xl border-2 border-dashed p-6 text-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
           dragOver ? 'border-red-400 bg-red-50' : 'border-gray-300 hover:border-red-400'
         }`}
       >

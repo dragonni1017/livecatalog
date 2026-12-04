@@ -146,7 +146,7 @@ export default function MeasurementsTable({ rows }: { rows: MeasurementTableRow[
             <th className="px-2 py-3 text-center font-semibold text-gray-700">H (in)</th>
             <th className="px-2 py-3 text-center font-semibold text-gray-700">Weight (lb)</th>
             <th className="px-3 py-3 text-left font-semibold text-gray-700">Source</th>
-            <th className="px-4 py-3 text-right font-semibold text-gray-700"></th>
+            <th className="px-4 py-3 text-right font-semibold text-gray-700"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">

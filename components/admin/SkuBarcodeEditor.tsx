@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
 
@@ -9,6 +9,7 @@ import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
 // the catalog, so it isn't part of the dialog's main Save.
 export default function SkuBarcodeEditor({ id, sku, barcode }: { id: string; sku: string | null; barcode: string | null }) {
   const router = useRouter()
+  const fid = useId()
   const [newSku, setNewSku] = useState(sku ?? '')
   const [newBarcode, setNewBarcode] = useState(barcode ?? '')
   const [busy, setBusy] = useState(false)
@@ -48,12 +49,12 @@ export default function SkuBarcodeEditor({ id, sku, barcode }: { id: string; sku
       <p className="mb-2 text-xs font-medium text-gray-600">SKU &amp; barcode <span className="font-normal text-gray-500">(saved separately; changes Erply too)</span></p>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="mb-1 block text-xs text-gray-500">SKU</label>
-          <input value={newSku} onChange={(e) => setNewSku(e.target.value)} disabled={busy} className={input} />
+          <label htmlFor={`${fid}-sku`} className="mb-1 block text-xs text-gray-500">SKU</label>
+          <input id={`${fid}-sku`} value={newSku} onChange={(e) => setNewSku(e.target.value)} disabled={busy} className={input} />
         </div>
         <div>
-          <label className="mb-1 block text-xs text-gray-500">Barcode</label>
-          <input value={newBarcode} onChange={(e) => setNewBarcode(e.target.value)} disabled={busy} inputMode="numeric" placeholder="none" className={input} />
+          <label htmlFor={`${fid}-barcode`} className="mb-1 block text-xs text-gray-500">Barcode</label>
+          <input id={`${fid}-barcode`} value={newBarcode} onChange={(e) => setNewBarcode(e.target.value)} disabled={busy} inputMode="numeric" placeholder="none" className={input} />
         </div>
       </div>
       <div className="mt-2 flex items-center gap-3">

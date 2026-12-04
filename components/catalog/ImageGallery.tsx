@@ -91,7 +91,7 @@ export default function ImageGallery({ primaryUrl, additionalUrls, productName }
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={resolveCdnImage(url, THUMB_WIDTH) ?? url}
-                    alt={`${productName} image ${i + 1}`}
+                    alt={`${productName}, view ${i + 1}`}
                     className="h-full w-full object-contain"
                     loading="lazy"
                     onError={() => markBroken(i)}

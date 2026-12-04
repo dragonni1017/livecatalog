@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useCart, formatPrice } from '@/lib/cart-context'
 import { resolveCdnImage } from '@/lib/image'
@@ -11,6 +11,7 @@ import { addressSummary, sameAddress, type AddressInput, type CustomerAddress } 
 import { normalizeUsState } from '@/lib/us-states'
 import { TAX_ESTIMATE_NOTE, type TaxEstimate } from '@/lib/sales-tax'
 import StateSelect from '@/components/catalog/StateSelect'
+import Field from '@/components/catalog/CheckoutField'
 import { suggestEmailFix } from '@/lib/email-typo'
 import { hasAuthCookie } from '@/lib/auth-session'
 import type { CartItem, CheckoutContact } from '@/lib/types'
@@ -1007,41 +1008,6 @@ export default function CartPage() {
           </form>
         </div>
       </div>
-    </div>
-  )
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  onBlur,
-  type = 'text',
-  required = false,
-  autoComplete,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  onBlur?: () => void
-  type?: string
-  required?: boolean
-  autoComplete?: string
-}) {
-  const id = useId()
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-gray-600">{label}</label>
-      <input
-        id={id}
-        type={type}
-        autoComplete={autoComplete}
-        value={value}
-        required={required}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={onBlur}
-        className="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
-      />
     </div>
   )
 }

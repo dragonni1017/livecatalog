@@ -93,7 +93,7 @@ export default function ThresholdCell({ product, onSaved }: ThresholdCellProps) 
   }
 
   return (
-    <div className="flex flex-col gap-1 min-w-[120px]" onClick={(e) => e.stopPropagation()}>
+    <div role="presentation" className="flex flex-col gap-1 min-w-[120px]" onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center gap-1">
         <input
           type="number"

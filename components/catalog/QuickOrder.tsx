@@ -89,11 +89,13 @@ export default function QuickOrder() {
 
       {/* ── Manual SKU entry ── */}
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <label className="mb-1 block text-sm font-medium text-gray-700">SKUs</label>
-        <p className="mb-2 text-xs text-gray-500">
+        <label htmlFor="quick-order-skus" className="mb-1 block text-sm font-medium text-gray-700">SKUs</label>
+        <p id="quick-order-skus-help" className="mb-2 text-xs text-gray-500">
           One per line. Add a quantity after the SKU (e.g. <span className="font-mono">ABC-123 24</span>) — defaults to 1.
         </p>
         <textarea
+          id="quick-order-skus"
+          aria-describedby="quick-order-skus-help"
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={8}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import type { StockAdjustment } from '@/lib/types'
 import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
@@ -14,6 +14,7 @@ interface Props {
 
 export default function StockAdjuster({ id, name, stockQty }: Props) {
   const router = useRouter()
+  const fid = useId()
   const [open, setOpen] = useState(false)
   const [qty, setQty] = useState('')
   const [reason, setReason] = useState('')
@@ -103,8 +104,8 @@ export default function StockAdjuster({ id, name, stockQty }: Props) {
 
             <div className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Quantity</label>
-                <input
+                <label htmlFor={`${fid}-quantity`} className="mb-1 block text-xs font-medium text-gray-600">Quantity</label>
+                <input id={`${fid}-quantity`}
                   type="number"
                   min={1}
                   value={qty}
@@ -114,8 +115,8 @@ export default function StockAdjuster({ id, name, stockQty }: Props) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Reason (optional)</label>
-                <input
+                <label htmlFor={`${fid}-reason`} className="mb-1 block text-xs font-medium text-gray-600">Reason (optional)</label>
+                <input id={`${fid}-reason`}
                   type="text"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}

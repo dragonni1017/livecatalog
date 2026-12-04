@@ -117,6 +117,7 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
   // Shared − [n] + stepper.
   const stepper = (
     <div
+      role="presentation"
       className="flex items-center rounded-md border border-gray-300"
       onClick={stop}
     >
@@ -212,7 +213,7 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
       {/* Rep-only: set a one-off price for this line, this order only --
           never changes the product's real price or the selected tier. */}
       {isRep && (
-        <div className={detail ? 'mt-2' : 'mt-1'} onClick={stop}>
+        <div role="presentation" className={detail ? 'mt-2' : 'mt-1'} onClick={stop}>
           {showCustomPrice ? (
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-gray-500">Custom price $</span>

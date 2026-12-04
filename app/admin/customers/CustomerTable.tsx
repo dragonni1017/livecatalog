@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import Link from 'next/link'
 import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
 
@@ -33,6 +33,7 @@ interface AddForm {
 const EMPTY_FORM: AddForm = { email: '', name: '', company: '', price_tier_code: '', notes: '' }
 
 export default function CustomerTable({ initialCustomers, tiers }: { initialCustomers: Customer[]; tiers: TierOption[] }) {
+  const fid = useId()
   const [customers, setCustomers] = useState<Customer[]>(initialCustomers)
   const [adding, setAdding] = useState(false)
   const [addForm, setAddForm] = useState<AddForm>(EMPTY_FORM)
@@ -199,10 +200,10 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
             <h2 className="text-base font-semibold text-gray-900 mb-4">New Customer</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor={`${fid}-email`} className="block text-sm font-medium text-gray-700 mb-1">
                   Email <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input id={`${fid}-email`}
                   type="email"
                   value={addForm.email}
                   onChange={e => setAddForm(f => ({ ...f, email: e.target.value }))}
@@ -211,8 +212,8 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                <input
+                <label htmlFor={`${fid}-name`} className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                <input id={`${fid}-name`}
                   type="text"
                   value={addForm.name}
                   onChange={e => setAddForm(f => ({ ...f, name: e.target.value }))}
@@ -221,8 +222,8 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Company</label>
-                <input
+                <label htmlFor={`${fid}-company`} className="block text-sm font-medium text-gray-700 mb-1">Company</label>
+                <input id={`${fid}-company`}
                   type="text"
                   value={addForm.company}
                   onChange={e => setAddForm(f => ({ ...f, company: e.target.value }))}
@@ -231,8 +232,8 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Price Tier</label>
-                <select
+                <label htmlFor={`${fid}-price-tier`} className="block text-sm font-medium text-gray-700 mb-1">Price Tier</label>
+                <select id={`${fid}-price-tier`}
                   value={addForm.price_tier_code}
                   onChange={e => setAddForm(f => ({ ...f, price_tier_code: e.target.value }))}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -244,8 +245,8 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                <textarea
+                <label htmlFor={`${fid}-notes`} className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                <textarea id={`${fid}-notes`}
                   value={addForm.notes}
                   onChange={e => setAddForm(f => ({ ...f, notes: e.target.value }))}
                   rows={2}
@@ -304,6 +305,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                         <td className="px-4 py-3">
                           <input
                             type="text"
+                            aria-label={`Company for ${c.email}`}
                             value={editForm.company ?? ''}
                             onChange={e => setEditForm(f => ({ ...f, company: e.target.value }))}
                             className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -312,6 +314,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                         <td className="px-4 py-3">
                           <input
                             type="text"
+                            aria-label={`Name for ${c.email}`}
                             value={editForm.name ?? ''}
                             onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
                             className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -320,6 +323,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                         <td className="px-4 py-3 text-gray-500">{c.email}</td>
                         <td className="px-4 py-3">
                           <select
+                            aria-label={`Price tier for ${c.email}`}
                             value={editForm.price_tier_code ?? ''}
                             onChange={e => setEditForm(f => ({ ...f, price_tier_code: e.target.value }))}
                             className="w-32 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -334,6 +338,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                         <td className="px-4 py-3">
                           <input
                             type="text"
+                            aria-label={`Notes for ${c.email}`}
                             value={editForm.notes ?? ''}
                             onChange={e => setEditForm(f => ({ ...f, notes: e.target.value }))}
                             className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"

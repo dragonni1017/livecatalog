@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import Link from 'next/link'
 import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
 
@@ -34,6 +34,7 @@ export default function AccountsTable({
   loadError: boolean
   currentUserId: string | null
 }) {
+  const fid = useId()
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts)
   const [adding, setAdding] = useState(false)
   const [email, setEmail] = useState('')
@@ -211,10 +212,10 @@ export default function AccountsTable({
             <h2 className="text-base font-semibold text-gray-900 mb-4">New Account</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor={`${fid}-email`} className="block text-sm font-medium text-gray-700 mb-1">
                   Email <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input id={`${fid}-email`}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -223,11 +224,11 @@ export default function AccountsTable({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor={`${fid}-password`} className="block text-sm font-medium text-gray-700 mb-1">
                   Password <span className="text-red-500">*</span>
                   <span className="ml-1 text-xs font-normal text-gray-400">(min 8 characters)</span>
                 </label>
-                <input
+                <input id={`${fid}-password`}
                   type="text"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -236,8 +237,8 @@ export default function AccountsTable({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-                <select
+                <label htmlFor={`${fid}-role`} className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                <select id={`${fid}-role`}
                   value={role}
                   onChange={(e) => setRole(e.target.value as Role)}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -342,6 +343,7 @@ export default function AccountsTable({
                         </td>
                         <td className="px-4 py-3">
                           <select
+                            aria-label={`Role for ${account.email}`}
                             value={account.role}
                             disabled={busy}
                             onChange={(e) => handleRoleChange(account, e.target.value as Role)}
