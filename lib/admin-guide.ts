@@ -235,6 +235,16 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         steps: ['Open each one, check it, and click Verify or Reject (Reject asks for a reason).'],
         after: 'Verify makes the customer’s estimated sales tax $0 on orders shipping to that state. Prices don’t change, and the customer isn’t emailed.',
       },
+      {
+        screen: 'Returns',
+        href: '/admin/returns',
+        what: 'Return requests customers sent from their order page (converted orders, within 30 days). You also get an email for each one.',
+        steps: [
+          'Read the reason and open any photos, then click Approve or Decline. Add a note if you want; leave “Email the customer” ticked to tell them.',
+          'For an approved return, issue the credit memo in QuickBooks, then tick “Credit issued in QuickBooks”.',
+        ],
+        after: 'Nothing changes in QuickBooks or stock automatically. The dashboard shows returns waiting for a decision or a credit.',
+      },
     ],
   },
   {

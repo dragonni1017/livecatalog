@@ -11,6 +11,9 @@ function formatPrice(cents: number): string {
   return '$' + (cents / 100).toFixed(2)
 }
 import OrderReplyForm from '@/components/catalog/OrderReplyForm'
+import ReturnRequestForm from '@/components/catalog/ReturnRequestForm'
+import { remainingQty, returnWindow, RETURN_REASONS, RETURN_STATUS_LABEL, type ReturnRequest } from '@/lib/returns'
+import { loadReturnsForOrder } from '@/lib/returns-db'
 import type { OrderStatus } from '@/lib/types'
 import { getSessionUser } from '@/lib/auth-server'
 import { canAccessOrder } from '@/lib/order-access'
@@ -100,7 +103,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
   const { data: order } = await db
     .from('order_requests')
     .select(
-      'id, reference_code, status, customer_name, customer_email, customer_phone, customer_company, subtotal_cents, notes, placed_by_rep, po_number, created_at, entered_in_qb, access_token, rep_user_id, ship_address1, ship_address2, ship_city, ship_state, ship_zip, promo_code, promo_discount_cents, tax_state, tax_rate_percent, tax_estimate_cents, tax_exempt_reason',
+      'id, reference_code, status, status_changed_at, customer_name, customer_email, customer_phone, customer_company, subtotal_cents, notes, placed_by_rep, po_number, created_at, entered_in_qb, access_token, rep_user_id, ship_address1, ship_address2, ship_city, ship_state, ship_zip, promo_code, promo_discount_cents, tax_state, tax_rate_percent, tax_estimate_cents, tax_exempt_reason',
     )
     .eq('reference_code', reference.toUpperCase())
     .single()
@@ -115,7 +118,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
 
   const { data: items } = await db
     .from('order_items')
-    .select('product_id, sku, name, unit_price_cents, qty, line_total_cents')
+    .select('id, product_id, sku, name, unit_price_cents, qty, line_total_cents')
     .eq('order_id', order.id)
     .order('name')
 
@@ -127,6 +130,19 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
     : { data: [] }
   const imageById: Record<string, string | null> = {}
   for (const p of productRows ?? []) imageById[p.id] = p.image_url
+
+  // Return requests (migration 0091). If the table isn't there yet, the
+  // section just doesn't show.
+  let returns: ReturnRequest[] | null = null
+  try {
+    returns = await loadReturnsForOrder(db, order.id)
+  } catch (err) {
+    console.error('[order page] returns:', err instanceof Error ? err.message : err)
+  }
+  const returnWin = returnWindow(order)
+  const left = remainingQty(lineItems, returns ?? [])
+  const returnableLines = lineItems.map((i) => ({ id: i.id, sku: i.sku, name: i.name, remaining: left.get(i.id) ?? 0 }))
+  const canRequestReturn = returns !== null && returnWin.open && returnableLines.some((l) => l.remaining > 0)
 
   const reorderItems = lineItems.map((item) => ({
     productId: item.product_id as string | null,
@@ -333,6 +349,40 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
           Prices are confirmed by our team at time of fulfillment.
         </p>
       </div>
+
+      {/* Returns */}
+      {returns !== null && (returns.length > 0 || order.status === 'converted') && (
+        <section aria-labelledby="returns-heading" className="mt-6 print:hidden">
+          <h2 id="returns-heading" className="mb-2 text-sm font-semibold text-gray-900">Returns</h2>
+          {returns.length > 0 && (
+            <ul className="mb-3 space-y-2">
+              {returns.map((r) => (
+                <li key={r.id} className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-gray-900">{r.rma_number}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                        r.status === 'approved' ? 'bg-green-100 text-green-800' : r.status === 'declined' ? 'bg-gray-100 text-gray-700' : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {RETURN_STATUS_LABEL[r.status]}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-gray-600">
+                    {RETURN_REASONS[r.reason]} · {r.items.map((i) => `${i.qty} × ${i.sku}`).join(', ')}
+                  </p>
+                  {r.decision_note && r.status !== 'requested' && <p className="mt-1 text-xs text-gray-700">{r.decision_note}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canRequestReturn && returnWin.open ? (
+            <ReturnRequestForm reference={order.reference_code} token={token ?? null} lines={returnableLines} closesAt={returnWin.closesAt} />
+          ) : !returnWin.open && returnWin.why === 'expired' ? (
+            <p className="text-xs text-gray-500">Returns are closed for this order. Questions? Send us a message below.</p>
+          ) : null}
+        </section>
+      )}
 
       {/* Customer reply */}
       <div className="print:hidden">
