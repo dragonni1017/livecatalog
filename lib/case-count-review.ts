@@ -61,6 +61,22 @@ export function checkCaseCountChange(from: string, to: string): { ok: true; piec
   return { ok: true, pieces }
 }
 
+/**
+ * The rename a reviewer can accept in bulk: at least TWO sources give a
+ * count, all of them agree on one count different from the name's, and the
+ * name can take it (withCaseCount). One source alone isn't enough: shipments
+ * of the same product arrive with different counts, so a single shipment or
+ * label is evidence, not the answer (docs/memory/project-case-count-review-20261104.md).
+ * Null otherwise; those rows need a person to choose.
+ */
+export function suggestedCaseCount(row: { current_name: string; current_case_pieces: number | null; evidence: CaseCountEvidence[] }): { count: number; name: string } | null {
+  const counted = row.evidence.filter((e) => e.count != null && Number.isInteger(e.count) && (e.count as number) > 0)
+  const distinct = [...new Set(counted.map((e) => e.count as number))]
+  if (counted.length < 2 || distinct.length !== 1 || distinct[0] === row.current_case_pieces) return null
+  const name = withCaseCount(row.current_name, distinct[0])
+  return name ? { count: distinct[0], name } : null
+}
+
 /** Distinct whole counts from the evidence, each with the sources that give it, excluding the current one. */
 export function caseCountOptions(evidence: CaseCountEvidence[], current: number | null): { count: number; sources: string[] }[] {
   const by = new Map<number, string[]>()

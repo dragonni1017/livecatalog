@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import { caseCountOptions, casePiecesOf, checkCaseCountChange, withCaseCount } from '@/lib/case-count-review'
+import { caseCountOptions, casePiecesOf, checkCaseCountChange, suggestedCaseCount, withCaseCount } from '@/lib/case-count-review'
 
 describe('casePiecesOf', () => {
   it('reads pieces per case from the pack spec', () => {
@@ -144,5 +144,26 @@ describe('POST /admin/api/case-count-review', () => {
     expect(res.status).toBe(200)
     expect(db.items[0].status).toBe('skipped')
     expect(db.audit.map((a) => a.action)).toEqual(['case_count_review_kept'])
+  })
+})
+
+describe('suggestedCaseCount', () => {
+  const ev = (...counts: (number | null)[]) => counts.map((count, i) => ({ source: `S${i}`, count, detail: '' }))
+  const name = 'Bear Keychain - 12/pk 20bx/cs cs.240'
+
+  it('suggests the one count all sources agree on', () => {
+    expect(suggestedCaseCount({ current_name: name, current_case_pieces: 240, evidence: ev(180, 180, null) })).toEqual({ count: 180, name: 'Bear Keychain - 12/pk 15bx/cs cs.180' })
+  })
+
+  it('none from a single source: one shipment or label is evidence, not proof', () => {
+    expect(suggestedCaseCount({ current_name: name, current_case_pieces: 240, evidence: ev(180) })).toBeNull()
+    expect(suggestedCaseCount({ current_name: name, current_case_pieces: 240, evidence: ev(180, null) })).toBeNull()
+  })
+
+  it('none when sources disagree, give no count, match the name, or the count is not whole packs', () => {
+    expect(suggestedCaseCount({ current_name: name, current_case_pieces: 240, evidence: ev(180, 216) })).toBeNull()
+    expect(suggestedCaseCount({ current_name: name, current_case_pieces: 240, evidence: ev(null) })).toBeNull()
+    expect(suggestedCaseCount({ current_name: name, current_case_pieces: 240, evidence: ev(240, 240) })).toBeNull()
+    expect(suggestedCaseCount({ current_name: name, current_case_pieces: 240, evidence: ev(250, 250) })).toBeNull()
   })
 })
