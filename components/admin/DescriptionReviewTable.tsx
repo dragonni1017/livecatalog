@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { readApiError } from '@/lib/admin-fetch'
+import { postReview, useBulkReview } from './useBulkReview'
 import { resolveCdnImage } from '@/lib/image'
 import { bulkApprovable } from '@/lib/description-review-bulk'
 
@@ -17,14 +17,7 @@ export interface DescriptionReviewRow {
   product: { id: string; name: string; description: string | null; image_url: string | null; manually_hidden: boolean } | null
 }
 
-async function post(body: Record<string, unknown>): Promise<string | null> {
-  const res = await fetch('/admin/api/description-review', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  return readApiError(res, 'Could not save.')
-}
+const post = (body: Record<string, unknown>) => postReview('/admin/api/description-review', body)
 
 function Row({ row, onEdited, selected, onSelect }: { row: DescriptionReviewRow; onEdited: (id: string, edited: boolean) => void; selected: boolean; onSelect: (id: string) => void }) {
   const router = useRouter()
@@ -124,15 +117,8 @@ function Row({ row, onEdited, selected, onSelect }: { row: DescriptionReviewRow;
 }
 
 export default function DescriptionReviewTable({ rows }: { rows: DescriptionReviewRow[] }) {
-  const router = useRouter()
   const [view, setView] = useState<'pending' | 'approved' | 'skipped'>('pending')
-  const [edited, setEdited] = useState<Set<string>>(new Set())
-  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null)
-  const [bulkMsg, setBulkMsg] = useState<string | null>(null)
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const onEdited = (id: string, isEdited: boolean) =>
-    setEdited((s) => { if (s.has(id) === isEdited) return s; const n = new Set(s); if (isEdited) n.add(id); else n.delete(id); return n })
+  const { selected, setSelected, toggle, edited, onEdited, bulk, bulkMsg, run } = useBulkReview<DescriptionReviewRow>('/admin/api/description-review')
   const [notes, setNotes] = useState<'all' | 'with' | 'without'>('all')
   const counts = useMemo(() => ({
     pending: rows.filter((r) => r.status === 'pending').length,
@@ -155,28 +141,11 @@ export default function DescriptionReviewTable({ rows }: { rows: DescriptionRevi
 
   async function approveAll() {
     if (!confirm(`Approve ${bulkRows.length} descriptions as written (rows without a photo note)? Each one goes on its product right away; ${bulkOnSite} are on the website.`)) return
-    await approveList(bulkRows)
+    await run('Approved', bulkRows, (r) => ({ action: 'approve', description: r.proposed }))
   }
   async function approveSelected() {
     if (!confirm(`Approve the ${selectedRows.length} selected descriptions as written? Their photo notes stay on record but aren't acted on.`)) return
-    await approveList(selectedRows)
-    setSelected(new Set())
-  }
-  async function approveList(list: DescriptionReviewRow[]) {
-    setBulkMsg(null)
-    const failed: string[] = []
-    for (let i = 0; i < list.length; i++) {
-      setBulk({ done: i, total: list.length })
-      try {
-        const err = await post({ id: list[i].id, action: 'approve', description: list[i].proposed })
-        if (err) failed.push(`${list[i].sku}: ${err}`)
-      } catch {
-        failed.push(`${list[i].sku}: network error`)
-      }
-    }
-    setBulk(null)
-    setBulkMsg(`Approved ${list.length - failed.length} of ${list.length}.${failed.length ? ` Not approved: ${failed.slice(0, 5).join('; ')}${failed.length > 5 ? `; and ${failed.length - 5} more` : ''}` : ''}`)
-    router.refresh()
+    await run('Approved', selectedRows, (r) => ({ action: 'approve', description: r.proposed }))
   }
 
   return (
