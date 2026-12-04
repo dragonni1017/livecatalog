@@ -81,7 +81,7 @@ export default async function RepHomePage() {
                     {t.active ? (
                       <span className="text-green-700">Active</span>
                     ) : (
-                      <span className="text-gray-400">Inactive</span>
+                      <span className="text-gray-500">Inactive</span>
                     )}
                   </td>
                 </tr>

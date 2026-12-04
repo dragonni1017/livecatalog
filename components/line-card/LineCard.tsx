@@ -197,7 +197,7 @@ export default async function LineCard({
           </fieldset>
           <div>
             <label htmlFor="lc-skus" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">
-              Or paste SKUs <span className="font-normal normal-case text-gray-400">(overrides categories; keeps your order; up to {MAX_SKUS})</span>
+              Or paste SKUs <span className="font-normal normal-case text-gray-500">(overrides categories; keeps your order; up to {MAX_SKUS})</span>
             </label>
             <textarea id="lc-skus" name="skus" rows={2} defaultValue={skuRaw} className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm" placeholder="F287957, F287984, D751067" />
           </div>
@@ -210,7 +210,7 @@ export default async function LineCard({
                   <option key={c.slug} value={c.slug}>{c.name}</option>
                 ))}
               </select>
-              <span className="text-xs text-gray-400">(used when no SKUs are pasted)</span>
+              <span className="text-xs text-gray-500">(used when no SKUs are pasted)</span>
             </label>
           )}
           <div className="flex flex-wrap items-end gap-4">
@@ -277,6 +277,8 @@ export default async function LineCard({
         )}
       </div>
 
+      {/* The visible h1 only exists once a card is built. */}
+      {!(hasSelection && total > 0) && <h1 className="sr-only">Line card</h1>}
       {!hasSelection ? (
         <p className="text-sm text-gray-500 print:hidden">Choose one or more categories, or paste SKUs, then Build line card.</p>
       ) : total === 0 ? (
