@@ -12,9 +12,11 @@ import ProductCardPrice from './ProductCardPrice'
 
 interface ProductCardProps {
   product: Product
+  /** On screen at load (the first row or two of a grid): fetch the photo at once, not lazily. */
+  priority?: boolean
 }
 
-export default async function ProductCard({ product }: ProductCardProps) {
+export default async function ProductCard({ product, priority = false }: ProductCardProps) {
   const packSpec = extractPackSpec(product.name)
   const unitsPerCase = extractUnitsPerCase(product.name)
   const displayName = stripCsSuffix(product.name)
@@ -55,7 +57,8 @@ export default async function ProductCard({ product }: ProductCardProps) {
             src={resolveCdnImage(product.image_url, 400) ?? undefined}
             alt={product.name}
             className="h-full w-full object-contain p-2"
-            loading="lazy"
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : undefined}
           />
         ) : (
           <div className="flex flex-col items-center gap-1 text-gray-400">

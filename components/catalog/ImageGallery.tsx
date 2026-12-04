@@ -59,6 +59,7 @@ export default function ImageGallery({ primaryUrl, additionalUrls, productName }
           <img
             src={resolveCdnImage(activeUrl, MAIN_WIDTH) ?? activeUrl}
             alt={productName}
+            fetchPriority="high"
             className="h-full w-full object-contain p-4"
             onError={() => markBroken(activeIndex)}
           />
