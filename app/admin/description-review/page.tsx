@@ -24,7 +24,8 @@ export default async function DescriptionReviewPage() {
         <p className="mt-1 text-sm text-gray-500">
           Each description was written from the product&apos;s photo. Check it against the photo, edit it if needed, and click Approve,
           or Skip to leave the product without one. Rows with a note are where the photo disagreed with the product&apos;s name or details.
-          Approve only writes if the product still has no description of its own.
+          Approve only writes if the product still has no description of its own. Products on the website are listed first;
+          Approve all approves the rows without a note in one go.
         </p>
         {error ? (
           <p className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
