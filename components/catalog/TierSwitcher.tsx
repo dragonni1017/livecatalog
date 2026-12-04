@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { getAuthClient } from '@/lib/auth-client'
+import { getBrowserSession } from '@/lib/auth-session'
 import { TIER_COOKIE, TIER_CHANGE_EVENT, type PriceTier } from '@/lib/rep-tier-shared'
 
 function readTierCookie(): string | null {
@@ -46,19 +46,18 @@ export default function TierSwitcher({ tiers }: { tiers: PriceTier[] }) {
     }
 
     async function checkSession() {
-      const supabase = getAuthClient()
-      const { data } = await supabase.auth.getSession()
-      const isRep = data.session?.user.app_metadata?.role === 'rep'
+      const session = await getBrowserSession()
+      const isRep = session?.user.app_metadata?.role === 'rep'
 
       if (isRep) {
-        setRepEmail(data.session!.user.email ?? '')
+        setRepEmail(session!.user.email ?? '')
         setCustomerTierLabel(null)
         setCurrent(readTierCookie())
         return
       }
       setRepEmail(null)
 
-      if (data.session?.user) {
+      if (session?.user) {
         try {
           const res = await fetch('/api/customer/tier')
           const json = await res.json()

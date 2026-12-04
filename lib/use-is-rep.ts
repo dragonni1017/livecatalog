@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { getAuthClient } from './auth-client'
+import { getBrowserSession } from './auth-session'
 
 // Whether the current visitor is signed in as a rep (app_metadata.role ===
 // 'rep'), re-checked on mount and on pageshow (fires on bfcache restores
@@ -17,11 +17,10 @@ export function useIsRep(): { isRep: boolean; repEmail: string | null } {
 
   useEffect(() => {
     function check() {
-      const supabase = getAuthClient()
-      supabase.auth.getSession().then(({ data }) => {
-        const rep = data.session?.user.app_metadata?.role === 'rep'
+      getBrowserSession().then((session) => {
+        const rep = session?.user.app_metadata?.role === 'rep'
         setIsRep(rep)
-        setRepEmail(rep ? (data.session!.user.email ?? '') : null)
+        setRepEmail(rep ? (session!.user.email ?? '') : null)
       })
     }
     check()
