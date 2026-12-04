@@ -149,7 +149,7 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
           Drop a CSV file here or{' '}
           <span className="text-red-600 underline">browse</span>
         </p>
-        <p className="text-xs text-gray-400 mt-1">Format: SKU, Qty (one per row, max 50)</p>
+        <p className="text-xs text-gray-500 mt-1">Format: SKU, Qty (one per row, max 50)</p>
       </div>
 
       {csvChecking && (
@@ -180,7 +180,7 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
                       ) : row.status === 'invalid' ? (
                         <span className="text-red-600">Not found</span>
                       ) : (
-                        <span className="text-gray-400">Pending</span>
+                        <span className="text-gray-500">Pending</span>
                       )}
                     </td>
                   </tr>
@@ -218,7 +218,7 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
             <button
               type="button"
               onClick={() => setCsvRows([])}
-              className="ml-auto text-sm text-gray-400 hover:text-gray-600 underline"
+              className="ml-auto text-sm text-gray-500 hover:text-gray-600 underline"
             >
               Clear
             </button>

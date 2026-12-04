@@ -34,7 +34,7 @@ export default async function ProductCard({ product, priority = false }: Product
     category: product.category?.name ?? '',
   }
   return (
-    <div className="relative group flex flex-col rounded-lg border border-gray-200 bg-white overflow-hidden hover:shadow-md transition-shadow duration-200">
+    <div className="relative group flex flex-col rounded-lg border border-gray-200 bg-white overflow-hidden hover:shadow-md transition-shadow duration-200 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-red-500">
       {/* Only an admin's "show all products" view ever lists these. */}
       {hidden && (
         <span className="absolute left-2 top-2 z-10 rounded bg-gray-800/85 px-1.5 py-0.5 text-[11px] font-semibold text-white">
@@ -43,10 +43,7 @@ export default async function ProductCard({ product, priority = false }: Product
         </span>
       )}
       <FavoriteButton item={favoriteItem} />
-      <Link
-        href={`/product/${product.id}`}
-        className="flex flex-col flex-1"
-      >
+      <div className="flex flex-col flex-1">
       {/* Image area */}
       {/* overflow-hidden keeps it square: otherwise a tall photo's natural
           height stretches the box past its aspect ratio. */}
@@ -61,7 +58,7 @@ export default async function ProductCard({ product, priority = false }: Product
             fetchPriority={priority ? 'high' : undefined}
           />
         ) : (
-          <div className="flex flex-col items-center gap-1 text-gray-400">
+          <div className="flex flex-col items-center gap-1 text-gray-500">
             <svg
               className="h-10 w-10"
               fill="none"
@@ -89,13 +86,16 @@ export default async function ProductCard({ product, priority = false }: Product
           </span>
         )}
         <h3 className="text-sm font-semibold text-gray-900 leading-snug group-hover:text-red-600 transition-colors">
-          {displayName}
+          {/* Stretched over the whole card (after:inset-0), so clicking anywhere opens the product. */}
+          <Link href={`/product/${product.id}`} className="focus:outline-none after:absolute after:inset-0 after:content-['']">
+            {displayName}
+          </Link>
         </h3>
         {settings.show_sku_barcode_listing && (
           <>
-            <p className="text-xs text-gray-400 font-mono">{product.sku}</p>
+            <p className="text-xs text-gray-500 font-mono">{product.sku}</p>
             {product.barcode && (
-              <p className="hidden sm:block text-xs text-gray-400 font-mono">{product.barcode}</p>
+              <p className="hidden sm:block text-xs text-gray-500 font-mono">{product.barcode}</p>
             )}
           </>
         )}
@@ -110,7 +110,7 @@ export default async function ProductCard({ product, priority = false }: Product
           </div>
           {settings.show_stock_listing && <StockBadge qty={product.stock_qty} />}
         </div>
-        <div className="pt-1">
+        <div className="relative z-10 pt-1">
           <AddToCartButton
             product={{
               productId: product.id,
@@ -126,7 +126,7 @@ export default async function ProductCard({ product, priority = false }: Product
           />
         </div>
       </div>
-      </Link>
+      </div>
     </div>
   )
 }

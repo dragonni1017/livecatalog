@@ -201,7 +201,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
               Entered in our system
             </span>
           )}
-          <span className="text-sm text-gray-400">
+          <span className="text-sm text-gray-500">
             Placed {formatDate(order.created_at)}
           </span>
         </div>
@@ -339,7 +339,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
         <OrderReplyForm reference={order.reference_code} token={token ?? null} customerName={order.customer_name} />
       </div>
 
-      <p className="mt-4 text-center text-xs text-gray-400 print:hidden">
+      <p className="mt-4 text-center text-xs text-gray-500 print:hidden">
         <Link href="/my-orders" className="hover:text-gray-600 underline">
           View all your orders →
         </Link>

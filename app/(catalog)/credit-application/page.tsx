@@ -77,8 +77,9 @@ export default function CreditApplicationPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Company name *</label>
+            <label htmlFor="ca-company-name" className="mb-1 block text-sm font-medium text-gray-700">Company name *</label>
             <input
+              id="ca-company-name"
               required
               value={form.company_name}
               onChange={(e) => set('company_name', e.target.value)}
@@ -86,8 +87,9 @@ export default function CreditApplicationPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Contact name *</label>
+            <label htmlFor="ca-contact-name" className="mb-1 block text-sm font-medium text-gray-700">Contact name *</label>
             <input
+              id="ca-contact-name"
               required
               value={form.contact_name}
               onChange={(e) => set('contact_name', e.target.value)}
@@ -95,8 +97,9 @@ export default function CreditApplicationPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Email *</label>
+            <label htmlFor="ca-email" className="mb-1 block text-sm font-medium text-gray-700">Email *</label>
             <input
+              id="ca-email"
               required
               type="email"
               value={form.email}
@@ -105,8 +108,9 @@ export default function CreditApplicationPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Phone</label>
+            <label htmlFor="ca-phone" className="mb-1 block text-sm font-medium text-gray-700">Phone</label>
             <input
+              id="ca-phone"
               type="tel"
               value={form.phone}
               onChange={(e) => set('phone', e.target.value)}
@@ -116,8 +120,9 @@ export default function CreditApplicationPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Business address</label>
+          <label htmlFor="ca-business-address" className="mb-1 block text-sm font-medium text-gray-700">Business address</label>
           <input
+            id="ca-business-address"
             value={form.address}
             onChange={(e) => set('address', e.target.value)}
             placeholder="Street, City, State, ZIP"
@@ -129,8 +134,9 @@ export default function CreditApplicationPage() {
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-gray-500">Account details</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Years in business</label>
+              <label htmlFor="ca-years" className="mb-1 block text-sm font-medium text-gray-700">Years in business</label>
               <select
+                id="ca-years"
                 value={form.years_in_business}
                 onChange={(e) => set('years_in_business', e.target.value)}
                 className="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
@@ -143,8 +149,9 @@ export default function CreditApplicationPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Est. annual purchases</label>
+              <label htmlFor="ca-purchases" className="mb-1 block text-sm font-medium text-gray-700">Est. annual purchases</label>
               <select
+                id="ca-purchases"
                 value={form.annual_purchase_estimate}
                 onChange={(e) => set('annual_purchase_estimate', e.target.value)}
                 className="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
@@ -157,8 +164,9 @@ export default function CreditApplicationPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Requested terms</label>
+              <label htmlFor="ca-terms" className="mb-1 block text-sm font-medium text-gray-700">Requested terms</label>
               <select
+                id="ca-terms"
                 value={form.requested_terms}
                 onChange={(e) => set('requested_terms', e.target.value)}
                 className="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
@@ -171,9 +179,11 @@ export default function CreditApplicationPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Trade references</label>
-          <p className="mb-1.5 text-xs text-gray-500">List 2–3 suppliers you currently buy from, with contact info if possible.</p>
+          <label htmlFor="ca-trade-references" className="mb-1 block text-sm font-medium text-gray-700">Trade references</label>
+          <p id="ca-trade-references-help" className="mb-1.5 text-xs text-gray-500">List 2–3 suppliers you currently buy from, with contact info if possible.</p>
           <textarea
+            id="ca-trade-references"
+            aria-describedby="ca-trade-references-help"
             rows={4}
             value={form.trade_references}
             onChange={(e) => set('trade_references', e.target.value)}
@@ -183,8 +193,9 @@ export default function CreditApplicationPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Additional notes</label>
+          <label htmlFor="ca-additional-notes" className="mb-1 block text-sm font-medium text-gray-700">Additional notes</label>
           <textarea
+            id="ca-additional-notes"
             rows={3}
             value={form.notes}
             onChange={(e) => set('notes', e.target.value)}

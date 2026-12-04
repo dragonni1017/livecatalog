@@ -19,7 +19,7 @@ interface Props {
 const MAIN_WIDTH = 800
 const THUMB_WIDTH = 150
 
-const PLACEHOLDER_CLASS = 'flex flex-col items-center justify-center gap-2 text-gray-400 h-full w-full'
+const PLACEHOLDER_CLASS = 'flex flex-col items-center justify-center gap-2 text-gray-500 h-full w-full'
 
 function PlaceholderIcon() {
   return (

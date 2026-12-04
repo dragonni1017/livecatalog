@@ -129,7 +129,7 @@ export default function RegisterPage() {
               <div>
                 <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
                   Password
-                  <span className="ml-1 text-xs text-gray-400">(min 8 characters)</span>
+                  <span className="ml-1 text-xs text-gray-500">(min 8 characters)</span>
                 </label>
                 <input
                   id="password"
@@ -147,7 +147,7 @@ export default function RegisterPage() {
               <div>
                 <label htmlFor="company" className="block text-sm font-medium text-gray-700 mb-1">
                   Company
-                  <span className="ml-1 text-xs text-gray-400">(optional)</span>
+                  <span className="ml-1 text-xs text-gray-500">(optional)</span>
                 </label>
                 <input
                   id="company"

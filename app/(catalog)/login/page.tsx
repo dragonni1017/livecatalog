@@ -188,7 +188,7 @@ function LoginForm() {
         </p>
 
         {/* Rep login link */}
-        <p className="text-xs text-center mt-3 text-gray-400">
+        <p className="text-xs text-center mt-3 text-gray-500">
           Sales rep?{' '}
           <Link href="/rep/login" className="py-2 text-gray-500 hover:text-red-600 underline">
             Sign in here
@@ -203,7 +203,7 @@ export default function LoginPage() {
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-sm text-gray-400">Loading…</div>
+        <div className="text-sm text-gray-500">Loading…</div>
       </div>
     }>
       <LoginForm />

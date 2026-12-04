@@ -120,19 +120,19 @@ export default async function AccountPage() {
         </h2>
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
-            <dt className="text-xs text-gray-400">Name</dt>
+            <dt className="text-xs text-gray-500">Name</dt>
             <dd className="mt-0.5 text-sm text-gray-900">
               {user.user_metadata?.name || '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-gray-400">Company</dt>
+            <dt className="text-xs text-gray-500">Company</dt>
             <dd className="mt-0.5 text-sm text-gray-900">
               {user.user_metadata?.company || '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-gray-400">Email</dt>
+            <dt className="text-xs text-gray-500">Email</dt>
             <dd className="mt-0.5 text-sm text-gray-900">{user.email}</dd>
           </div>
         </dl>

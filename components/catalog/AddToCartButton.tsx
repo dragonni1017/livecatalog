@@ -140,13 +140,14 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
         min={1}
         max={max}
         value={qty}
+        aria-label={`Quantity of ${product.name}`}
         onClick={stop}
         onChange={(e) => {
           stop(e)
           setQty(clamp(parseInt(e.target.value, 10)))
         }}
         className={
-          'border-x border-gray-300 text-center text-gray-900 focus:outline-none ' +
+          'border-x border-gray-300 text-center text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500 ' +
           (detail ? 'h-11 w-14 text-sm' : 'h-9 w-9 text-xs sm:h-7')
         }
       />
@@ -175,10 +176,10 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
         <button
           type="button"
           onClick={handleAdd}
-          aria-label={`${outOfStock ? 'Backorder' : 'Add'} ${qty} ${product.name} to cart`}
+          aria-label={`${justAdded ? (detail ? 'Added to cart' : 'Added') : outOfStock ? 'Backorder' : detail ? 'Add to Cart' : 'Add'}: ${qty} × ${product.name}`}
           className={
             'rounded-md font-semibold text-white transition-colors ' +
-            (outOfStock ? 'bg-amber-600 hover:bg-amber-700 ' : 'bg-red-600 hover:bg-red-700 ') +
+            (outOfStock ? 'bg-amber-700 hover:bg-amber-800 ' : 'bg-red-600 hover:bg-red-700 ') +
             (detail ? 'h-11 flex-1 px-4 text-sm' : 'px-3 py-2 text-xs sm:py-1.5')
           }
         >
@@ -229,7 +230,7 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
               <button
                 type="button"
                 onClick={(e) => { stop(e); resetCustomPrice() }}
-                className="text-xs text-gray-400 hover:text-gray-600"
+                className="text-xs text-gray-500 hover:text-gray-600"
                 aria-label="Cancel custom price"
               >
                 ✕

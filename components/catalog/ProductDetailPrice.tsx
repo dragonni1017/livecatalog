@@ -37,7 +37,7 @@ export default function ProductDetailPrice({ priceCents, caseCents, volumeTiers,
               <td className="py-1.5 text-right font-semibold text-gray-900">
                 {formatPrice(effectiveBaseCents)}
                 {active && effectiveBaseCents < priceCents && (
-                  <span className="ml-1.5 text-xs font-normal text-gray-400 line-through">{formatPrice(priceCents)}</span>
+                  <span className="ml-1.5 text-xs font-normal text-gray-500 line-through">{formatPrice(priceCents)}</span>
                 )}
               </td>
             </tr>
@@ -67,7 +67,7 @@ export default function ProductDetailPrice({ priceCents, caseCents, volumeTiers,
     <p className="text-3xl font-bold text-gray-900">
       {formatPrice(effectiveBaseCents)}
       {active && effectiveBaseCents < priceCents && (
-        <span className="ml-2 text-base font-normal text-gray-400 line-through">{formatPrice(priceCents)}</span>
+        <span className="ml-2 text-base font-normal text-gray-500 line-through">{formatPrice(priceCents)}</span>
       )}
     </p>
   )

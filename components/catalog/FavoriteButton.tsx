@@ -26,11 +26,11 @@ export default function FavoriteButton({ item, variant = 'card' }: FavoriteButto
       className={
         (detail
           ? 'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-sm font-medium '
-          : 'absolute top-2 right-2 rounded-full p-1.5 ') +
+          : 'absolute top-2 right-2 z-10 rounded-full p-1.5 ') +
         'transition-colors ' +
         (saved
           ? 'text-red-500 hover:text-red-600'
-          : 'text-gray-400 hover:text-red-400')
+          : 'text-gray-500 hover:text-red-400')
       }
     >
       {detail && (saved ? 'Saved' : 'Save')}

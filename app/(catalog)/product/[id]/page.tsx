@@ -233,7 +233,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
             {settings.show_sku_barcode_detail && (
               <>
-                <p className="text-xs text-gray-400 font-mono">SKU: {product.sku}</p>
+                <p className="text-xs text-gray-500 font-mono">SKU: {product.sku}</p>
                 {product.barcode && <Barcode value={product.barcode} />}
               </>
             )}
