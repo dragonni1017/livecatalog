@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:e2e": "node scripts/e2e-live.mjs",
+    "test:e2e:browser": "node scripts/e2e-browser.mjs",
     "lyusa:batch": "node scripts/lyusa-batch.ts",
     "lyusa:mark-sent": "node scripts/lyusa-mark-sent.ts"
   },
@@ -33,10 +34,12 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "axe-core": "^4.14.1",
     "dotenv": "^18.0.10",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "jsqr": "^1.4.0",
+    "playwright-core": "^1.65.2",
     "tailwindcss": "^4",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
