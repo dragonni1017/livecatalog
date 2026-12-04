@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useCart, formatPrice } from '@/lib/cart-context'
 import { resolveCdnImage } from '@/lib/image'
@@ -12,6 +12,7 @@ import { normalizeUsState } from '@/lib/us-states'
 import { TAX_ESTIMATE_NOTE, type TaxEstimate } from '@/lib/sales-tax'
 import StateSelect from '@/components/catalog/StateSelect'
 import { suggestEmailFix } from '@/lib/email-typo'
+import { hasAuthCookie } from '@/lib/auth-session'
 import type { CartItem, CheckoutContact } from '@/lib/types'
 
 interface SavedContact {
@@ -326,11 +327,13 @@ export default function CartPage() {
   }, [])
 
   // Signed-in buyers' saved ship-to addresses (migration 0058). null = guest
-  // or not loaded, so the picker and "save" checkbox don't show. A 401 is the
-  // normal guest case, not an error.
+  // or not loaded, so the picker and "save" checkbox don't show. Guests (no
+  // session cookie) skip the request; a 401 would be the same answer, just
+  // logged as a console error on every signed-out cart visit.
   const [savedAddresses, setSavedAddresses] = useState<CustomerAddress[] | null>(null)
   const [saveToBook, setSaveToBook] = useState(false)
   useEffect(() => {
+    if (!hasAuthCookie()) return
     let cancelled = false
     fetch('/api/account/addresses')
       .then((res) => (res.ok ? res.json() : null))
@@ -600,6 +603,7 @@ export default function CartPage() {
             {draftNames.length > 0 && (
               <div className="flex items-center gap-1">
                 <select
+                  aria-label="Load a saved draft"
                   onChange={handleLoadDraft}
                   defaultValue=""
                   className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
@@ -815,10 +819,11 @@ export default function CartPage() {
             </div>
 
             <div className="space-y-3">
-              <Field label="Name *" value={contact.name} onChange={(v) => setContact({ ...contact, name: v })} required />
+              <Field label="Name *" autoComplete="name" value={contact.name} onChange={(v) => setContact({ ...contact, name: v })} required />
               <Field
                 label="Email *"
                 type="email"
+                autoComplete="email"
                 value={contact.email}
                 onChange={(v) => {
                   setEmailBlurred(false)
@@ -861,11 +866,12 @@ export default function CartPage() {
                   </button>
                 </div>
               )}
-              <Field label="Phone" type="tel" value={contact.phone ?? ''} onChange={(v) => setContact({ ...contact, phone: v })} />
-              <Field label="Company" value={contact.company ?? ''} onChange={(v) => setContact({ ...contact, company: v })} />
+              <Field label="Phone" type="tel" autoComplete="tel" value={contact.phone ?? ''} onChange={(v) => setContact({ ...contact, phone: v })} />
+              <Field label="Company" autoComplete="organization" value={contact.company ?? ''} onChange={(v) => setContact({ ...contact, company: v })} />
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Placed by (rep)</label>
+                <label htmlFor="placedByRep" className="mb-1 block text-xs font-medium text-gray-600">Placed by (rep)</label>
                 <select
+                  id="placedByRep"
                   value={contact.placedByRep ?? ''}
                   onChange={(e) => setContact({ ...contact, placedByRep: e.target.value })}
                   className="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
@@ -906,22 +912,24 @@ export default function CartPage() {
               )}
               <Field
                 label="Ship to — address *"
+                autoComplete="shipping address-line1"
                 value={contact.shipAddress1 ?? ''}
                 onChange={(v) => setContact({ ...contact, shipAddress1: v })}
                 required
               />
               <Field
                 label="Address line 2"
+                autoComplete="shipping address-line2"
                 value={contact.shipAddress2 ?? ''}
                 onChange={(v) => setContact({ ...contact, shipAddress2: v })}
               />
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <Field label="City *" value={contact.shipCity ?? ''} onChange={(v) => setContact({ ...contact, shipCity: v })} required />
+                <Field label="City *" autoComplete="shipping address-level2" value={contact.shipCity ?? ''} onChange={(v) => setContact({ ...contact, shipCity: v })} required />
                 <div>
                   <label htmlFor="shipState" className="mb-1 block text-xs font-medium text-gray-600">State *</label>
                   <StateSelect id="shipState" value={contact.shipState ?? ''} onChange={(v) => setContact({ ...contact, shipState: v })} required />
                 </div>
-                <Field label="ZIP *" value={contact.shipZip ?? ''} onChange={(v) => setContact({ ...contact, shipZip: v })} required />
+                <Field label="ZIP *" autoComplete="shipping postal-code" value={contact.shipZip ?? ''} onChange={(v) => setContact({ ...contact, shipZip: v })} required />
               </div>
               {canSaveAddress && (
                 <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -935,8 +943,9 @@ export default function CartPage() {
                 </label>
               )}
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Notes</label>
+                <label htmlFor="orderNotes" className="mb-1 block text-xs font-medium text-gray-600">Notes</label>
                 <textarea
+                  id="orderNotes"
                   value={contact.notes ?? ''}
                   onChange={(e) => setContact({ ...contact, notes: e.target.value })}
                   rows={3}
@@ -1009,6 +1018,7 @@ function Field({
   onBlur,
   type = 'text',
   required = false,
+  autoComplete,
 }: {
   label: string
   value: string
@@ -1016,12 +1026,16 @@ function Field({
   onBlur?: () => void
   type?: string
   required?: boolean
+  autoComplete?: string
 }) {
+  const id = useId()
   return (
     <div>
-      <label className="mb-1 block text-xs font-medium text-gray-600">{label}</label>
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-gray-600">{label}</label>
       <input
+        id={id}
         type={type}
+        autoComplete={autoComplete}
         value={value}
         required={required}
         onChange={(e) => onChange(e.target.value)}
