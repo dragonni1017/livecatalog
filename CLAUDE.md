@@ -12,6 +12,8 @@ quote-request ordering flow; admin keys approved orders into QuickBooks Desktop.
 - Tests: `npm test` (vitest, offline unit tests in `tests/`) runs in CI with
   typecheck + lint on every PR. `E2E_LIVE=1 npm run test:e2e` is the opt-in
   live check against the real Supabase project (needs a dev server on :3456).
+  `E2E_LIVE=1 npm run test:e2e:browser` is its real-Chrome twin: signed-in
+  header/cart/sign-out, rep pages, and axe scans of filled states.
   Add to these instead of writing throwaway check scripts.
 
 ## Never read these in full as text (generated/binary/large)

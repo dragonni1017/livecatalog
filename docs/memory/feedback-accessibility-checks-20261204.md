@@ -29,6 +29,6 @@ opens a visible Chrome for the user to sign in, then only loads pages.
 Rep pages were scanned and fixed 2026-12-04 (0 violations): signed-in pages can
 be checked without the user by reusing scripts/e2e-live.mjs's throwaway
 `e2etest-*@example.com` users and putting their session cookies into Chrome
-(`%TEMP%/mobile-check/signed-in-check.mjs`; customer header/cart/sign-out and
+(now `E2E_LIVE=1 npm run test:e2e:browser`, scripts/e2e-browser.mjs; customer header/cart/sign-out and
 rep tier switcher all pass on lyusa.app). Deliberately NOT done for admin:
 a throwaway admin login has full order/QuickBooks powers.
