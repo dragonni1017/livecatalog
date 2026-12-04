@@ -32,7 +32,7 @@ export default function DepartmentTiles({ departments, photos }: { departments: 
               </div>
               <div className="flex items-baseline justify-between gap-2 px-3 py-2">
                 <span className="text-sm font-semibold text-gray-900 group-hover:text-red-600">{d.name}</span>
-                {d.count != null && <span className="text-xs text-gray-400">{d.count}</span>}
+                {d.count != null && <span className="text-xs text-gray-500">{d.count}</span>}
               </div>
             </Link>
           )

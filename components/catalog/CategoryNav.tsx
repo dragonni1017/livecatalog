@@ -72,7 +72,7 @@ export default function CategoryNav({ categories, activeSlug, collections = [], 
     `flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
       active ? 'bg-red-50 text-red-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
     }`
-  const num = (n: number | null) => (n == null ? null : <span className="text-xs font-normal text-gray-400">{n}</span>)
+  const num = (n: number | null) => (n == null ? null : <span className="text-xs font-normal text-gray-500">{n}</span>)
 
   return (
     <>
@@ -103,7 +103,7 @@ export default function CategoryNav({ categories, activeSlug, collections = [], 
             {departments.map((d) => (
               <div key={d.name}>
                 <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  {d.name} {d.count != null && <span className="font-normal text-gray-400">({d.count})</span>}
+                  {d.name} {d.count != null && <span className="font-normal text-gray-500">({d.count})</span>}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {d.categories.length > 1 && (
@@ -162,7 +162,7 @@ export default function CategoryNav({ categories, activeSlug, collections = [], 
             <div key={d.name}>
               <button type="button" onClick={() => toggle(d.name)} aria-expanded={isOpen} className={row(holdsActive && !isOpen)}>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-3 text-xs text-gray-400">{isOpen ? '▾' : '▸'}</span>
+                  <span className="w-3 text-xs text-gray-500">{isOpen ? '▾' : '▸'}</span>
                   {d.name}
                 </span>
                 {num(d.count)}

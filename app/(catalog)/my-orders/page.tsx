@@ -188,7 +188,7 @@ export default async function MyOrdersPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="mt-3 text-xs text-gray-400">
+              <p className="mt-3 text-xs text-gray-500">
                 Click a reference number for full details, shipping and a printable copy. Reorder adds that order&apos;s items to your cart at today&apos;s prices.
               </p>
             </>

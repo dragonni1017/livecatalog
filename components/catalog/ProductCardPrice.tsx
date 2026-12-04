@@ -29,7 +29,7 @@ export default function ProductCardPrice({
     <span className="text-base font-bold text-gray-900">
       {formatPrice(effectiveCents)}
       {tierApplies(rule, caseCents) && effectiveCents < priceCents && (
-        <span className="ml-1.5 text-xs font-normal text-gray-400 line-through">{formatPrice(priceCents)}</span>
+        <span className="ml-1.5 text-xs font-normal text-gray-500 line-through">{formatPrice(priceCents)}</span>
       )}
     </span>
   )

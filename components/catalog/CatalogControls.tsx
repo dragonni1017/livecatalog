@@ -55,7 +55,7 @@ export default function CatalogControls({ sort, inStock, perPage, soldBy, caseSi
       </label>
 
       <label className="flex items-center gap-1.5 text-sm text-gray-600">
-        <span className="hidden sm:inline">Sold by</span>
+        <span className="sr-only sm:not-sr-only">Sold by</span>
         <select
           aria-label="Sold by"
           value={soldBy}
@@ -69,7 +69,7 @@ export default function CatalogControls({ sort, inStock, perPage, soldBy, caseSi
       </label>
 
       <label className="flex items-center gap-1.5 text-sm text-gray-600">
-        <span className="hidden sm:inline">Case size</span>
+        <span className="sr-only sm:not-sr-only">Case size</span>
         <select
           aria-label="Case size"
           value={caseSize}
@@ -86,7 +86,7 @@ export default function CatalogControls({ sort, inStock, perPage, soldBy, caseSi
       </label>
 
       <label className="flex items-center gap-1.5 text-sm text-gray-600">
-        <span className="hidden sm:inline">Sort</span>
+        <span className="sr-only sm:not-sr-only">Sort</span>
         <select
           value={sort}
           onChange={(e) =>
@@ -103,7 +103,7 @@ export default function CatalogControls({ sort, inStock, perPage, soldBy, caseSi
       </label>
 
       <label className="flex items-center gap-1.5 text-sm text-gray-600">
-        <span className="hidden sm:inline">Show</span>
+        <span className="sr-only sm:not-sr-only">Show</span>
         <select
           value={perPage}
           onChange={(e) =>

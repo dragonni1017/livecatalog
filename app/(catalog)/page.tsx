@@ -249,6 +249,9 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
       </aside>
 
       <div className="flex-1 min-w-0">
+        <h1 className="sr-only">
+          {q?.trim() ? `Search results for “${q.trim()}”` : categoryMatch ? categoryMatch.name : department ? department.name : 'L&Y USA wholesale catalog'}
+        </h1>
         {isLandingView && <DepartmentTiles departments={groupCategories(categories, categoryCounts)} photos={departmentPhotosMap} />}
         <CollectionStrip cards={stripCards} />
         {isLandingView && <RecentlyViewed />}
@@ -266,7 +269,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           <span className="text-sm text-gray-500 font-medium">Price</span>
           <div className="flex items-center gap-2">
             <div className="relative">
-              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-sm">$</span>
               <input
                 type="number"
                 name="minPrice"
@@ -277,9 +280,9 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
                 className="w-24 pl-6 pr-2 py-1.5 rounded-lg border border-gray-300 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
               />
             </div>
-            <span className="text-gray-400 text-sm">–</span>
+            <span className="text-gray-500 text-sm">–</span>
             <div className="relative">
-              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-sm">$</span>
               <input
                 type="number"
                 name="maxPrice"
@@ -336,7 +339,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               </span>
             )}
             {totalPages > 1 && (
-              <span className="ml-2 text-gray-400">
+              <span className="ml-2 text-gray-500">
                 · page {currentPage} of {totalPages}
               </span>
             )}
@@ -366,9 +369,9 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
                 ← Prev
               </Link>
             ) : (
-              <span className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-300 cursor-not-allowed">
+              <button type="button" disabled className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-300 cursor-not-allowed">
                 ← Prev
-              </span>
+              </button>
             )}
 
             {/* Page numbers */}
@@ -382,7 +385,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
                 }, [])
                 .map((item, idx) =>
                   item === 'ellipsis' ? (
-                    <span key={`ellipsis-${idx}`} className="px-1 text-gray-400">…</span>
+                    <span key={`ellipsis-${idx}`} className="px-1 text-gray-500">…</span>
                   ) : (
                     <Link
                       key={item}
@@ -408,9 +411,9 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
                 Next →
               </Link>
             ) : (
-              <span className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-300 cursor-not-allowed">
+              <button type="button" disabled className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-300 cursor-not-allowed">
                 Next →
-              </span>
+              </button>
             )}
           </div>
         )}

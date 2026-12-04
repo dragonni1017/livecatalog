@@ -28,7 +28,7 @@ function FavoriteCard({ item }: { item: FavoriteItem }) {
               loading="lazy"
             />
           ) : (
-            <div className="flex flex-col items-center gap-1 text-gray-400">
+            <div className="flex flex-col items-center gap-1 text-gray-500">
               <svg
                 className="h-10 w-10"
                 fill="none"
@@ -58,7 +58,7 @@ function FavoriteCard({ item }: { item: FavoriteItem }) {
           <h3 className="text-sm font-semibold text-gray-900 leading-snug hover:text-red-600 transition-colors">
             {item.name}
           </h3>
-          <p className="text-xs text-gray-400 font-mono">{item.sku}</p>
+          <p className="text-xs text-gray-500 font-mono">{item.sku}</p>
           <div className="mt-auto pt-2">
             <span className="text-base font-bold text-gray-900">
               {formatPrice(item.price_cents)}

@@ -47,7 +47,7 @@ export default async function CatalogLayout({ children }: { children: React.Reac
             <span className="text-base font-bold tracking-wide text-gray-900 transition-colors hover:text-red-600">
               L &amp; Y USA
             </span>
-            <span className="ml-2 text-xs font-medium uppercase tracking-widest text-gray-400">
+            <span className="ml-2 text-xs font-medium uppercase tracking-widest text-gray-500">
               Product Catalog 2026
             </span>
           </Link>
@@ -60,7 +60,7 @@ export default async function CatalogLayout({ children }: { children: React.Reac
                   type="search"
                   disabled
                   placeholder="Search products..."
-                  className="block w-full rounded-md border border-gray-300 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-400"
+                  className="block w-full rounded-md border border-gray-300 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-500"
                 />
               </div>
             }>
@@ -72,7 +72,7 @@ export default async function CatalogLayout({ children }: { children: React.Reac
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <div className="hidden text-right lg:block">
               <p className="text-xs font-medium text-gray-900">626-552-4120</p>
-              <p className="text-xs text-gray-400">www.ly-usa.com</p>
+              <p className="text-xs text-gray-500">www.ly-usa.com</p>
             </div>
             <TierSwitcher tiers={tiers} />
             <FavoritesLink />

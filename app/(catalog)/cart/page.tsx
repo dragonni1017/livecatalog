@@ -615,7 +615,7 @@ export default function CartPage() {
                     type="button"
                     aria-label={`Delete draft "${name}"`}
                     onClick={() => handleDeleteDraft(name)}
-                    className="ml-0.5 text-xs text-gray-400 hover:text-red-600"
+                    className="ml-0.5 text-xs text-gray-500 hover:text-red-600"
                     title={`Delete draft: ${name}`}
                   >
                     ✕
@@ -642,7 +642,7 @@ export default function CartPage() {
                 </div>
                 <div className="min-w-0 grow basis-[calc(100%-5rem)] sm:basis-0">
                   <p className="truncate text-sm font-semibold text-gray-900">{item.name}</p>
-                  <p className="font-mono text-xs text-gray-400">{item.sku}</p>
+                  <p className="font-mono text-xs text-gray-500">{item.sku}</p>
                   {gone ? (
                     <p className="text-sm font-medium text-red-700">No longer available. It won&apos;t be included in your request.</p>
                   ) : (
@@ -682,14 +682,14 @@ export default function CartPage() {
                     +
                   </button>
                 </div>
-                <div className={`ml-auto text-right text-sm font-bold sm:ml-0 sm:w-20 ${gone ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
+                <div className={`ml-auto text-right text-sm font-bold sm:ml-0 sm:w-20 ${gone ? 'text-gray-500 line-through' : 'text-gray-900'}`}>
                   {formatPrice(item.priceCents * item.qty)}
                 </div>
                 <button
                   type="button"
                   aria-label={`Remove ${item.name}`}
                   onClick={() => removeItem(item.productId)}
-                  className="text-gray-400 hover:text-red-600"
+                  className="text-gray-500 hover:text-red-600"
                 >
                   <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M6 18L18 6M6 6l12 12" />
@@ -848,7 +848,7 @@ export default function CartPage() {
                   <button
                     type="button"
                     onClick={() => setContact({ ...contact, email: emailFix })}
-                    className="rounded-md bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700"
+                    className="rounded-md bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-800"
                   >
                     Use it
                   </button>
@@ -899,7 +899,7 @@ export default function CartPage() {
                       </option>
                     ))}
                   </select>
-                  <p className="mt-1 text-xs text-gray-400">
+                  <p className="mt-1 text-xs text-gray-500">
                     Manage addresses on <Link href="/account" className="underline hover:text-gray-600">your account</Link>.
                   </p>
                 </div>
@@ -945,7 +945,7 @@ export default function CartPage() {
               </div>
               <div>
                 <label htmlFor="requiredShipDate" className="mb-1 block text-xs font-medium text-gray-600">
-                  Ship by date <span className="text-gray-400">(Needed by a specific date?)</span>
+                  Ship by date <span className="text-gray-500">(Needed by a specific date?)</span>
                 </label>
                 <input
                   type="date"
@@ -959,7 +959,7 @@ export default function CartPage() {
             </div>
 
             {preFilled && (
-              <p className="mt-3 text-xs text-gray-400">
+              <p className="mt-3 text-xs text-gray-500">
                 Fields pre-filled from your last order.{' '}
                 <button
                   type="button"

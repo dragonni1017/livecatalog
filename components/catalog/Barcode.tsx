@@ -76,7 +76,7 @@ export default function Barcode({ value }: BarcodeProps) {
   }, [value, normalized])
 
   if (failed) {
-    return <p className="text-xs text-gray-400 font-mono">Barcode: {normalized}</p>
+    return <p className="text-xs text-gray-500 font-mono">Barcode: {normalized}</p>
   }
 
   return (
