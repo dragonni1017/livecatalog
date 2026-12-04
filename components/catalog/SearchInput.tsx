@@ -204,6 +204,7 @@ export default function SearchInput() {
             onKeyDown={handleKeyDown}
             onFocus={() => { if (results.length > 0) setOpen(true) }}
             placeholder="Search by name or SKU..."
+            aria-label="Search products by name or SKU"
             autoComplete="off"
             className="block w-full rounded-md border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder-gray-400 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
           />
