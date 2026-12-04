@@ -12,6 +12,20 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
+// Sales rep (migration 0092). undefined = leave as is; '' / null = no rep;
+// otherwise it must be an active rep account (it becomes the owner of this
+// customer's new orders, lib/order-owner.ts).
+async function checkRep(raw: unknown): Promise<{ ok: true; value: string | null | undefined } | { ok: false; error: string }> {
+  if (raw === undefined) return { ok: true, value: undefined }
+  if (raw === null || raw === '') return { ok: true, value: null }
+  if (typeof raw !== 'string') return { ok: false, error: 'Invalid sales rep' }
+  const email = raw.trim().toLowerCase()
+  const { getAdminClient } = await import('@/lib/supabase')
+  const { listActiveRepEmails } = await import('@/lib/reps')
+  const reps = await listActiveRepEmails(getAdminClient())
+  return reps.includes(email) ? { ok: true, value: email } : { ok: false, error: 'That sales rep is not an active rep account' }
+}
+
 // GET /admin/api/customers — return all customers ordered by company, name
 export async function GET() {
   if (isMockMode()) {
@@ -54,6 +68,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ customer: { id: 'mock', email, name, company, discount_percent: discount, notes, price_tier_code: price_tier_code || null } })
     }
 
+    const rep = await checkRep(body.assigned_rep_email)
+    if (!rep.ok) return NextResponse.json({ error: rep.error }, { status: 400 })
+
     const { getAdminClient } = await import('@/lib/supabase')
     const db = getAdminClient()
     const { data, error } = await db
@@ -65,6 +82,8 @@ export async function POST(request: NextRequest) {
         discount_percent: discount,
         notes: notes ?? null,
         price_tier_code: price_tier_code || null,
+        // Only when chosen, so adding a customer works before migration 0092.
+        ...(rep.value ? { assigned_rep_email: rep.value } : {}),
       })
       .select()
       .single()
@@ -110,12 +129,16 @@ export async function PATCH(request: NextRequest) {
     const { getAdminClient } = await import('@/lib/supabase')
     const db = getAdminClient()
 
+    const rep = await checkRep(body.assigned_rep_email)
+    if (!rep.ok) return NextResponse.json({ error: rep.error }, { status: 400 })
+
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
     if (name !== undefined) patch.name = name
     if (company !== undefined) patch.company = company
     if (discount_percent !== undefined) patch.discount_percent = Number(discount_percent)
     if (notes !== undefined) patch.notes = notes
     if (price_tier_code !== undefined) patch.price_tier_code = price_tier_code || null
+    if (rep.value !== undefined) patch.assigned_rep_email = rep.value
 
     const { error } = await db.from('customers').update(patch).eq('id', id)
     if (error) {

@@ -36,7 +36,19 @@ export async function autoAssignOrder(db: Db, orderId: string): Promise<void> {
       previous = (data ?? []) as PreviousOrder[]
     }
 
-    const owner = chooseAutoOwner(order, previous, reps)
+    // The customer's own rep (migration 0092). Before that migration the
+    // column doesn't exist: the error is ignored and the other rules apply.
+    let customerRep: string | null = null
+    if (order.customer_email) {
+      const { data: customer } = await db
+        .from('customers')
+        .select('assigned_rep_email')
+        .eq('email', order.customer_email.trim().toLowerCase())
+        .maybeSingle()
+      customerRep = customer?.assigned_rep_email ?? null
+    }
+
+    const owner = chooseAutoOwner(order, previous, reps, customerRep)
     if (!owner.email) return
 
     const { data: rows, error: updateError } = await db

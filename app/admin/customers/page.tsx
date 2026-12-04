@@ -1,5 +1,6 @@
 import { getAdminClient } from '@/lib/supabase'
 import CustomerTable from './CustomerTable'
+import { listActiveRepEmails } from '@/lib/reps'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,6 +11,8 @@ export interface Customer {
   company: string | null
   discount_percent: number
   price_tier_code: string | null
+  /** Sales rep (migration 0092): owns this customer's new orders. */
+  assigned_rep_email?: string | null
   notes: string | null
   created_at: string
   updated_at: string
@@ -24,6 +27,7 @@ export interface TierOption {
 export default async function CustomersPage() {
   let customers: Customer[] = []
   let tiers: TierOption[] = []
+  let reps: string[] = []
   try {
     const db = getAdminClient()
     const [{ data: rows }, { data: orderRows }, { data: tierRows }] = await Promise.all([
@@ -43,9 +47,10 @@ export default async function CustomersPage() {
       order_count: countByEmail[c.email?.toLowerCase() ?? ''] ?? 0,
     }))
     tiers = tierRows ?? []
+    reps = await listActiveRepEmails(db).catch(() => [])
   } catch {
     customers = []
   }
 
-  return <CustomerTable initialCustomers={customers} tiers={tiers} />
+  return <CustomerTable initialCustomers={customers} tiers={tiers} reps={reps} />
 }

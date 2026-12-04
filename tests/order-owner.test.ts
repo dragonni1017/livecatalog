@@ -28,6 +28,17 @@ describe('findRep / creditedRepEmail / ownerOf', () => {
 })
 
 describe('chooseAutoOwner', () => {
+  it("0. the customer's own rep wins, even over the rep who placed it", () => {
+    const o = { ...blank, rep_user_id: 'r2' }
+    expect(chooseAutoOwner(o, [], reps, 'ANN@ly-usa.com')).toEqual({ email: 'ann@ly-usa.com', why: 'customer rep' })
+  })
+
+  it("0. ...unless that rep's account is gone: then the usual rules", () => {
+    const o = { ...blank, rep_user_id: 'r2' }
+    expect(chooseAutoOwner(o, [], reps, 'left@ly-usa.com')).toEqual({ email: 'bob@ly-usa.com', why: 'credited rep' })
+    expect(chooseAutoOwner(blank, [], reps, null)).toEqual({ email: null, why: 'no rep found' })
+  })
+
   it('1. uses the rep the order is credited to', () => {
     const o = { ...blank, rep_user_id: 'r2' }
     expect(chooseAutoOwner(o, [prev('2026-10-01', { assigned_rep_email: 'ann@ly-usa.com' })], reps)).toEqual({ email: 'bob@ly-usa.com', why: 'credited rep' })

@@ -2,6 +2,10 @@
 // docs/ORDER-FOLLOW-UP-PLAN.md part 2. Pure.
 //
 // Auto-assignment right after an order is saved, in order of preference:
+//   0. the customer's own sales rep (customers.assigned_rep_email, set on
+//      /admin/customers, migration 0092), if still a rep account. Decided
+//      2026-12-04: "their orders go to their rep", even when another rep
+//      placed the order (that rep still gets the credit, just not ownership);
 //   1. the rep the order is credited to (same rule as /admin/reps and
 //      /rep/quotes: lib/rep-attribution.ts attributeOrder);
 //   2. the owner of this buyer's most recent earlier order (its assigned rep
@@ -41,10 +45,17 @@ export function ownerOf(order: OwnableOrder, reps: RepAccount[]): string | null 
 }
 
 export type AutoOwner =
-  | { email: string; why: 'credited rep' | 'previous order' }
+  | { email: string; why: 'customer rep' | 'credited rep' | 'previous order' }
   | { email: null; why: 'no rep found' }
 
-export function chooseAutoOwner(order: OwnableOrder, previous: PreviousOrder[], reps: RepAccount[]): AutoOwner {
+export function chooseAutoOwner(
+  order: OwnableOrder,
+  previous: PreviousOrder[],
+  reps: RepAccount[],
+  customerRep: string | null = null,
+): AutoOwner {
+  const assigned = findRep(customerRep, reps)?.email
+  if (assigned) return { email: assigned, why: 'customer rep' }
   const credited = creditedRepEmail(order, reps)
   if (credited) return { email: credited, why: 'credited rep' }
   const latestFirst = [...previous].sort((a, b) => b.created_at.localeCompare(a.created_at))
