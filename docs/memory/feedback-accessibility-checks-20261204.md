@@ -1,0 +1,29 @@
+---
+name: feedback-accessibility-checks-20261204
+description: 2026-12-04: a11y blind spots — axe only sees rendered state (empty cart hid the form), jsx-a11y misses labels with variable text, display:none file inputs are mouse-only; admin pages never browser-scanned
+type: feedback
+---
+
+Three ways accessibility bugs slipped past checks that "passed":
+
+1. **axe only scans what is rendered.** The catalog scan (#355) showed 0
+   violations, but it loaded an empty cart, so the checkout form never rendered.
+   With an item in the cart, production had 12 critical issues (#358). Scan
+   pages in their *filled* state: cart with items, dialogs open, edit rows active.
+2. **`jsx-a11y/label-has-associated-control` (on in CI since #359) can't see a
+   label whose text is a variable** (`<label>{label}</label><input/>`), which is
+   exactly the cart's shared `Field`. Shared input components need a render test;
+   `tests/checkout-field.test.tsx` has a reusable `unlabeledControls(html)`.
+3. **A `<label>` wrapping a `className="hidden"` file input looks like a button
+   but is mouse-only**, because display:none leaves the tab order. Use `sr-only` on
+   the input and `focus-within:ring-*` on the label (fixed in 6 places, #359).
+
+**Why:** each check reported clean while real users (screen reader, keyboard)
+couldn't use the form.
+**How to apply:** for UI changes, scan the filled state, add a render test for
+shared form components, and never hide a file input with `hidden`.
+
+**Open:** admin pages have never had a live axe scan (needs an admin sign-in;
+the 2026-12-04 attempt timed out waiting). Script: `%TEMP%/mobile-check/admin-a11y.mjs`
+opens a visible Chrome for the user to sign in, then only loads pages.
+Rep pages (`/rep`) not scanned either.
