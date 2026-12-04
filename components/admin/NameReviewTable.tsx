@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { readApiError } from '@/lib/admin-fetch'
+import { postReview, useBulkReview } from './useBulkReview'
 
 export interface NameReviewRow {
   id: string
@@ -18,14 +18,7 @@ export interface NameReviewRow {
   product: { id: string; name: string } | null
 }
 
-async function post(body: Record<string, unknown>): Promise<string | null> {
-  const res = await fetch('/admin/api/name-review', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  return readApiError(res, 'Could not save.')
-}
+const post = (body: Record<string, unknown>) => postReview('/admin/api/name-review', body)
 
 /** A pending row the bulk buttons may act on: has a suggestion, and the product's name hasn't changed since loading. */
 export const bulkRenamable = (r: NameReviewRow) =>
@@ -122,15 +115,8 @@ function Row({ row, selected, onSelect, onEdited }: { row: NameReviewRow; select
 }
 
 export default function NameReviewTable({ rows }: { rows: NameReviewRow[] }) {
-  const router = useRouter()
   const [view, setView] = useState<'pending' | 'approved' | 'skipped'>('pending')
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [edited, setEdited] = useState<Set<string>>(new Set())
-  const [bulk, setBulk] = useState<{ done: number; total: number; what: string } | null>(null)
-  const [bulkMsg, setBulkMsg] = useState<string | null>(null)
-  const toggle = (id: string) => setSelected((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const onEdited = (id: string, isEdited: boolean) =>
-    setEdited((cur) => { if (cur.has(id) === isEdited) return cur; const n = new Set(cur); if (isEdited) n.add(id); else n.delete(id); return n })
+  const { selected, setSelected, toggle, edited, onEdited, bulk, bulkMsg, run } = useBulkReview<NameReviewRow>('/admin/api/name-review')
   const [problem, setProblem] = useState('all')
   const counts = useMemo(() => ({
     pending: rows.filter((r) => r.status === 'pending').length,
@@ -143,33 +129,16 @@ export default function NameReviewTable({ rows }: { rows: NameReviewRow[] }) {
   const selectable = view === 'pending' ? shown.filter((r) => bulkRenamable(r) && !edited.has(r.id)) : []
   const picked = selectable.filter((r) => selected.has(r.id))
 
-  // Row by row through the same route as the buttons: each rename keeps its
-  // guards (audit first; Erply, WooCommerce, catalog, each refusing if its live
-  // name changed; a pack-spec change is refused). Failures listed afterwards.
-  async function runBulk(what: string, list: NameReviewRow[], body: (r: NameReviewRow) => Record<string, unknown>) {
-    setBulkMsg(null)
-    const failed: string[] = []
-    for (let i = 0; i < list.length; i++) {
-      setBulk({ done: i, total: list.length, what })
-      try {
-        const err = await post({ id: list[i].id, ...body(list[i]) })
-        if (err) failed.push(`${list[i].sku}: ${err}`)
-      } catch {
-        failed.push(`${list[i].sku}: network error`)
-      }
-    }
-    setBulk(null)
-    setSelected(new Set())
-    setBulkMsg(`${what}: ${list.length - failed.length} of ${list.length} done.${failed.length ? ` Not done: ${failed.slice(0, 5).join('; ')}${failed.length > 5 ? `; and ${failed.length - 5} more` : ''}` : ''}`)
-    router.refresh()
-  }
+  // Bulk runs go row by row through this page's route (useBulkReview), so each
+  // rename keeps its guards (audit first; Erply, WooCommerce, catalog, each
+  // refusing if its live name changed; a pack-spec change is refused).
   async function renameSelected() {
     if (!confirm(`Rename ${picked.length} products to the suggested name? Each is renamed in Erply, ly-usa.com and the catalog.`)) return
-    await runBulk('Renamed', picked, (r) => ({ action: 'approve', name: r.suggested_name }))
+    await run('Renamed', picked, (r) => ({ action: 'approve', name: r.suggested_name }))
   }
   async function skipSelected() {
     if (!confirm(`Skip ${picked.length} suggestions and keep the current names? Nothing is renamed.`)) return
-    await runBulk('Skipped', picked, () => ({ action: 'skip' }))
+    await run('Skipped', picked, () => ({ action: 'skip' }))
   }
 
   return (

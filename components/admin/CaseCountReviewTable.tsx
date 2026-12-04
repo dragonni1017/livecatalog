@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { readApiError } from '@/lib/admin-fetch'
+import { postReview, useBulkReview } from './useBulkReview'
 import { caseCountOptions, suggestedCaseCount, withCaseCount, type CaseCountEvidence } from '@/lib/case-count-review'
 
 export interface CaseCountReviewRow {
@@ -19,14 +19,7 @@ export interface CaseCountReviewRow {
   product: { id: string; name: string; sold_by: string | null; manually_hidden: boolean | null } | null
 }
 
-async function post(body: Record<string, unknown>): Promise<string | null> {
-  const res = await fetch('/admin/api/case-count-review', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  return readApiError(res, 'Could not save.')
-}
+const post = (body: Record<string, unknown>) => postReview('/admin/api/case-count-review', body)
 
 /** A pending row the bulk buttons may act on: still attached, and its name unchanged since loading. */
 const actionable = (r: CaseCountReviewRow) => r.status === 'pending' && !!r.product && r.product.name === r.current_name
@@ -166,13 +159,9 @@ function Row({ row, selected, onSelect }: { row: CaseCountReviewRow; selected: b
 }
 
 export default function CaseCountReviewTable({ rows }: { rows: CaseCountReviewRow[] }) {
-  const router = useRouter()
   const [view, setView] = useState<'pending' | 'approved' | 'skipped'>('pending')
   const [agree, setAgree] = useState<'all' | 'agree' | 'disagree'>('all')
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [bulk, setBulk] = useState<{ done: number; total: number; what: string } | null>(null)
-  const [bulkMsg, setBulkMsg] = useState<string | null>(null)
-  const toggle = (id: string) => setSelected((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const { selected, setSelected, toggle, bulk, bulkMsg, run } = useBulkReview<CaseCountReviewRow>('/admin/api/case-count-review')
   const counts = useMemo(() => ({
     pending: rows.filter((r) => r.status === 'pending').length,
     approved: rows.filter((r) => r.status === 'approved').length,
@@ -183,35 +172,18 @@ export default function CaseCountReviewTable({ rows }: { rows: CaseCountReviewRo
   const picked = selectable.filter((r) => selected.has(r.id))
   const pickedWithSuggestion = picked.filter((r) => suggestedCaseCount(r))
 
-  // Bulk, row by row through the same route as the buttons: each rename keeps
-  // its guards (audit first; Erply, then WooCommerce, then the catalog, each
-  // refusing if its live name changed). Failures are listed afterwards.
-  async function runBulk(what: string, list: CaseCountReviewRow[], body: (r: CaseCountReviewRow) => Record<string, unknown>) {
-    setBulkMsg(null)
-    const failed: string[] = []
-    for (let i = 0; i < list.length; i++) {
-      setBulk({ done: i, total: list.length, what })
-      try {
-        const err = await post({ id: list[i].id, ...body(list[i]) })
-        if (err) failed.push(`${list[i].sku}: ${err}`)
-      } catch {
-        failed.push(`${list[i].sku}: network error`)
-      }
-    }
-    setBulk(null)
-    setSelected(new Set())
-    setBulkMsg(`${what}: ${list.length - failed.length} of ${list.length} done.${failed.length ? ` Not done: ${failed.slice(0, 5).join('; ')}${failed.length > 5 ? `; and ${failed.length - 5} more` : ''}` : ''}`)
-    router.refresh()
-  }
+  // Bulk runs go row by row through this page's route (useBulkReview), so each
+  // rename keeps its guards (audit first; Erply, WooCommerce, catalog, each
+  // refusing if its live name changed).
   async function useSuggested() {
     const list = pickedWithSuggestion
     const without = picked.length - list.length
     if (!confirm(`Rename ${list.length} products to the count two or more of their sources agree on? Each is renamed in Erply, ly-usa.com and the catalog.${without ? ` ${without} selected rows have no agreed count and are left for you to choose.` : ''}`)) return
-    await runBulk('Changed case count', list, (r) => ({ action: 'approve', name: suggestedCaseCount(r)!.name }))
+    await run('Changed case count', list, (r) => ({ action: 'approve', name: suggestedCaseCount(r)!.name }))
   }
   async function keepNames() {
     if (!confirm(`Keep the current name for ${picked.length} products ("Name is right")? Nothing is renamed.`)) return
-    await runBulk('Kept the name', picked, () => ({ action: 'skip' }))
+    await run('Kept the name', picked, () => ({ action: 'skip' }))
   }
 
   return (
