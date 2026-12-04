@@ -13,7 +13,7 @@
     "lyusa:mark-sent": "node scripts/lyusa-mark-sent.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.131.0",
+    "@anthropic-ai/sdk": "^1.17.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "fast-xml-parser": "^5.12.1",
@@ -21,8 +21,8 @@
     "next": "16.5.0",
     "nodemailer": "^10.6.3",
     "qrcode": "^1.5.4",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
@@ -33,17 +33,17 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "dotenv": "^17.4.2",
-    "eslint": "^9",
+    "dotenv": "^18.0.10",
+    "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "jsqr": "^1.4.0",
     "tailwindcss": "^4",
-    "typescript": "^5",
-    "vitest": "^4.1.9"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.8"
     }
   }
 }
