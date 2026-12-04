@@ -416,6 +416,7 @@ export default function UsersTable({
                         </td>
                         <td className="px-4 py-3">
                           <select
+                            aria-label={`Role for ${account.email}`}
                             value={account.role}
                             disabled={busy}
                             onChange={(e) => handleRoleChange(account, e.target.value as Role)}

@@ -82,7 +82,7 @@ export default function SalesTaxManager({ initial }: { initial: SalesTaxState[] 
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Note</th>
                 <th className="px-4 py-3">Last changed</th>
-                <th className="px-4 py-3" />
+                <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">

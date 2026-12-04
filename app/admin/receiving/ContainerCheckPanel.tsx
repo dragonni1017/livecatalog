@@ -123,12 +123,12 @@ export default function ContainerCheckPanel() {
           />
           containers
         </label>
-        <label className={`cursor-pointer rounded-lg bg-gray-900 px-3 py-1.5 font-medium text-white hover:bg-gray-700 ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+        <label className={`cursor-pointer focus-within:ring-2 focus-within:ring-gray-900 rounded-lg bg-gray-900 px-3 py-1.5 font-medium text-white hover:bg-gray-700 ${busy ? 'pointer-events-none opacity-50' : ''}`}>
           Choose folder…
           <input
             type="file"
             multiple
-            className="hidden"
+            className="sr-only"
             // Folder picking isn't in React's input typings.
             {...{ webkitdirectory: '' }}
             onChange={(e) => {

@@ -219,7 +219,7 @@ export default function CleanupPricing({ ready, unpriced }: Props) {
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3 text-right">Catalog price</th>
                 <th className="px-4 py-3 text-right">Stock</th>
-                <th className="px-4 py-3" />
+                <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">

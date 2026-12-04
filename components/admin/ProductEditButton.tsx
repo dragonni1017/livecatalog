@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import ImageUploadField from './ImageUploadField'
 import SkuBarcodeEditor from './SkuBarcodeEditor'
@@ -35,6 +35,7 @@ interface Props {
 
 export default function ProductEditButton({ id, sku = null, barcode = null, name, description, imageUrl, imageUrls = [], volumeTiers = [], priceCents, unitType, categoryIds, categories }: Props) {
   const router = useRouter()
+  const fid = useId()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({
     name,
@@ -158,18 +159,18 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
             <div className="space-y-3">
               <SkuBarcodeEditor id={id} sku={sku} barcode={barcode} />
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Name</label>
-                <input
+                <label htmlFor={`${fid}-name`} className="mb-1 block text-xs font-medium text-gray-600">Name</label>
+                <input id={`${fid}-name`}
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   className="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">
+                <p id={`${fid}-categories`} className="mb-1 block text-xs font-medium text-gray-600">
                   Categories <span className="font-normal text-gray-400">(a product can belong to more than one)</span>
-                </label>
-                <div className="max-h-40 overflow-y-auto rounded-md border border-gray-300 bg-white p-2">
+                </p>
+                <div role="group" aria-labelledby={`${fid}-categories`} className="max-h-40 overflow-y-auto rounded-md border border-gray-300 bg-white p-2">
                   {categories.length === 0 ? (
                     <p className="text-xs text-gray-400">No categories exist yet.</p>
                   ) : (
@@ -192,8 +193,8 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
               </div>
               <div className="flex gap-3">
                 <div className="flex-1">
-                  <label className="mb-1 block text-xs font-medium text-gray-600">Price ($)</label>
-                  <input
+                  <label htmlFor={`${fid}-price`} className="mb-1 block text-xs font-medium text-gray-600">Price ($)</label>
+                  <input id={`${fid}-price`}
                     type="number"
                     min={0}
                     step={0.01}
@@ -203,8 +204,8 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                   />
                 </div>
                 <div className="flex-1">
-                  <label className="mb-1 block text-xs font-medium text-gray-600">Priced per</label>
-                  <select
+                  <label htmlFor={`${fid}-priced-per`} className="mb-1 block text-xs font-medium text-gray-600">Priced per</label>
+                  <select id={`${fid}-priced-per`}
                     value={form.unit_type}
                     onChange={(e) => setForm({ ...form, unit_type: e.target.value as UnitType })}
                     className="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
@@ -216,8 +217,8 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Description</label>
-                <textarea
+                <label htmlFor={`${fid}-description`} className="mb-1 block text-xs font-medium text-gray-600">Description</label>
+                <textarea id={`${fid}-description`}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   rows={4}
@@ -226,10 +227,11 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
               </div>
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="block text-xs font-medium text-gray-600">Primary image URL</label>
+                  <label htmlFor={`${fid}-image-url`} className="block text-xs font-medium text-gray-600">Primary image URL</label>
                   <ImageUploadField onUploaded={(url) => setForm((f) => ({ ...f, image_url: url }))} />
                 </div>
                 <input
+                  id={`${fid}-image-url`}
                   value={form.image_url}
                   onChange={(e) => setForm({ ...form, image_url: e.target.value })}
                   placeholder="https://…"
@@ -246,7 +248,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
               </div>
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="block text-xs font-medium text-gray-600">
+                  <label htmlFor={`${fid}-image-urls`} className="block text-xs font-medium text-gray-600">
                     Additional images <span className="font-normal text-gray-400">(one URL per line)</span>
                   </label>
                   <ImageUploadField
@@ -260,6 +262,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                   />
                 </div>
                 <textarea
+                  id={`${fid}-image-urls`}
                   value={form.image_urls_text}
                   onChange={(e) => setForm({ ...form, image_urls_text: e.target.value })}
                   rows={3}
@@ -280,7 +283,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={url}
-                            alt={`Additional image ${i + 1}`}
+                            alt={`Additional view ${i + 1}`}
                             className="h-14 w-14 rounded object-contain bg-gray-100 border border-gray-200"
                           />
                           <button
@@ -309,7 +312,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
             {/* Volume tiers */}
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <label className="text-xs font-medium text-gray-600">Volume pricing tiers</label>
+                <p className="text-xs font-medium text-gray-600">Volume pricing tiers</p>
                 <button
                   type="button"
                   onClick={addTier}
@@ -329,6 +332,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                         <input
                           type="number"
                           min={1}
+                          aria-label={`Tier ${i + 1} minimum quantity`}
                           value={t.min_qty}
                           onChange={(e) => updateTier(i, 'min_qty', e.target.value)}
                           className="w-16 rounded border border-gray-300 px-2 py-1 text-xs text-gray-900 focus:border-red-500 focus:outline-none"
@@ -340,6 +344,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                           type="number"
                           min={0}
                           step={0.01}
+                          aria-label={`Tier ${i + 1} price in dollars`}
                           value={(t.price_cents / 100).toFixed(2)}
                           onChange={(e) => updateTier(i, 'price_cents', e.target.value)}
                           className="w-20 rounded border border-gray-300 px-2 py-1 text-xs text-gray-900 focus:border-red-500 focus:outline-none"
@@ -348,6 +353,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                       <button
                         type="button"
                         onClick={() => removeTier(i)}
+                        aria-label={`Remove tier ${i + 1}`}
                         className="text-gray-400 hover:text-red-600 text-xs"
                       >
                         ✕

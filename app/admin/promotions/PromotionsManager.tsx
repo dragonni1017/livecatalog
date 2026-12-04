@@ -111,7 +111,7 @@ export default function PromotionsManager({ initial, collections, categories }: 
                 <th className="px-4 py-3 text-right">Used</th>
                 <th className="px-4 py-3 text-right">Saved buyers</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3" />
+                <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
