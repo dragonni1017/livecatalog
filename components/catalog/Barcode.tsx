@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import JsBarcode from 'jsbarcode'
 
 interface BarcodeProps {
   value: string
@@ -61,18 +60,24 @@ export default function Barcode({ value }: BarcodeProps) {
 
     // Synchronizes `failed` with the outcome of drawing into the SVG DOM node
     // via JsBarcode (an external, imperative drawing library), not reactive state.
-    try {
-      JsBarcode(el, normalized, { ...opts, format: formatFor(normalized) })
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setFailed(false)
-    } catch {
+    // Loaded on demand: the barcode sits below the fold, so the library stays
+    // out of the product page's initial bundle.
+    let cancelled = false
+    import('jsbarcode').then(({ default: JsBarcode }) => {
+      if (cancelled) return
       try {
-        JsBarcode(el, normalized, { ...opts, format: 'CODE128' })
+        JsBarcode(el, normalized, { ...opts, format: formatFor(normalized) })
         setFailed(false)
       } catch {
-        setFailed(true)
+        try {
+          JsBarcode(el, normalized, { ...opts, format: 'CODE128' })
+          setFailed(false)
+        } catch {
+          setFailed(true)
+        }
       }
-    }
+    }).catch(() => { if (!cancelled) setFailed(true) })
+    return () => { cancelled = true }
   }, [value, normalized])
 
   if (failed) {

@@ -2,34 +2,34 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import type { Session } from '@supabase/supabase-js'
-import { getAuthClient } from '@/lib/auth-client'
+import { usePathname } from 'next/navigation'
+import { getBrowserSession } from '@/lib/auth-session'
 
 export default function AccountNav() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [signedIn, setSignedIn] = useState<boolean | undefined>(undefined)
+  const pathname = usePathname()
 
+  // Re-checked on every navigation (sign-in and sign-out both navigate:
+  // login -> router.push(from), LogoutButton -> router.push('/')) and on
+  // pageshow (bfcache restores). Replaces an onAuthStateChange subscription,
+  // which needed supabase-js loaded on every page for every visitor.
   useEffect(() => {
-    const supabase = getAuthClient()
-
-    // Get initial session
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-    })
-
-    // Subscribe to auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession)
-    })
-
-    return () => {
-      subscription.unsubscribe()
+    let cancelled = false
+    function check() {
+      getBrowserSession().then((s) => { if (!cancelled) setSignedIn(!!s) })
     }
-  }, [])
+    check()
+    window.addEventListener('pageshow', check)
+    return () => {
+      cancelled = true
+      window.removeEventListener('pageshow', check)
+    }
+  }, [pathname])
 
   // Avoid flash — render nothing until session state is known
-  if (session === undefined) return null
+  if (signedIn === undefined) return null
 
-  if (session) {
+  if (signedIn) {
     return (
       <Link
         href="/account"
@@ -41,8 +41,11 @@ export default function AccountNav() {
   }
 
   return (
+    // No prefetch: the login page carries supabase-js, and prefetching it
+    // from every page's header would download it for every anonymous visitor.
     <Link
       href="/login"
+      prefetch={false}
       className="px-1 py-2 text-xs font-medium text-gray-600 hover:text-red-600"
     >
       Login
