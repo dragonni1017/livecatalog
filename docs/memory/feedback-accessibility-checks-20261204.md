@@ -26,4 +26,9 @@ shared form components, and never hide a file input with `hidden`.
 **Open:** admin pages have never had a live axe scan (needs an admin sign-in;
 the 2026-12-04 attempt timed out waiting). Script: `%TEMP%/mobile-check/admin-a11y.mjs`
 opens a visible Chrome for the user to sign in, then only loads pages.
-Rep pages (`/rep`) not scanned either.
+Rep pages were scanned and fixed 2026-12-04 (0 violations): signed-in pages can
+be checked without the user by reusing scripts/e2e-live.mjs's throwaway
+`e2etest-*@example.com` users and putting their session cookies into Chrome
+(`%TEMP%/mobile-check/signed-in-check.mjs`; customer header/cart/sign-out and
+rep tier switcher all pass on lyusa.app). Deliberately NOT done for admin:
+a throwaway admin login has full order/QuickBooks powers.
