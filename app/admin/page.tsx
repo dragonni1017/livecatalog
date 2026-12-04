@@ -25,6 +25,8 @@ export default async function AdminDashboard() {
   let creditPending = 0
   let stagedShipments = 0
   let certPending = 0
+  let returnsWaiting = 0
+  let returnsNeedCredit = 0
   let waiting: WaitingSummary | null = null
   let pricesToReview = 0
   let namesToReview = 0
@@ -146,6 +148,15 @@ export default async function AdminDashboard() {
       .is('replaced_at', null)
     certPending = certRows?.length ?? 0
 
+    // Return requests (migration 0091). Missing table = 0, no error.
+    const { data: returnRows } = await db
+      .from('return_requests')
+      .select('status, credit_issued_at')
+      .in('status', ['requested', 'approved'])
+      .is('credit_issued_at', null)
+    returnsWaiting = (returnRows ?? []).filter((r) => r.status === 'requested').length
+    returnsNeedCredit = (returnRows ?? []).filter((r) => r.status === 'approved').length
+
     // Background jobs: when each last ran and whether it worked (lib/job-health.ts).
     jobs = jobHealth(await loadJobHealthInputs(db))
     // One-off steps only a person can do; each clears itself (lib/setup-steps.ts).
@@ -180,6 +191,8 @@ export default async function AdminDashboard() {
       ? [{ href: '/admin/orders?view=followup', title: 'Needs follow-up', tone: 'red' as const, note: `${waiting.count} waiting · oldest ${plural(waiting.oldestCalendarDays, 'day')} · ${money(waiting.totalCents)}` }]
       : []),
     ...(qbPending > 0 ? [{ href: '/admin/orders', title: 'Orders not in QuickBooks', tone: 'amber' as const, note: `${plural(qbPending, 'order')} not yet entered in QB` }] : []),
+    ...(returnsWaiting > 0 ? [{ href: '/admin/returns', title: 'Return requests', tone: 'amber' as const, note: `${plural(returnsWaiting, 'return')} waiting for a decision` }] : []),
+    ...(returnsNeedCredit > 0 ? [{ href: '/admin/returns', title: 'Returns to credit', tone: 'amber' as const, note: `${plural(returnsNeedCredit, 'approved return')} without a QuickBooks credit yet` }] : []),
     ...(creditPending > 0 ? [{ href: '/admin/credit-applications', title: 'Net-terms applications', tone: 'amber' as const, note: `${plural(creditPending, 'application')} awaiting review` }] : []),
     ...(emailFailed > 0
       ? [{ href: '/admin/emails', title: 'Emails not sent', tone: 'red' as const, note: `${plural(emailFailed, 'email')} failed in the last 7 days` }]
@@ -210,6 +223,7 @@ export default async function AdminDashboard() {
         { href: '/admin/users', title: 'Registered users', note: 'Buyer accounts: sign-up, last login, orders' },
         { href: '/admin/credit-applications', title: 'Net-terms applications', note: 'Approve or decline net-30 / net-60 terms' },
         { href: '/admin/resale-certificates', title: 'Resale certificates', note: 'Verify uploaded tax-exempt certificates' },
+        { href: '/admin/returns', title: 'Returns', note: 'Approve or decline return requests; track credits' },
         { href: '/admin/reps', title: 'Rep performance', note: 'Orders, revenue and conversion by rep link' },
       ],
     },

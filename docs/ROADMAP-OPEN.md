@@ -65,7 +65,7 @@ Future Brainstorm below.
 
 **Inventory & fulfillment**
 - Multi-warehouse stock visibility
-- RMA / returns tracking
+- ~~RMA / returns tracking~~ shipped 2026-12-04 (/admin/returns, migration 0091)
 - Shipping-carrier rate quotes + label generation (UPS/FedEx)
 
 **Integrations**
