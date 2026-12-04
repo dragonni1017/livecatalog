@@ -11,6 +11,7 @@ interface Customer {
   company: string | null
   discount_percent: number
   price_tier_code: string | null
+  assigned_rep_email?: string | null
   notes: string | null
   created_at: string
   updated_at: string
@@ -27,12 +28,13 @@ interface AddForm {
   name: string
   company: string
   price_tier_code: string
+  assigned_rep_email: string
   notes: string
 }
 
-const EMPTY_FORM: AddForm = { email: '', name: '', company: '', price_tier_code: '', notes: '' }
+const EMPTY_FORM: AddForm = { email: '', name: '', company: '', price_tier_code: '', assigned_rep_email: '', notes: '' }
 
-export default function CustomerTable({ initialCustomers, tiers }: { initialCustomers: Customer[]; tiers: TierOption[] }) {
+export default function CustomerTable({ initialCustomers, tiers, reps = [] }: { initialCustomers: Customer[]; tiers: TierOption[]; reps?: string[] }) {
   const fid = useId()
   const [customers, setCustomers] = useState<Customer[]>(initialCustomers)
   const [adding, setAdding] = useState(false)
@@ -64,6 +66,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
           name: addForm.name.trim() || null,
           company: addForm.company.trim() || null,
           price_tier_code: addForm.price_tier_code || null,
+          ...(addForm.assigned_rep_email ? { assigned_rep_email: addForm.assigned_rep_email } : {}),
           notes: addForm.notes.trim() || null,
         }),
       })
@@ -93,6 +96,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
       name: c.name ?? '',
       company: c.company ?? '',
       price_tier_code: c.price_tier_code ?? '',
+      assigned_rep_email: c.assigned_rep_email ?? '',
       notes: c.notes ?? '',
     })
     setEditError(null)
@@ -102,6 +106,9 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
     setEditError(null)
 
     setEditSaving(true)
+    // Only sent when it changed, so other edits still save before migration 0092.
+    const before = customers.find(c => c.id === id)?.assigned_rep_email ?? ''
+    const repChanged = (editForm.assigned_rep_email ?? '') !== before
     try {
       const res = await fetch('/admin/api/customers', {
         method: 'PATCH',
@@ -111,6 +118,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
           name: editForm.name?.trim() || null,
           company: editForm.company?.trim() || null,
           price_tier_code: editForm.price_tier_code || null,
+          ...(repChanged ? { assigned_rep_email: editForm.assigned_rep_email || null } : {}),
           notes: editForm.notes?.trim() || null,
         }),
       })
@@ -127,6 +135,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                 name: editForm.name?.trim() || null,
                 company: editForm.company?.trim() || null,
                 price_tier_code: editForm.price_tier_code || null,
+                assigned_rep_email: editForm.assigned_rep_email || null,
                 notes: editForm.notes?.trim() || null,
               }
             : c
@@ -244,6 +253,22 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                   ))}
                 </select>
               </div>
+              <div>
+                <label htmlFor={`${fid}-sales-rep`} className="block text-sm font-medium text-gray-700 mb-1">Sales rep</label>
+                <select id={`${fid}-sales-rep`}
+                  value={addForm.assigned_rep_email}
+                  onChange={e => setAddForm(f => ({ ...f, assigned_rep_email: e.target.value }))}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                >
+                  <option value="">None</option>
+                  {reps.map(r => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                  {/* A rep whose account was removed still shows, so saving doesn't silently clear it. */}
+                  {addForm.assigned_rep_email && !reps.includes(addForm.assigned_rep_email) && <option value={addForm.assigned_rep_email}>{addForm.assigned_rep_email} (not an active rep)</option>}
+                </select>
+                <p className="mt-1 text-xs text-gray-500">New orders from this customer are assigned to this rep.</p>
+              </div>
               <div className="sm:col-span-2">
                 <label htmlFor={`${fid}-notes`} className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
                 <textarea id={`${fid}-notes`}
@@ -293,6 +318,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                     <th className="px-4 py-3">Name</th>
                     <th className="px-4 py-3">Email</th>
                     <th className="px-4 py-3">Price Tier</th>
+                    <th className="px-4 py-3">Sales rep</th>
                     <th className="px-4 py-3">Orders</th>
                     <th className="px-4 py-3">Notes</th>
                     <th className="px-4 py-3 text-right">Actions</th>
@@ -333,6 +359,21 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                               <option key={t.code} value={t.code}>{t.label}</option>
                             ))}
                           </select>
+                        </td>
+                        <td className="px-4 py-3">
+                          <select 
+                                    aria-label={`Sales rep for ${c.email}`}
+                          value={editForm.assigned_rep_email ?? ''}
+                          onChange={e => setEditForm(f => ({ ...f, assigned_rep_email: e.target.value }))}
+                          className="w-40 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                >
+                          <option value="">None</option>
+                          {reps.map(r => (
+                            <option key={r} value={r}>{r}</option>
+                          ))}
+                          {/* A rep whose account was removed still shows, so saving doesn't silently clear it. */}
+                          {editForm.assigned_rep_email && !reps.includes(editForm.assigned_rep_email) && <option value={editForm.assigned_rep_email}>{editForm.assigned_rep_email} (not an active rep)</option>}
+                </select>
                         </td>
                         <td className="px-4 py-3 text-gray-500 text-xs">{c.order_count}</td>
                         <td className="px-4 py-3">
@@ -379,6 +420,7 @@ export default function CustomerTable({ initialCustomers, tiers }: { initialCust
                             <span className="text-gray-400">—</span>
                           )}
                         </td>
+                        <td className="px-4 py-3 text-xs text-gray-700">{c.assigned_rep_email ?? <span className="text-gray-400">—</span>}</td>
                         <td className="px-4 py-3">
                           {c.order_count > 0 ? (
                             <Link
