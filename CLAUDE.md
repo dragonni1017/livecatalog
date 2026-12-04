@@ -29,10 +29,9 @@ code, not the file itself).
 - `supabase/migrations/`: open only the one migration file relevant to the
   question, not the whole folder. Sequentially numbered — check the highest
   existing number to pick the next one instead of listing/reading the whole
-  folder. Not via the Supabase CLI: applied with the Supabase connector's
-  `apply_migration` when it's connected (show the SQL first), otherwise
-  pasted into the SQL editor. Either way, read the result back before
-  relying on it (editor runs have silently not landed).
+  folder. Applied manually in the Supabase SQL editor, not via CLI or a
+  connector (the user's choice, 2026-12-03). Read the result back before
+  relying on it: editor runs have silently not landed.
 - New table read by the public catalog (not just admin): `enable row level
   security` alone leaves it unreadable by the anon-key client with no error,
   just silent empty results — add an explicit public SELECT policy (mirror
