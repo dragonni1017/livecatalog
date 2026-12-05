@@ -74,9 +74,16 @@ describe('GatedPrice', () => {
 
   it('shows a loading placeholder, not a price, until the answer arrives', async () => {
     document.cookie = 'sb-test-auth-token=base64-x; path=/'
+    // Hold the request open: otherwise it can answer inside render()'s act()
+    // and the loading state is already gone (flaky).
+    let release!: () => void
+    const held = new Promise<void>((r) => { release = r })
+    const real = fetchMock.getMockImplementation() as (url: string, init: { body: string }) => Promise<Response>
+    fetchMock.mockImplementation(async (url: string, init: { body: string }) => { await held; return real(url, init) })
     const GatedPrice = await freshModule()
     const { container } = await render(GatedPrice, { productId: 'p1', tiers: [] })
     expect(container.querySelector('[role="status"]')?.textContent).toBe('Loading price')
-    await settle() // let the batched request run against the stub before the test ends
+    release()
+    await settle() // let the batched request finish against the stub before the test ends
   })
 })
