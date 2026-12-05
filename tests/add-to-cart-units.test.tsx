@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, createElement, type ReactNode } from 'react'
+import { act, createElement, useEffect, type ReactNode } from 'react'
 import { render, unlabeledControls } from './helpers/form-labels-dom'
 
 // AddToCartButton's piece / pack / case choice (lib/order-units.ts): the
@@ -15,7 +15,10 @@ const { unitSizes } = await import('../lib/order-units')
 let seen: { qty: number; unit?: string; unitSize?: number }[] = []
 function Probe() {
   const { items } = useCart()
-  seen = items.map((i) => ({ qty: i.qty, unit: i.unit, unitSize: i.unitSize }))
+  // Recorded in an effect, not during render (react-hooks purity rule).
+  useEffect(() => {
+    seen = items.map((i) => ({ qty: i.qty, unit: i.unit, unitSize: i.unitSize }))
+  }, [items])
   return null
 }
 function Harness({ children }: { children: ReactNode }) {
