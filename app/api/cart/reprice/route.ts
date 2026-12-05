@@ -8,6 +8,7 @@ import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
 import { clientIp, createRateLimiter } from '@/lib/rate-limit'
 import { getPriceAudience } from '@/lib/price-access'
+import { unitSizes, type UnitSizes } from '@/lib/order-units'
 
 export const dynamic = 'force-dynamic'
 
@@ -137,14 +138,22 @@ export async function POST(request: NextRequest) {
     const backorders = Object.fromEntries(
       built.lineItems.filter((li) => li.backorder_qty > 0).map((li) => [li.product_id, li.backorder_qty]),
     )
+    // Piece / pack / case sizes from each product's own name, so the cart can
+    // offer changing a line's unit (lib/order-units.ts). Quantities only, so
+    // safe to send even when prices are hidden.
+    const units: Record<string, UnitSizes> = {}
+    for (const li of built.lineItems) {
+      const sz = unitSizes(li.name)
+      if (sz.pack || sz.case) units[li.product_id] = sz
+    }
     // "Show prices only to approved customers" (migration 0093): someone not
     // priced gets availability and backorders but no prices, and no promo
     // amount (that would give the prices away). The cart then shows items only.
     if ((await getPriceAudience(db, { user: sessionUser })) !== 'priced') {
       const hiddenPromo = promo ? { code: promo.code, applied: promo.applied, discountCents: 0, reason: promo.reason } : undefined
-      return NextResponse.json({ prices: {}, unavailable, backorders, pricesHidden: true, ...(hiddenPromo ? { promo: hiddenPromo } : {}) })
+      return NextResponse.json({ prices: {}, unavailable, backorders, units, pricesHidden: true, ...(hiddenPromo ? { promo: hiddenPromo } : {}) })
     }
-    return NextResponse.json(promo ? { prices, unavailable, backorders, promo } : { prices, unavailable, backorders })
+    return NextResponse.json(promo ? { prices, unavailable, backorders, units, promo } : { prices, unavailable, backorders, units })
   } catch (err) {
     console.error('[cart/reprice] error:', err)
     return NextResponse.json({ error: 'Reprice failed' }, { status: 500 })

@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx'
 import { getAdminClient } from '@/lib/supabase'
 import type { OrderItemRecord, OrderRequest } from '@/lib/types'
 import { orderTaxLine, TAX_ESTIMATE_NOTE } from '@/lib/sales-tax'
+import { formatQty } from '@/lib/order-units'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,8 +52,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       ['PO #', order.po_number ?? ''],
       ['Notes', order.notes ?? ''],
       [],
-      ['SKU', 'Item', 'Unit Price', 'Qty', 'Line Total'],
-      ...items.map((it) => [it.sku, it.name, dollars(it.unit_price_cents), it.qty, dollars(it.line_total_cents)]),
+      // Qty stays pieces (what QuickBooks gets); "Ordered as" shows packs/cases.
+      ['SKU', 'Item', 'Unit Price', 'Qty', 'Line Total', 'Ordered as'],
+      ...items.map((it) => [it.sku, it.name, dollars(it.unit_price_cents), it.qty, dollars(it.line_total_cents), formatQty(it.qty, it.order_unit, it.unit_size)]),
       [],
       ['', '', '', 'Subtotal', dollars(order.subtotal_cents)],
       ...(taxLine

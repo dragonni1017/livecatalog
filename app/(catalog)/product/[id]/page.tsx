@@ -6,6 +6,7 @@ import { supabase, getAdminClient } from '@/lib/supabase'
 import { Product } from '@/lib/types'
 import { resolveCdnImage } from '@/lib/image'
 import { extractPackSpec, extractUnitsPerCase, stripCsSuffix } from '@/lib/pack'
+import { unitSizes } from '@/lib/order-units'
 import { meaningfulDescription } from '@/lib/product-description'
 import { rankRelated } from '@/lib/related-products'
 import RecentlyViewed, { RememberViewed } from '@/components/catalog/RecentlyViewed'
@@ -276,7 +277,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 imageUrl: product.image_url,
                 stockQty: product.stock_qty,
               }}
-              unitsPerCase={unitsPerCase}
+              unitSizes={unitSizes(product.name)}
               tiers={tiers}
               gated={gated}
             />

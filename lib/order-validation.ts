@@ -15,6 +15,9 @@ export interface IncomingItem {
   // app/api/orders/route.ts when the session is independently re-verified
   // as a rep -- never trusted here, this is just shape validation.
   unitPriceOverrideCents?: number
+  // How the buyer counted qty (lib/order-units.ts). qty is pieces regardless;
+  // buildLineItems re-checks this against the product's own name.
+  unit?: 'pc' | 'pack' | 'case'
 }
 
 type Valid = { ok: true; contact: CheckoutContact; items: IncomingItem[] }
@@ -63,7 +66,11 @@ export function validateOrderInput(body: unknown): OrderInputResult {
       // Above $0 only: nothing is sold at $0 (see lib/visibility-guard.ts), so a
       // $0 custom price falls back to the line's normal price.
       const validOverride = typeof override === 'number' && Number.isFinite(override) && override > 0
-      return validOverride ? i : { productId: i.productId, qty: i.qty }
+      const unit = i.unit === 'pc' || i.unit === 'pack' || i.unit === 'case' ? i.unit : undefined
+      const clean: IncomingItem = { productId: i.productId, qty: i.qty }
+      if (validOverride) clean.unitPriceOverrideCents = override
+      if (unit) clean.unit = unit
+      return clean
     })
   if (items.length === 0) {
     return { ok: false, error: 'Your cart is empty.', status: 400 }

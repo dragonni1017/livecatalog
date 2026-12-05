@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { Product } from '@/lib/types'
 import { resolveCdnImage } from '@/lib/image'
-import { extractPackSpec, extractUnitsPerCase, stripCsSuffix } from '@/lib/pack'
+import { extractPackSpec, stripCsSuffix } from '@/lib/pack'
+import { unitSizes } from '@/lib/order-units'
 import { getDisplaySettings } from '@/lib/display-settings'
 import { getActivePriceTiers } from '@/lib/rep-tier'
 import { hiddenReason } from '@/lib/admin-catalog-view'
@@ -19,7 +20,8 @@ interface ProductCardProps {
 
 export default async function ProductCard({ product, priority = false }: ProductCardProps) {
   const packSpec = extractPackSpec(product.name)
-  const unitsPerCase = extractUnitsPerCase(product.name)
+  // Piece / pack / case sizes from the FULL name (displayName drops "cs.N").
+  const sizes = unitSizes(product.name)
   const displayName = stripCsSuffix(product.name)
   const hidden = hiddenReason(product)
   const settings = await getDisplaySettings()
@@ -129,7 +131,7 @@ export default async function ProductCard({ product, priority = false }: Product
               imageUrl: product.image_url,
               stockQty: product.stock_qty,
             }}
-            unitsPerCase={unitsPerCase}
+            unitSizes={sizes}
             tiers={tiers}
             gated={gated}
           />

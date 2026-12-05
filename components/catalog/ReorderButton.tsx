@@ -9,6 +9,9 @@ interface ReorderItem {
   name: string
   priceCents: number
   qty: number
+  /** How it was ordered (migration 0094); qty is pieces either way. */
+  unit?: 'pc' | 'pack' | 'case'
+  unitSize?: number
 }
 
 interface Props {
@@ -31,6 +34,8 @@ export default function ReorderButton({ items, variant = 'primary' }: Props) {
           name: item.name,
           priceCents: item.priceCents,
           imageUrl: null,
+          // The cart drops a unit the qty isn't a whole number of.
+          ...(item.unit && item.unit !== 'pc' && item.unitSize ? { unit: item.unit, unitSize: item.unitSize } : {}),
         },
         item.qty,
       )

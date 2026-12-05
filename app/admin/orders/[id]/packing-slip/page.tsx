@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getAdminClient } from '@/lib/supabase'
 import PrintButton from '@/components/admin/PrintButton'
 import type { OrderItemRecord, OrderRequest } from '@/lib/types'
+import { unitLabel } from '@/lib/order-units'
 
 export const dynamic = 'force-dynamic'
 
@@ -97,7 +98,7 @@ export default async function PackingSlipPage({ params }: Props) {
               </td>
               <td className="py-3 pr-3 font-mono text-xs">{it.sku}</td>
               <td className="py-3 pr-3">{it.name}</td>
-              <td className="py-3 text-right font-semibold">{it.qty}</td>
+              <td className="py-3 text-right font-semibold">{unitLabel(it.qty, it.order_unit, it.unit_size) ?? it.qty}</td>
             </tr>
           ))}
         </tbody>

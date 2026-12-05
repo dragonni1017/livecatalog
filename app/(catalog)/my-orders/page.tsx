@@ -65,7 +65,7 @@ export default async function MyOrdersPage() {
     subtotal_cents: number
     created_at: string
   }> | null = null
-  const itemsByOrder = new Map<string, { productId: string | null; sku: string; name: string; priceCents: number; qty: number }[]>()
+  const itemsByOrder = new Map<string, { productId: string | null; sku: string; name: string; priceCents: number; qty: number; unit?: 'pc' | 'pack' | 'case'; unitSize?: number }[]>()
   // "Show prices only to approved customers" (migration 0093).
   let showPrices = true
 
@@ -85,11 +85,12 @@ export default async function MyOrdersPage() {
     if (ids.length) {
       const { data: items } = await db
         .from('order_items')
-        .select('order_id, product_id, sku, name, unit_price_cents, qty')
+        // Whole rows: order_unit / unit_size (migration 0094) may not exist yet.
+        .select('*')
         .in('order_id', ids)
-      for (const it of (items ?? []) as { order_id: string; product_id: string | null; sku: string; name: string; unit_price_cents: number; qty: number }[]) {
+      for (const it of (items ?? []) as { order_id: string; product_id: string | null; sku: string; name: string; unit_price_cents: number; qty: number; order_unit?: 'pc' | 'pack' | 'case' | null; unit_size?: number | null }[]) {
         const list = itemsByOrder.get(it.order_id) ?? []
-        list.push({ productId: it.product_id, sku: it.sku, name: it.name, priceCents: showPrices ? it.unit_price_cents : 0, qty: it.qty })
+        list.push({ productId: it.product_id, sku: it.sku, name: it.name, priceCents: showPrices ? it.unit_price_cents : 0, qty: it.qty, unit: it.order_unit ?? undefined, unitSize: it.unit_size ?? undefined })
         itemsByOrder.set(it.order_id, list)
       }
     }

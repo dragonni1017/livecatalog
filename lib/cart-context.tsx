@@ -18,6 +18,7 @@ import {
 } from 'react'
 import type { CartItem } from './types'
 import { track } from './track'
+import { mergeUnits, type OrderUnit } from './order-units'
 
 const STORAGE_KEY = 'livecatalog_cart_v1'
 
@@ -35,6 +36,8 @@ interface CartContextValue {
   addItem: (item: Omit<CartItem, 'qty'>, qty?: number) => void
   removeItem: (productId: string) => void
   setQty: (productId: string, qty: number) => void
+  /** Count this line in another unit; qty (pieces) is rounded to whole units of it. */
+  setUnit: (productId: string, unit: OrderUnit, unitSize: number) => void
   updatePrices: (prices: Record<string, number>) => void
   clear: () => void
   hydrated: boolean
@@ -48,15 +51,26 @@ function readStorage(): CartItem[] {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    // Defensive: only keep entries that look like cart items.
-    return parsed.filter(
-      (i) =>
-        i &&
-        typeof i.productId === 'string' &&
-        typeof i.priceCents === 'number' &&
-        typeof i.qty === 'number' &&
-        i.qty > 0,
-    )
+    // Defensive: only keep entries that look like cart items. A unit that
+    // doesn't check out (carts from before units, or edited by hand) is
+    // dropped, which means plain pieces.
+    return parsed
+      .filter(
+        (i) =>
+          i &&
+          typeof i.productId === 'string' &&
+          typeof i.priceCents === 'number' &&
+          typeof i.qty === 'number' &&
+          i.qty > 0,
+      )
+      .map((i: CartItem) => {
+        const ok = (i.unit === 'pack' || i.unit === 'case') && Number.isInteger(i.unitSize) && i.unitSize! > 1 && i.qty % i.unitSize! === 0
+        if (ok) return i
+        const rest = { ...i }
+        delete rest.unit
+        delete rest.unitSize
+        return rest
+      })
   } catch {
     return []
   }
@@ -100,8 +114,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         // same product with a freshly-set rep custom price (or any other
         // updated field) actually takes effect instead of silently keeping
         // whatever was there from the first add.
+        // Pieces add up; the unit stays one the total divides by
+        // (lib/order-units.ts mergeUnits), else pieces.
         return prev.map((i) =>
-          i.productId === item.productId ? { ...i, ...item, qty: i.qty + qty } : i,
+          i.productId === item.productId ? { ...i, ...item, ...mergeUnits(i, { ...item, qty }) } : i,
         )
       }
       return [...prev, { ...item, qty }]
@@ -117,6 +133,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       qty <= 0
         ? prev.filter((i) => i.productId !== productId)
         : prev.map((i) => (i.productId === productId ? { ...i, qty } : i)),
+    )
+  }, [])
+
+  const setUnit = useCallback((productId: string, unit: OrderUnit, unitSize: number) => {
+    const size = unit === 'pc' ? 1 : Math.max(1, Math.floor(unitSize))
+    setItems((prev) =>
+      prev.map((i) => {
+        if (i.productId !== productId) return i
+        // Whole units of the new size, at least one: 30 pcs -> 3 packs of 12 = 36.
+        const qty = size > 1 ? Math.max(1, Math.round(i.qty / size)) * size : i.qty
+        return { ...i, qty, unit, unitSize: size }
+      }),
     )
   }, [])
 
@@ -153,8 +181,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [items])
 
   const value = useMemo<CartContextValue>(
-    () => ({ items, count, subtotalCents, addItem, removeItem, setQty, updatePrices, clear, hydrated }),
-    [items, count, subtotalCents, addItem, removeItem, setQty, updatePrices, clear, hydrated],
+    () => ({ items, count, subtotalCents, addItem, removeItem, setQty, setUnit, updatePrices, clear, hydrated }),
+    [items, count, subtotalCents, addItem, removeItem, setQty, setUnit, updatePrices, clear, hydrated],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
