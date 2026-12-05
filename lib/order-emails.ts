@@ -166,27 +166,38 @@ export async function notifyCustomer(args: {
   subtotalCents: number
   /** Estimated sales tax snapshot (lib/sales-tax.ts taxColumns). */
   tax?: OrderTaxFields
+  /**
+   * The buyer may not see prices ("Show prices only to approved customers",
+   * migration 0093): items and quantities only, no prices, subtotal or tax.
+   */
+  hidePrices?: boolean
 }): Promise<void> {
   if (!isSmtpConfigured()) {
     console.log('[orders] SMTP not set — skipping customer confirmation')
     return
   }
 
-  const { referenceCode, accessToken, contact, lineItems, subtotalCents, tax } = args
+  const { referenceCode, accessToken, contact, lineItems, subtotalCents, tax, hidePrices = false } = args
   const to = contact.email.trim()
   const subject = `We received your order request — ${referenceCode}`
 
   const itemLines = lineItems
-    .map((li) => `  ${li.qty} × ${li.name} (${li.sku}) @ ${formatPriceCents(li.unit_price_cents)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`)
+    .map((li) =>
+      hidePrices
+        ? `  ${li.qty} × ${li.name} (${li.sku})${backorderNote(li)}`
+        : `  ${li.qty} × ${li.name} (${li.sku}) @ ${formatPriceCents(li.unit_price_cents)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`,
+    )
     .join('\n')
+  const totals = hidePrices
+    ? `Pricing is confirmed by our team after we review your request.\n`
+    : `Subtotal: ${formatPriceCents(subtotalCents)}\n` + taxBlock(tax, subtotalCents, TAX_ESTIMATE_NOTE)
 
   const text =
     `Hi ${greetingName(contact.name)},\n\n` +
     `Thanks for your request — we've received it and a member of our team will be in touch shortly to confirm availability and next steps.\n\n` +
     `Your reference: ${referenceCode}\n\n` +
     `Items requested\n${itemLines}\n\n` +
-    `Subtotal: ${formatPriceCents(subtotalCents)}\n` +
-    taxBlock(tax, subtotalCents, TAX_ESTIMATE_NOTE) +
+    totals +
     `${SHIPPING_NOTE}\n` +
     `\n` +
     `Track your order status: ${orderUrl(referenceCode, accessToken)}\n\n` +

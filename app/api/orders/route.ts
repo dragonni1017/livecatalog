@@ -166,8 +166,15 @@ export async function POST(request: NextRequest) {
 
     const subtotalCents = lineItems.reduce((sum, li) => sum + li.line_total_cents, 0)
 
+    // "Show prices only to approved customers" (migration 0093): a buyer who
+    // may not see prices sent a request without them, so the minimum (which
+    // they couldn't check) isn't applied, and their confirmation email has no
+    // prices. Prices are still computed and saved for staff, as always.
+    const { getPriceAudience } = await import('@/lib/price-access')
+    const buyerSeesPrices = (await getPriceAudience(db, { user: sessionUser })) === 'priced'
+
     // ── 3. Enforce order minimum ─────────────────────────────────────────────
-    const minErr = validateOrderMinimum(subtotalCents)
+    const minErr = buyerSeesPrices ? validateOrderMinimum(subtotalCents) : null
     if (minErr) {
       return NextResponse.json({ error: minErr.error }, { status: minErr.status })
     }
@@ -262,7 +269,7 @@ export async function POST(request: NextRequest) {
           : undefined,
         tax: taxColumns(tax),
       }),
-      notifyCustomer({ referenceCode, accessToken, contact: mailContact, lineItems, subtotalCents, tax: taxColumns(tax) }),
+      notifyCustomer({ referenceCode, accessToken, contact: mailContact, lineItems, subtotalCents, tax: taxColumns(tax), hidePrices: !buyerSeesPrices }),
       // Owner for follow-up (docs/ORDER-FOLLOW-UP-PLAN.md part 2). Catches its own errors.
       autoAssignOrder(db, orderId),
     ]).then((results) => {

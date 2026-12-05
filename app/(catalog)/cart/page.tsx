@@ -14,6 +14,8 @@ import StateSelect from '@/components/catalog/StateSelect'
 import Field from '@/components/catalog/CheckoutField'
 import { suggestEmailFix } from '@/lib/email-typo'
 import { hasAuthCookie } from '@/lib/auth-session'
+import { usePricesGated } from '@/lib/price-gate-context'
+import { usePriceAudience } from '@/lib/use-gated-prices'
 import type { CartItem, CheckoutContact } from '@/lib/types'
 
 interface SavedContact {
@@ -39,6 +41,11 @@ const LS_NOTES_DRAFT_KEY = 'lyu_order_notes_draft'
 
 export default function CartPage() {
   const { items, subtotalCents, count, setQty, removeItem, clear, addItem, updatePrices, hydrated } = useCart()
+  // "Show prices only to approved customers" (migration 0093): anyone else
+  // sees items and quantities only (also while it's still being checked).
+  const gated = usePricesGated()
+  const audience = usePriceAudience(gated)
+  const hidePrices = gated && audience !== 'priced'
   const [contact, setContact] = useState<CheckoutContact>({ name: '', email: '' })
   // "Did you mean gmail.com?" (lib/email-typo.ts). Shown once the customer
   // leaves the email field, never while typing; "Keep mine" hides it for
@@ -251,7 +258,7 @@ export default function CartPage() {
       })
         .then((res) => res.json())
         .then((data) => {
-          if (data.prices) {
+          if (data.prices && !data.pricesHidden) {
             const prices = Object.fromEntries(
               Object.entries(data.prices as Record<string, number>).filter(([id]) => !custom.has(id)),
             )
@@ -431,7 +438,7 @@ export default function CartPage() {
   const taxEmail = contact.email.trim()
   const taxKey = `${taxState}|${estimatedTotal}|${taxEmail.toLowerCase()}`
   useEffect(() => {
-    if (!hydrated || !taxState || estimatedTotal <= 0) return
+    if (!hydrated || hidePrices || !taxState || estimatedTotal <= 0) return
     let cancelled = false
     const t = setTimeout(() => {
       fetch('/api/cart/tax-estimate', {
@@ -449,12 +456,13 @@ export default function CartPage() {
       cancelled = true
       clearTimeout(t)
     }
-  }, [hydrated, taxState, taxEmail, estimatedTotal, taxKey])
-  const tax = taxState && estimatedTotal > 0 && taxResult?.key === taxKey ? taxResult.tax : null
+  }, [hydrated, hidePrices, taxState, taxEmail, estimatedTotal, taxKey])
+  const tax = !hidePrices && taxState && estimatedTotal > 0 && taxResult?.key === taxKey ? taxResult.tax : null
   const taxCents = tax && !tax.exemptReason ? tax.taxCents : 0
   const showTax = !!tax && tax.exemptReason !== 'not_collected'
 
-  const belowMinimum = !meetsOrderMinimum(estimatedTotal)
+  // Not applied when prices are hidden: the team prices those requests.
+  const belowMinimum = !hidePrices && !meetsOrderMinimum(estimatedTotal)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -652,7 +660,7 @@ export default function CartPage() {
                     <p className="text-sm font-medium text-red-700">No longer available. It won&apos;t be included in your request.</p>
                   ) : (
                   <p className="text-sm text-gray-700">
-                    {formatPrice(item.priceCents)} each
+                    {hidePrices ? null : <>{formatPrice(item.priceCents)} each</>}
                     {item.isCustomPrice && (
                       <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
                         Custom price
@@ -688,7 +696,7 @@ export default function CartPage() {
                   </button>
                 </div>
                 <div className={`ml-auto text-right text-sm font-bold sm:ml-0 sm:w-20 ${gone ? 'text-gray-500 line-through' : 'text-gray-900'}`}>
-                  {formatPrice(item.priceCents * item.qty)}
+                  {hidePrices ? null : formatPrice(item.priceCents * item.qty)}
                 </div>
                 <button
                   type="button"
@@ -725,11 +733,15 @@ export default function CartPage() {
         {/* Checkout form + summary */}
         <div className="lg:col-span-1">
           <form ref={quoteFormRef} onSubmit={handleSubmit} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            {hidePrices ? (
+              <p className="mb-3 text-sm text-gray-700">Pricing is confirmed by our team after you send this request.</p>
+            ) : (
             <div className="mb-2 flex items-center justify-between">
               <span className="text-sm text-gray-600">Subtotal</span>
               <span className={promoDiscount || showTax ? 'text-sm text-gray-700' : 'text-lg font-bold text-gray-900'}>{formatPrice(orderSubtotal)}</span>
             </div>
-            {promoDiscount > 0 && promo && (
+            )}
+            {!hidePrices && promoDiscount > 0 && promo && (
               <div className="mb-1 flex items-center justify-between text-sm text-green-700">
                 <span>
                   Promo {promo.code}
@@ -755,7 +767,7 @@ export default function CartPage() {
                 )}
               </div>
             )}
-            {(promoDiscount > 0 || showTax) && (
+            {!hidePrices && (promoDiscount > 0 || showTax) && (
               <div className="mb-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-gray-600">Estimated total</span>

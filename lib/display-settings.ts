@@ -12,6 +12,11 @@ export interface DisplaySettings {
   show_pack_info_detail: boolean
   show_price_listing: boolean
   show_price_detail: boolean
+  /**
+   * Migration 0093: prices only for signed-in customers with an active tier
+   * (and reps/admins). See lib/price-access.ts. Off by default.
+   */
+  prices_require_tier: boolean
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
@@ -25,6 +30,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   show_pack_info_detail: true,
   show_price_listing: true,
   show_price_detail: true,
+  prices_require_tier: false,
 }
 
 // React.cache dedupes this per request — ProductCard calls it once per card

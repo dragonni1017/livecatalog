@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useFavorites, type FavoriteItem } from '@/lib/favorites-context'
 import FavoriteButton from '@/components/catalog/FavoriteButton'
 import { resolveCdnImage } from '@/lib/image'
+import { usePricesGated } from '@/lib/price-gate-context'
+import GatedPrice from '@/components/catalog/GatedPrice'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,6 +15,9 @@ function formatPrice(cents: number) {
 }
 
 function FavoriteCard({ item }: { item: FavoriteItem }) {
+  // Saved favorites carry the price from when they were saved; while prices
+  // are for approved customers only, show the visitor's own (or none).
+  const gated = usePricesGated()
   return (
     <div className="relative flex flex-col rounded-lg border border-gray-200 bg-white overflow-hidden hover:shadow-md transition-shadow duration-200">
       <FavoriteButton item={item} />
@@ -60,9 +65,13 @@ function FavoriteCard({ item }: { item: FavoriteItem }) {
           </h3>
           <p className="text-xs text-gray-500 font-mono">{item.sku}</p>
           <div className="mt-auto pt-2">
-            <span className="text-base font-bold text-gray-900">
-              {formatPrice(item.price_cents)}
-            </span>
+            {gated ? (
+              <GatedPrice productId={item.id} tiers={[]} linkless />
+            ) : (
+              <span className="text-base font-bold text-gray-900">
+                {formatPrice(item.price_cents)}
+              </span>
+            )}
           </div>
           <span className="mt-1 block w-full rounded-md bg-red-600 px-3 py-1.5 text-center text-xs font-semibold text-white hover:bg-red-700 transition-colors">
             View &amp; Add to Cart

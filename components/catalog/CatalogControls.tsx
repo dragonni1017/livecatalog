@@ -9,6 +9,8 @@ interface Props {
   perPage: number
   soldBy: string
   caseSize: string
+  /** Prices are for approved customers only (migration 0093): no price sort. */
+  hidePriceSort?: boolean
 }
 
 const SORT_OPTIONS = [
@@ -26,7 +28,7 @@ const DEFAULT_PER_PAGE = 20
 // for the catalog. Writes the choice to the URL (?sort= / ?instock= /
 // ?soldby= / ?case=) and resets to page 1, mirroring SearchInput so the
 // server component can read it back and re-query.
-export default function CatalogControls({ sort, inStock, perPage, soldBy, caseSize }: Props) {
+export default function CatalogControls({ sort, inStock, perPage, soldBy, caseSize, hidePriceSort = false }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -94,7 +96,7 @@ export default function CatalogControls({ sort, inStock, perPage, soldBy, caseSi
           }
           className="rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
         >
-          {SORT_OPTIONS.map((o) => (
+          {SORT_OPTIONS.filter((o) => !hidePriceSort || !o.value.startsWith('price')).map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>

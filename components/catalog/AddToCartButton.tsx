@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useCart } from '@/lib/cart-context'
 import { useTierRule } from '@/lib/use-tier-discount'
 import { useIsRep } from '@/lib/use-is-rep'
+import { useGatedPrice } from '@/lib/use-gated-prices'
 import { tierUnitPriceCents } from '@/lib/order-rules'
 import type { CartItem } from '@/lib/types'
 import type { PriceTier } from '@/lib/rep-tier-shared'
@@ -26,13 +27,21 @@ interface AddToCartButtonProps {
   // before it's added to the cart, same as what's shown on the page. Omit
   // entirely on pages with no tier concept — behaves exactly as before.
   tiers?: PriceTier[]
+  // "Show prices only to approved customers" is on (migration 0093): the page
+  // passed no price, so take it from the visitor's own /api/prices answer (or
+  // add at $0 for someone who may not see prices; the cart re-prices and the
+  // order is always priced on the server).
+  gated?: boolean
 }
 
-export default function AddToCartButton({ product, variant = 'card', unitsPerCase, tiers }: AddToCartButtonProps) {
+export default function AddToCartButton({ product, variant = 'card', unitsPerCase, tiers, gated = false }: AddToCartButtonProps) {
   const { addItem } = useCart()
   const { isRep } = useIsRep()
   const tierRule = useTierRule(tiers ?? [])
-  const effectivePriceCents = tierUnitPriceCents(product.priceCents, product.caseCents, tierRule)
+  const { info: gatedInfo } = useGatedPrice(gated ? product.productId : null)
+  const basePriceCents = gated ? (gatedInfo?.price_cents ?? 0) : product.priceCents
+  const baseCaseCents = gated ? (gatedInfo?.case_price_cents ?? null) : product.caseCents
+  const effectivePriceCents = tierUnitPriceCents(basePriceCents, baseCaseCents, tierRule)
   const [qty, setQty] = useState(1)
   const [justAdded, setJustAdded] = useState(false)
   // Sold out or not, it can go on a quote: anything over stock is a backorder

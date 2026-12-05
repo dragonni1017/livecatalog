@@ -14,7 +14,8 @@ interface LookupProduct {
   id: string
   sku: string
   name: string
-  price_cents: number
+  /** null while prices are for approved customers only (migration 0093). */
+  price_cents: number | null
   image_url: string | null
   stock_qty: number
 }
@@ -69,7 +70,7 @@ export default function QuickOrder() {
         // AddToCartButton; listed so the buyer knows.
         if (p.stock_qty < qty) outOfStock.push(sku)
         addItem(
-          { productId: p.id, sku: p.sku, name: p.name, priceCents: p.price_cents, imageUrl: p.image_url },
+          { productId: p.id, sku: p.sku, name: p.name, priceCents: p.price_cents ?? 0, imageUrl: p.image_url },
           qty,
         )
         added += qty

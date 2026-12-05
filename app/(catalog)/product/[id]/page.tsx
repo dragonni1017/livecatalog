@@ -18,6 +18,7 @@ import AddToCartButton from '@/components/catalog/AddToCartButton'
 import FavoriteButton from '@/components/catalog/FavoriteButton'
 import ProductCard from '@/components/catalog/ProductCard'
 import ProductDetailPrice from '@/components/catalog/ProductDetailPrice'
+import GatedPrice from '@/components/catalog/GatedPrice'
 import TrackView from '@/components/catalog/TrackView'
 import BackInStockForm from '@/components/catalog/BackInStockForm'
 import ImageGallery from '@/components/catalog/ImageGallery'
@@ -55,9 +56,11 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   const product = await getProduct(id, await showAllProducts())
   if (!product) return { title: 'Product not found' }
 
-  const price = formatPrice(product.price_cents)
+  // No price in the description while prices are for approved customers only (0093).
+  const gated = (await getDisplaySettings()).prices_require_tier
+  const price = gated ? null : formatPrice(product.price_cents)
   const displayName = stripCsSuffix(product.name)
-  const description = (stripCsSuffix(meaningfulDescription(product.description, product.name)) || `${displayName} — ${price}. Available from L & Y USA. Request a quote.`).slice(0, 200)
+  const description = (stripCsSuffix(meaningfulDescription(product.description, product.name)) || `${displayName}${price ? ` — ${price}` : ''}. Available from L & Y USA. Request a quote.`).slice(0, 200)
   const img = resolveCdnImage(product.image_url, 1200)
 
   return {
@@ -85,6 +88,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
   // ISR cache. Which tier (if any) applies is resolved client-side; see
   // ProductDetailPrice/AddToCartButton.
   const tiers = await getActivePriceTiers()
+  // "Show prices only to approved customers" (migration 0093): this cached
+  // page carries no price; GatedPrice fetches it for a priced visitor.
+  const gated = settings.prices_require_tier
 
   // "More in this category" — other in-catalog products from the same
   // category, so a product page isn't a dead end. Ranked, not alphabetical:
@@ -224,7 +230,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                   id: product.id,
                   sku: product.sku,
                   name: displayName,
-                  price_cents: product.price_cents,
+                  price_cents: gated ? 0 : product.price_cents,
                   image_url: product.image_url,
                   category: product.category?.name ?? '',
                 }}
@@ -239,7 +245,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
             )}
 
             {settings.show_price_detail && (
-              <ProductDetailPrice priceCents={product.price_cents} caseCents={product.case_price_cents} volumeTiers={product.volume_tiers} tiers={tiers} />
+              gated ? (
+                <GatedPrice productId={product.id} tiers={tiers} variant="detail" />
+              ) : (
+                <ProductDetailPrice priceCents={product.price_cents} caseCents={product.case_price_cents} volumeTiers={product.volume_tiers} tiers={tiers} />
+              )
             )}
 
             {settings.show_stock_detail && (
@@ -261,13 +271,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 productId: product.id,
                 sku: product.sku,
                 name: displayName,
-                priceCents: product.price_cents,
-                caseCents: product.case_price_cents,
+                priceCents: gated ? 0 : product.price_cents,
+                caseCents: gated ? null : product.case_price_cents,
                 imageUrl: product.image_url,
                 stockQty: product.stock_qty,
               }}
               unitsPerCase={unitsPerCase}
               tiers={tiers}
+              gated={gated}
             />
 
             <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm text-blue-800">

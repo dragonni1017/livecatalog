@@ -17,6 +17,7 @@ import { loadReturnsForOrder } from '@/lib/returns-db'
 import type { OrderStatus } from '@/lib/types'
 import { getSessionUser } from '@/lib/auth-server'
 import { canAccessOrder } from '@/lib/order-access'
+import { getPriceAudience } from '@/lib/price-access'
 import { orderTaxLine, TAX_ESTIMATE_NOTE } from '@/lib/sales-tax'
 
 interface PageProps {
@@ -116,6 +117,10 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
     return <SignInToView reference={reference.toUpperCase()} />
   }
 
+  // "Show prices only to approved customers" (migration 0093): a viewer who
+  // may not see prices gets items and quantities only. Admins and reps do.
+  const showPrices = (await getPriceAudience(db, { user })) === 'priced'
+
   const { data: items } = await db
     .from('order_items')
     .select('id, product_id, sku, name, unit_price_cents, qty, line_total_cents')
@@ -148,7 +153,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
     productId: item.product_id as string | null,
     sku: item.sku,
     name: item.name,
-    priceCents: item.unit_price_cents,
+    priceCents: showPrices ? item.unit_price_cents : 0,
     qty: item.qty,
   }))
 
@@ -266,9 +271,9 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
               <th className="px-3 py-3 w-12"></th>
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3 hidden sm:table-cell">SKU</th>
-              <th className="px-4 py-3 text-right">Unit Price</th>
+              {showPrices && <th className="px-4 py-3 text-right">Unit Price</th>}
               <th className="px-4 py-3 text-right">Qty</th>
-              <th className="px-4 py-3 text-right">Total</th>
+              {showPrices && <th className="px-4 py-3 text-right">Total</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -288,16 +293,29 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
                 </td>
                 <td className="px-4 py-3 font-medium text-gray-900">{item.name}</td>
                 <td className="px-4 py-3 font-mono text-gray-500 hidden sm:table-cell">{item.sku}</td>
-                <td className="px-4 py-3 text-right text-gray-700">
-                  {formatPrice(item.unit_price_cents)}
-                </td>
+                {showPrices && (
+                  <td className="px-4 py-3 text-right text-gray-700">
+                    {formatPrice(item.unit_price_cents)}
+                  </td>
+                )}
                 <td className="px-4 py-3 text-right text-gray-700">{item.qty}</td>
-                <td className="px-4 py-3 text-right font-semibold text-gray-900">
-                  {formatPrice(item.line_total_cents)}
-                </td>
+                {showPrices && (
+                  <td className="px-4 py-3 text-right font-semibold text-gray-900">
+                    {formatPrice(item.line_total_cents)}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
+          {!showPrices ? (
+          <tfoot>
+            <tr className="border-t border-gray-200 bg-gray-50">
+              <td colSpan={4} className="px-4 py-3 text-right text-sm text-gray-700">
+                Pricing is confirmed by our team.
+              </td>
+            </tr>
+          </tfoot>
+          ) : (
           <tfoot>
             {order.promo_code && (
               <tr className="border-t border-gray-200 bg-gray-50">
@@ -339,6 +357,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
               )
             })()}
           </tfoot>
+          )}
         </table>
       </div>
 

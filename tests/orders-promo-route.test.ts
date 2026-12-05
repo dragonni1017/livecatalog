@@ -17,10 +17,17 @@ const state = vi.hoisted(() => ({
   taxRates: [] as Record<string, unknown>[],
   certs: [] as Record<string, unknown>[],
   user: null as null | { email: string; app_metadata?: Record<string, unknown> },
+  gate: false,
+  customerMails: [] as Record<string, unknown>[],
 }))
 
+// "Show prices only to approved customers" (migration 0093): off unless a test turns it on.
+vi.mock('../lib/display-settings', () => ({ getDisplaySettings: async () => ({ prices_require_tier: state.gate }) }))
 vi.mock('../lib/auth-server', () => ({ getSessionUser: async () => state.user }))
-vi.mock('../lib/order-emails', () => ({ notifyReps: async () => {}, notifyCustomer: async () => {} }))
+vi.mock('../lib/order-emails', () => ({
+  notifyReps: async () => {},
+  notifyCustomer: async (a: Record<string, unknown>) => { state.customerMails.push(a) },
+}))
 vi.mock('../lib/supabase', () => {
   const products = [
     { id: 'p1', sku: 'A1', name: 'Bow', price_cents: 50_000, stock_qty: 100, is_active: true, manually_hidden: false, volume_tiers: null },
@@ -92,6 +99,8 @@ beforeEach(() => {
   state.taxRates = []
   state.certs = []
   state.user = null
+  state.gate = false
+  state.customerMails = []
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -193,5 +202,25 @@ describe('POST /api/orders estimated sales tax', () => {
     state.user = { email: 'Buyer@Example.com' }
     await post(body())
     expect(saved()).toMatchObject({ tax_estimate_cents: 0, tax_exempt_reason: 'resale_certificate' })
+  })
+})
+
+describe('POST /api/orders while prices are for approved customers only (0093)', () => {
+  it('a guest still gets an order, priced and saved as usual, but an email without prices', async () => {
+    state.gate = true
+    const res = await post(body())
+    expect(res.status).toBe(200)
+    expect(state.submitted?.p_subtotal_cents).toBe(100_000)
+    expect(state.customerMails[0]).toMatchObject({ hidePrices: true })
+  })
+
+  it('a rep (always priced) and the gate off both keep the prices in the email', async () => {
+    state.gate = true
+    state.user = { email: 'rep@ly-usa.com', app_metadata: { role: 'rep' } }
+    await post(body())
+    state.gate = false
+    state.user = null
+    await post(body())
+    expect(state.customerMails.map((m) => m.hidePrices)).toEqual([false, false])
   })
 })
