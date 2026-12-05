@@ -6,6 +6,7 @@ import { ilikeExact } from '@/lib/order-access'
 import { formatPrice } from '@/lib/cart-context'
 import type { OrderStatus } from '@/lib/types'
 import { getSessionUser } from '@/lib/auth-server'
+import { getPriceAudience } from '@/lib/price-access'
 import ReorderButton from '@/components/catalog/ReorderButton'
 
 
@@ -65,9 +66,12 @@ export default async function MyOrdersPage() {
     created_at: string
   }> | null = null
   const itemsByOrder = new Map<string, { productId: string | null; sku: string; name: string; priceCents: number; qty: number }[]>()
+  // "Show prices only to approved customers" (migration 0093).
+  let showPrices = true
 
   if (trimmedEmail) {
     const db = getAdminClient()
+    showPrices = (await getPriceAudience(db, { user: sessionUser })) === 'priced'
     const { data } = await db
       .from('order_requests')
       .select('id, reference_code, status, customer_name, subtotal_cents, created_at')
@@ -85,7 +89,7 @@ export default async function MyOrdersPage() {
         .in('order_id', ids)
       for (const it of (items ?? []) as { order_id: string; product_id: string | null; sku: string; name: string; unit_price_cents: number; qty: number }[]) {
         const list = itemsByOrder.get(it.order_id) ?? []
-        list.push({ productId: it.product_id, sku: it.sku, name: it.name, priceCents: it.unit_price_cents, qty: it.qty })
+        list.push({ productId: it.product_id, sku: it.sku, name: it.name, priceCents: showPrices ? it.unit_price_cents : 0, qty: it.qty })
         itemsByOrder.set(it.order_id, list)
       }
     }
@@ -156,7 +160,7 @@ export default async function MyOrdersPage() {
                       <th className="px-4 py-3">Reference</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3">Date</th>
-                      <th className="px-4 py-3 text-right">Subtotal</th>
+                      {showPrices && <th className="px-4 py-3 text-right">Subtotal</th>}
                       <th className="px-4 py-3"><span className="sr-only">Reorder</span></th>
                     </tr>
                   </thead>
@@ -177,9 +181,11 @@ export default async function MyOrdersPage() {
                         <td className="px-4 py-3 text-gray-600">
                           {formatDate(o.created_at)}
                         </td>
-                        <td className="px-4 py-3 text-right font-medium text-gray-900">
-                          {formatPrice(o.subtotal_cents)}
-                        </td>
+                        {showPrices && (
+                          <td className="px-4 py-3 text-right font-medium text-gray-900">
+                            {formatPrice(o.subtotal_cents)}
+                          </td>
+                        )}
                         <td className="px-4 py-3 text-right">
                           <ReorderButton items={itemsByOrder.get(o.id) ?? []} variant="compact" />
                         </td>

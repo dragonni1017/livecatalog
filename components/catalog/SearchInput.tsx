@@ -11,7 +11,8 @@ interface SuggestResult {
   id: string
   sku: string
   name: string
-  price_cents: number
+  /** null while prices are for approved customers only (migration 0093). */
+  price_cents: number | null
   image_url: string | null
   category_name: string | null
 }

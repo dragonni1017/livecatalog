@@ -81,6 +81,13 @@ describe('productJsonLd', () => {
 })
 
 describe('jsonLdScript', () => {
+  it('has no price while prices are for approved customers only (0093)', () => {
+    const ld = productJsonLd(product(), { ...ALL_ON, prices_require_tier: true })
+    expect(ld).not.toHaveProperty('offers')
+    expect(JSON.stringify(ld)).not.toMatch(/price/i)
+    expect(productJsonLd(product(), { ...ALL_ON, prices_require_tier: false })).toHaveProperty('offers')
+  })
+
   it('cannot be closed early by a product name containing </script>', () => {
     const out = jsonLdScript(productJsonLd(product({ name: 'Evil </script><script>alert(1)</script>' }), ALL_ON))
     expect(out).not.toContain('</script>')

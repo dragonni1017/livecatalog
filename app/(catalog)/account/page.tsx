@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSessionUser } from '@/lib/auth-server'
+import { getPriceAudience } from '@/lib/price-access'
 import { getAdminClient } from '@/lib/supabase'
 import { ilikeExact } from '@/lib/order-access'
 function formatPrice(cents: number) {
@@ -58,6 +59,8 @@ export default async function AccountPage() {
   }
 
   const db = getAdminClient()
+  // "Show prices only to approved customers" (migration 0093).
+  const showPrices = (await getPriceAudience(db, { user })) === 'priced'
   const { data: orders } = await db
     .from('order_requests')
     .select('id, reference_code, status, customer_name, subtotal_cents, created_at')
@@ -166,7 +169,7 @@ export default async function AccountPage() {
                   <th className="px-4 py-3">Reference</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3 text-right">Subtotal</th>
+                  {showPrices && <th className="px-4 py-3 text-right">Subtotal</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -186,9 +189,11 @@ export default async function AccountPage() {
                     <td className="px-4 py-3 text-gray-600">
                       {formatDate(o.created_at)}
                     </td>
-                    <td className="px-4 py-3 text-right font-medium text-gray-900">
-                      {formatPrice(o.subtotal_cents)}
-                    </td>
+                    {showPrices && (
+                      <td className="px-4 py-3 text-right font-medium text-gray-900">
+                        {formatPrice(o.subtotal_cents)}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

@@ -11,14 +11,17 @@ import { FavoritesProvider } from '@/lib/favorites-context'
 import { getActivePriceTiers } from '@/lib/rep-tier'
 import { showAllProducts } from '@/lib/admin-catalog-view'
 import AdminViewBar from '@/components/catalog/AdminViewBar'
+import { getDisplaySettings } from '@/lib/display-settings'
+import { PriceGateProvider } from '@/lib/price-gate-context'
 
 // Fetching tiers here (a plain DB read, no cookies()/headers()) is safe for
 // ISR/static rendering — TierSwitcher decides client-side whether to show
 // itself at all, so this layout never needs to know if the visitor is a rep.
 export default async function CatalogLayout({ children }: { children: React.ReactNode }) {
-  const [tiers, adminView] = await Promise.all([getActivePriceTiers(), showAllProducts()])
+  const [tiers, adminView, settings] = await Promise.all([getActivePriceTiers(), showAllProducts(), getDisplaySettings()])
 
   return (
+    <PriceGateProvider gated={settings.prices_require_tier}>
     <FavoritesProvider>
     <div className="min-h-screen bg-gray-50">
       {/* Sticky top nav */}
@@ -103,5 +106,6 @@ export default async function CatalogLayout({ children }: { children: React.Reac
       <MobileQuoteBar />
     </div>
     </FavoritesProvider>
+    </PriceGateProvider>
   )
 }

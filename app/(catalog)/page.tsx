@@ -19,6 +19,7 @@ import { permanentRedirect } from 'next/navigation'
 import { searchWords, suggestSearch, wordOrFilter } from '@/lib/search-terms'
 import { loadSearchVocabulary } from '@/lib/search-vocab'
 import { showAllProducts } from '@/lib/admin-catalog-view'
+import { getDisplaySettings } from '@/lib/display-settings'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +48,9 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   // An admin's "show all products" view (lib/admin-catalog-view.ts) drops the
   // two customer-visibility filters below; everyone else keeps them.
   const showAll = await showAllProducts()
+  // "Show prices only to approved customers" (migration 0093): no price
+  // filter or price sort either, or a guest could narrow prices down with them.
+  const pricesGated = (await getDisplaySettings()).prices_require_tier
 
   // Unknown values are ignored rather than echoed (same reasoning as price).
   const soldBy = parseSoldBy(soldByRaw)
@@ -55,10 +59,10 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   // Reject non-numeric price params outright rather than letting them fall
   // through to a silently-skipped filter that still gets echoed verbatim in
   // the "Price: $x – $y" label below (e.g. ?maxPrice=abc rendering as "$abc").
-  const minPrice = minPriceRaw !== undefined && Number.isFinite(parseFloat(minPriceRaw)) ? minPriceRaw : undefined
-  const maxPrice = maxPriceRaw !== undefined && Number.isFinite(parseFloat(maxPriceRaw)) ? maxPriceRaw : undefined
+  const minPrice = !pricesGated && minPriceRaw !== undefined && Number.isFinite(parseFloat(minPriceRaw)) ? minPriceRaw : undefined
+  const maxPrice = !pricesGated && maxPriceRaw !== undefined && Number.isFinite(parseFloat(maxPriceRaw)) ? maxPriceRaw : undefined
 
-  const sort = sortParam ?? 'sku'
+  const sort = pricesGated && sortParam?.startsWith('price') ? 'sku' : (sortParam ?? 'sku')
   const inStock = instock === '1'
   const minCents = minPrice ? Math.round(parseFloat(minPrice) * 100) : null
   const maxCents = maxPrice ? Math.round(parseFloat(maxPrice) * 100) : null
@@ -257,6 +261,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         {isLandingView && <RecentlyViewed />}
 
         {/* Price range filter form */}
+        {!pricesGated && (
         <form method="get" className="mb-3 flex flex-wrap items-center gap-3">
           {q && <input type="hidden" name="q" value={q} />}
           {category && <input type="hidden" name="category" value={category} />}
@@ -301,6 +306,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
             </button>
           </div>
         </form>
+        )}
 
         {/* What's applied, each removable in one click */}
         {chips.length > 0 && (
@@ -351,7 +357,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               <div className="h-8 w-28 rounded-md bg-gray-200 animate-pulse" />
             </div>
           }>
-            <CatalogControls sort={sort} inStock={inStock} perPage={pageSize} soldBy={soldBy ?? ''} caseSize={caseSize?.value ?? ''} />
+            <CatalogControls sort={sort} inStock={inStock} perPage={pageSize} soldBy={soldBy ?? ''} caseSize={caseSize?.value ?? ''} hidePriceSort={pricesGated} />
           </Suspense>
         </div>
 

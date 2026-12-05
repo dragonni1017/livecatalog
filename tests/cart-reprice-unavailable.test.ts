@@ -4,6 +4,8 @@ import { NextRequest } from 'next/server'
 // POST /api/cart/reprice reports the lines the order would drop, so the cart
 // can mark them instead of letting them vanish from the request.
 
+// Gate off (migration 0093), as before: these tests are about pricing itself.
+vi.mock('../lib/display-settings', () => ({ getDisplaySettings: async () => ({ prices_require_tier: false }) }))
 vi.mock('../lib/auth-server', () => ({ getSessionUser: async () => null }))
 vi.mock('../lib/supabase', () => {
   const products = [

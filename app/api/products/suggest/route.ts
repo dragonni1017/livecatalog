@@ -62,5 +62,12 @@ export async function GET(request: NextRequest) {
       .join(' · ') || null,
   }))
 
-  return NextResponse.json({ results }, { headers: { 'Cache-Control': 'no-store' } })
+  // "Show prices only to approved customers" (migration 0093): no price for
+  // anyone else. (Nothing on the dropdown shows it; it's just not sent.)
+  const { getPriceAudience } = await import('@/lib/price-access')
+  const priced = (await getPriceAudience(db)) === 'priced'
+  return NextResponse.json(
+    { results: priced ? results : results.map((r) => ({ ...r, price_cents: null })) },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
 }

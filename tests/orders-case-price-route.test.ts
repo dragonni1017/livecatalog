@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   tiers: [] as Record<string, unknown>[],
 }))
 
+// Gate off (migration 0093), as before: these tests are about pricing itself.
+vi.mock('../lib/display-settings', () => ({ getDisplaySettings: async () => ({ prices_require_tier: false }) }))
 vi.mock('../lib/auth-server', () => ({ getSessionUser: async () => state.user }))
 vi.mock('../lib/order-emails', () => ({ notifyReps: async () => {}, notifyCustomer: async () => {} }))
 vi.mock('../lib/supabase', () => {

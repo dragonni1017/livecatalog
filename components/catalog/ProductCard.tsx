@@ -9,6 +9,7 @@ import StockBadge from './StockBadge'
 import AddToCartButton from './AddToCartButton'
 import FavoriteButton from './FavoriteButton'
 import ProductCardPrice from './ProductCardPrice'
+import GatedPrice from './GatedPrice'
 
 interface ProductCardProps {
   product: Product
@@ -25,11 +26,14 @@ export default async function ProductCard({ product, priority = false }: Product
   // Plain DB read (no cookies()/headers()) — safe under ISR. Which tier (if
   // any) applies is resolved client-side; see ProductCardPrice/AddToCartButton.
   const tiers = await getActivePriceTiers()
+  // "Show prices only to approved customers" (migration 0093): no price goes
+  // into this cached card at all; GatedPrice fetches it for a priced visitor.
+  const gated = settings.prices_require_tier
   const favoriteItem = {
     id: product.id,
     sku: product.sku,
     name: displayName,
-    price_cents: product.price_cents,
+    price_cents: gated ? 0 : product.price_cents,
     image_url: product.image_url,
     category: product.category?.name ?? '',
   }
@@ -105,7 +109,11 @@ export default async function ProductCard({ product, priority = false }: Product
         <div className="mt-auto flex items-center justify-between pt-2">
           <div>
             {settings.show_price_listing && (
-              <ProductCardPrice priceCents={product.price_cents} caseCents={product.case_price_cents} tiers={tiers} />
+              gated ? (
+                <GatedPrice productId={product.id} tiers={tiers} />
+              ) : (
+                <ProductCardPrice priceCents={product.price_cents} caseCents={product.case_price_cents} tiers={tiers} />
+              )
             )}
           </div>
           {settings.show_stock_listing && <StockBadge qty={product.stock_qty} />}
@@ -116,13 +124,14 @@ export default async function ProductCard({ product, priority = false }: Product
               productId: product.id,
               sku: product.sku,
               name: displayName,
-              priceCents: product.price_cents,
-              caseCents: product.case_price_cents,
+              priceCents: gated ? 0 : product.price_cents,
+              caseCents: gated ? null : product.case_price_cents,
               imageUrl: product.image_url,
               stockQty: product.stock_qty,
             }}
             unitsPerCase={unitsPerCase}
             tiers={tiers}
+            gated={gated}
           />
         </div>
       </div>

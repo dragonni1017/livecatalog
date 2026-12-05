@@ -27,7 +27,8 @@ export function gtinFor(barcode: string | null | undefined): string | null {
   return /^\d+$/.test(b) && [8, 12, 13, 14].includes(b.length) ? b : null
 }
 
-type Settings = Pick<DisplaySettings, 'show_price_detail' | 'show_stock_detail' | 'show_sku_barcode_detail' | 'show_category_detail'>
+type Settings = Pick<DisplaySettings, 'show_price_detail' | 'show_stock_detail' | 'show_sku_barcode_detail' | 'show_category_detail'> &
+  Partial<Pick<DisplaySettings, 'prices_require_tier'>>
 
 export function productJsonLd(product: Product, settings: Settings): Record<string, unknown> {
   const url = `${SITE}/product/${encodeURIComponent(product.id)}`
@@ -54,8 +55,9 @@ export function productJsonLd(product: Product, settings: Settings): Record<stri
 
   // An Offer needs a price. Without one (hidden by settings, or a $0
   // product awaiting pricing) there's no Offer at all, rather than a
-  // misleading "$0.00".
-  if (settings.show_price_detail && product.price_cents > 0) {
+  // misleading "$0.00". Nor while prices are for approved customers only
+  // (migration 0093): the page shows search engines no price either.
+  if (settings.show_price_detail && !settings.prices_require_tier && product.price_cents > 0) {
     const availability = !product.is_active
       ? 'https://schema.org/Discontinued'
       : settings.show_stock_detail

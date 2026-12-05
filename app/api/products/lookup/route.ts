@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { getAdminClient, supabase } from '@/lib/supabase'
+import { getPriceAudience } from '@/lib/price-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +25,11 @@ export async function POST(request: NextRequest) {
       .eq('manually_hidden', false)
     if (error) throw error
 
-    return NextResponse.json({ products: data ?? [] })
+    // "Show prices only to approved customers" (migration 0093): no price for
+    // anyone else; quick order adds them at $0 and the cart shows none.
+    const priced = (await getPriceAudience(getAdminClient())) === 'priced'
+    const products = priced ? (data ?? []) : (data ?? []).map((p) => ({ ...p, price_cents: null }))
+    return NextResponse.json({ products })
   } catch (err) {
     console.error('[products/lookup] error:', err)
     return NextResponse.json({ error: 'Lookup failed' }, { status: 500 })

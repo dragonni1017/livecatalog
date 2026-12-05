@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidatePath } from 'next/cache'
 import { getAdminClient } from '@/lib/supabase'
 import { DEFAULT_DISPLAY_SETTINGS, DisplaySettings } from '@/lib/display-settings'
 
@@ -41,6 +42,9 @@ export async function PATCH(request: NextRequest) {
     const { error } = await db.from('display_settings').update(updates).eq('id', 1)
     if (error) throw error
 
+    // Catalog pages are cached (ISR); without this a change (above all
+    // prices_require_tier) would only show once each page's cache expired.
+    revalidatePath('/', 'layout')
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error('[admin/display-settings PATCH] error:', err)

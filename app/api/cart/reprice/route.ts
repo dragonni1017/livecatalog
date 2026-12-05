@@ -7,6 +7,7 @@ import { TIER_COOKIE } from '@/lib/rep-tier-shared'
 import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing'
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
 import { clientIp, createRateLimiter } from '@/lib/rate-limit'
+import { getPriceAudience } from '@/lib/price-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -136,6 +137,13 @@ export async function POST(request: NextRequest) {
     const backorders = Object.fromEntries(
       built.lineItems.filter((li) => li.backorder_qty > 0).map((li) => [li.product_id, li.backorder_qty]),
     )
+    // "Show prices only to approved customers" (migration 0093): someone not
+    // priced gets availability and backorders but no prices, and no promo
+    // amount (that would give the prices away). The cart then shows items only.
+    if ((await getPriceAudience(db, { user: sessionUser })) !== 'priced') {
+      const hiddenPromo = promo ? { code: promo.code, applied: promo.applied, discountCents: 0, reason: promo.reason } : undefined
+      return NextResponse.json({ prices: {}, unavailable, backorders, pricesHidden: true, ...(hiddenPromo ? { promo: hiddenPromo } : {}) })
+    }
     return NextResponse.json(promo ? { prices, unavailable, backorders, promo } : { prices, unavailable, backorders })
   } catch (err) {
     console.error('[cart/reprice] error:', err)

@@ -28,6 +28,9 @@ export default function DisplaySettingsForm({ initialSettings }: Props) {
   const [settings, setSettings] = useState(initialSettings)
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<{ message: string; ok: boolean } | null>(null)
+  // Sent only once changed, so saving the other toggles still works before
+  // migration 0093 adds the column.
+  const [gateTouched, setGateTouched] = useState(false)
 
   function toggle(field: keyof DisplaySettings) {
     setSettings((prev) => ({ ...prev, [field]: !prev[field] }))
@@ -41,7 +44,7 @@ export default function DisplaySettingsForm({ initialSettings }: Props) {
       const res = await fetch('/admin/api/display-settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings),
+        body: JSON.stringify(gateTouched ? settings : { ...settings, prices_require_tier: undefined }),
       })
       const err = await readApiError(res, 'Save failed.')
       if (err) {
@@ -93,6 +96,36 @@ export default function DisplaySettingsForm({ initialSettings }: Props) {
           ))}
         </tbody>
       </table>
+
+      <div className="border-t border-gray-100 px-4 py-4">
+        <div className="flex items-start gap-3 text-sm text-gray-800">
+          <input
+            id="prices-require-tier"
+            type="checkbox"
+            checked={settings.prices_require_tier}
+            onChange={() => { setGateTouched(true); toggle('prices_require_tier') }}
+            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+            aria-describedby="prices-require-tier-help"
+          />
+          <div>
+            <label htmlFor="prices-require-tier" className="font-medium">Show prices only to approved customers</label>
+            <span id="prices-require-tier-help" className="mt-1 block text-xs text-gray-600">
+              When on, prices are shown only to signed-in customers whose profile has a price tier (on Customer
+              profiles), and to reps and admins. Everyone else sees &ldquo;Sign in for pricing&rdquo; and can still
+              send a quote request, without prices in the cart, emails or their order page. Prices also leave the
+              page source, the search API and Google&apos;s product data. Takes effect as soon as you save.
+              The Price rows above still decide where prices appear at all: tick them too, or approved
+              customers won&apos;t see prices on those pages either.
+            </span>
+            {settings.prices_require_tier && (!settings.show_price_listing || !settings.show_price_detail) && (
+              <span className="mt-2 block rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800" role="status">
+                Price is switched off above for {!settings.show_price_listing && !settings.show_price_detail ? 'main and product pages' : !settings.show_price_listing ? 'main pages' : 'product pages'}, so
+                approved customers won&apos;t see prices there. Tick Price to show them to approved customers only.
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
 
       <div className="flex items-center justify-end gap-3 border-t border-gray-100 px-4 py-3">
         {result && (
