@@ -5,6 +5,7 @@ import PrintButton from '@/components/admin/PrintButton'
 import { tierLabel, formatTierAdjustment } from '@/lib/order-rules'
 import type { OrderItemRecord, OrderRequest } from '@/lib/types'
 import { orderTaxLine, TAX_ESTIMATE_NOTE } from '@/lib/sales-tax'
+import { unitLabel } from '@/lib/order-units'
 
 export const dynamic = 'force-dynamic'
 
@@ -120,7 +121,7 @@ export default async function SalesOrderPrintPage({ params }: PrintPageProps) {
               <td className="py-2 pr-3 font-mono text-xs">{it.sku}</td>
               <td className="py-2 pr-3">{it.name}</td>
               <td className="py-2 pr-3 text-right">{formatPrice(it.unit_price_cents)}</td>
-              <td className="py-2 pr-3 text-right">{it.qty}</td>
+              <td className="py-2 pr-3 text-right">{unitLabel(it.qty, it.order_unit, it.unit_size) ?? it.qty}</td>
               <td className="py-2 text-right font-semibold">{formatPrice(it.line_total_cents)}</td>
             </tr>
           ))}

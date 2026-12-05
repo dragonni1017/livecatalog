@@ -14,6 +14,14 @@ import StateSelect from '@/components/catalog/StateSelect'
 import Field from '@/components/catalog/CheckoutField'
 import { suggestEmailFix } from '@/lib/email-typo'
 import { hasAuthCookie } from '@/lib/auth-session'
+import { piecesPer, unitsOffered, type OrderUnit, type UnitSizes } from '@/lib/order-units'
+
+const UNIT_WORD: Record<OrderUnit, [string, string]> = { pc: ['pc', 'pcs'], pack: ['pack', 'packs'], case: ['case', 'cases'] }
+
+/** The step a cart line moves by: its unit's size when the pieces divide by it, else 1. */
+function lineStep(item: { qty: number; unit?: OrderUnit; unitSize?: number }): number {
+  return (item.unit === 'pack' || item.unit === 'case') && item.unitSize && item.unitSize > 1 && item.qty % item.unitSize === 0 ? item.unitSize : 1
+}
 import { usePricesGated } from '@/lib/price-gate-context'
 import { usePriceAudience } from '@/lib/use-gated-prices'
 import type { CartItem, CheckoutContact } from '@/lib/types'
@@ -40,7 +48,7 @@ const LS_DRAFTS_KEY = 'lyu_drafts'
 const LS_NOTES_DRAFT_KEY = 'lyu_order_notes_draft'
 
 export default function CartPage() {
-  const { items, subtotalCents, count, setQty, removeItem, clear, addItem, updatePrices, hydrated } = useCart()
+  const { items, subtotalCents, count, setQty, setUnit, removeItem, clear, addItem, updatePrices, hydrated } = useCart()
   // "Show prices only to approved customers" (migration 0093): anyone else
   // sees items and quantities only (also while it's still being checked).
   const gated = usePricesGated()
@@ -239,6 +247,10 @@ export default function CartPage() {
   // Units per line over stock (from the same reprice call). Still on the
   // request; the rep confirms timing.
   const [backorders, setBackorders] = useState<Record<string, number>>({})
+  // Piece / pack / case sizes per product, from the reprice call (the server
+  // reads them off each product's name; lines from a reorder or CSV upload
+  // don't carry them).
+  const [unitsById, setUnitsById] = useState<Record<string, UnitSizes>>({})
   // Re-ask when a quantity changes, so the Backorder badge (and any volume
   // price break) follows the new qty, not just the qty at page load.
   const qtyKey = items.map((i) => `${i.productId}:${i.qty}`).join(',')
@@ -266,6 +278,7 @@ export default function CartPage() {
           }
           if (Array.isArray(data.unavailable)) setUnavailable(new Set(data.unavailable as string[]))
           if (data.backorders && typeof data.backorders === 'object') setBackorders(data.backorders as Record<string, number>)
+          if (data.units && typeof data.units === 'object') setUnitsById(data.units as Record<string, UnitSizes>)
         })
         .catch(() => {})
     }
@@ -500,6 +513,9 @@ export default function CartPage() {
           items: items.map((i) => ({
             productId: i.productId,
             qty: i.qty,
+            // How the buyer counted it; the server re-checks it against the
+            // product's own name and stores pieces either way.
+            unit: i.unit ?? 'pc',
             ...(i.isCustomPrice ? { unitPriceOverrideCents: i.priceCents } : {}),
           })),
           contact: { ...contact, notes: finalNotes || undefined },
@@ -645,6 +661,11 @@ export default function CartPage() {
           <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
             {items.map((item) => {
               const gone = unavailable.has(item.productId)
+              const step = lineStep(item)
+              const lineUnit: OrderUnit = step > 1 ? item.unit! : 'pc'
+              const count = item.qty / step
+              const sizes = unitsById[item.productId]
+              const choices = sizes ? unitsOffered(sizes) : [lineUnit]
               return (
               <li key={item.productId} className={`flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:flex-nowrap ${gone ? 'bg-gray-50' : ''}`}>
                 <div className={`h-16 w-16 shrink-0 overflow-hidden rounded-md bg-gray-100 ${gone ? 'opacity-40' : ''}`}>
@@ -676,24 +697,39 @@ export default function CartPage() {
                 </div>
                 {/* On phones this wraps to a second row, indented under the
                     name (image w-16 + gap-4 = ml-20). */}
-                <div className="ml-20 flex items-center gap-2 sm:ml-0">
+                <div className="ml-20 flex flex-wrap items-center gap-2 sm:ml-0">
                   <button
                     type="button"
-                    aria-label="Decrease quantity"
-                    onClick={() => setQty(item.productId, item.qty - 1)}
+                    aria-label={`Decrease quantity of ${item.sku}`}
+                    onClick={() => setQty(item.productId, item.qty - step)}
                     className="h-9 w-9 rounded border border-gray-300 text-gray-600 hover:bg-gray-50 sm:h-7 sm:w-7"
                   >
                     −
                   </button>
-                  <span className="w-8 text-center text-sm font-medium">{item.qty}</span>
+                  <span className="min-w-8 text-center text-sm font-medium" aria-live="polite">{count}</span>
                   <button
                     type="button"
-                    aria-label="Increase quantity"
-                    onClick={() => setQty(item.productId, item.qty + 1)}
+                    aria-label={`Increase quantity of ${item.sku}`}
+                    onClick={() => setQty(item.productId, item.qty + step)}
                     className="h-9 w-9 rounded border border-gray-300 text-gray-600 hover:bg-gray-50 sm:h-7 sm:w-7"
                   >
                     +
                   </button>
+                  {choices.length > 1 ? (
+                    <select
+                      aria-label={`Unit for ${item.sku}`}
+                      value={lineUnit}
+                      onChange={(e) => { const u = e.target.value as OrderUnit; setUnit(item.productId, u, piecesPer(u, sizes)) }}
+                      className="rounded border border-gray-300 bg-white px-1.5 py-1 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                    >
+                      {choices.map((u) => (
+                        <option key={u} value={u}>{UNIT_WORD[u][count === 1 ? 0 : 1]}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="text-sm text-gray-700">{UNIT_WORD[lineUnit][count === 1 ? 0 : 1]}</span>
+                  )}
+                  {step > 1 && <span className="text-xs text-gray-600">= {item.qty.toLocaleString()} pcs</span>}
                 </div>
                 <div className={`ml-auto text-right text-sm font-bold sm:ml-0 sm:w-20 ${gone ? 'text-gray-500 line-through' : 'text-gray-900'}`}>
                   {hidePrices ? null : formatPrice(item.priceCents * item.qty)}

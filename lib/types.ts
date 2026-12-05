@@ -102,6 +102,11 @@ export interface CartItem {
   // silently replacing it with the computed tier price, and so the server
   // knows to honor priceCents for this line instead of recomputing it.
   isCustomPrice?: boolean
+  // Order by piece / pack / case (lib/order-units.ts). qty above is ALWAYS in
+  // pieces; these only say how the buyer chose to count it ("2 cases" =
+  // unit 'case', unitSize 120, qty 240). Absent = pieces (carts saved before).
+  unit?: 'pc' | 'pack' | 'case'
+  unitSize?: number
 }
 
 // Contact details collected on the checkout form. No payment fields.
@@ -192,6 +197,10 @@ export interface OrderItemRecord {
   line_total_cents: number
   // Units over stock when ordered (migration 0078). Undefined before it ran.
   backorder_qty?: number
+  // How the buyer counted qty (migration 0094, lib/order-units.ts); qty is
+  // still pieces. Null/undefined = pieces.
+  order_unit?: 'pc' | 'pack' | 'case' | null
+  unit_size?: number | null
 }
 
 // Shape of one row in the imported Excel file

@@ -8,6 +8,7 @@ import { getAdminClient } from '@/lib/supabase'
 import { getEffectivePrice, type VolumeTier } from '@/lib/order-rules'
 import type { IncomingItem } from '@/lib/order-validation'
 import type { CheckoutContact } from '@/lib/types'
+import { resolveOrderUnit } from './order-units'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -25,6 +26,11 @@ export interface LineItem {
   // products.case_price_cents, for case-price tiers (lib/order-rules.ts
   // tierUnitPriceCents). submit_order() ignores this key too.
   case_price_cents?: number | null
+  // How the buyer counted qty (lib/order-units.ts), checked against the
+  // product's name: 'pack' / 'case' + pieces in one, or absent for pieces.
+  // qty stays pieces. Saved by saveOrderUnits(); submit_order() ignores it.
+  order_unit?: 'pack' | 'case'
+  unit_size?: number
 }
 
 /** Units of a line not covered by stock (negative stock counts as none). */
@@ -71,12 +77,16 @@ export async function buildLineItems(
     if (backorder > 0) {
       outOfStock.push(`${p.sku} (${p.name}) — ${backorder} backordered (${Math.max(0, p.stock_qty)} in stock, ${item.qty} requested)`)
     }
+    // The client's unit is a display choice only: re-derived from this
+    // product's own name, and dropped if qty isn't a whole number of it.
+    const u = resolveOrderUnit(p.name, item.unit, item.qty)
     lineItems.push({
       product_id: p.id, sku: p.sku, name: p.name,
       unit_price_cents: unitPrice, qty: item.qty,
       line_total_cents: unitPrice * item.qty,
       backorder_qty: backorder,
       case_price_cents: p.case_price_cents ?? null,
+      ...(u.unit === 'pc' ? {} : { order_unit: u.unit, unit_size: u.size }),
     })
   }
 
@@ -163,6 +173,25 @@ export async function insertOrder(args: InsertOrderArgs): Promise<InsertOrderRes
   }
 
   return { ok: true, orderId, referenceCode }
+}
+
+// ── 4b. Record the unit each line was ordered in ─────────────────────────
+// Same pattern as saveBackorders below: one UPDATE per pack/case line, after
+// submit_order(). Best-effort: before migration 0094 the columns don't exist,
+// the update fails and is only logged, and the order (in pieces) stands.
+export async function saveOrderUnits(db: Db, orderId: string, lineItems: LineItem[]): Promise<void> {
+  for (const li of lineItems) {
+    if (!li.order_unit || !li.unit_size) continue
+    const { error } = await db
+      .from('order_items')
+      .update({ order_unit: li.order_unit, unit_size: li.unit_size })
+      .eq('order_id', orderId)
+      .eq('product_id', li.product_id)
+    if (error) {
+      console.error(`[order-submission] could not save the order unit for ${li.sku}:`, error.message)
+      return // the same error for every line (e.g. columns not there yet)
+    }
+  }
 }
 
 // ── 4. Record backorders on the saved lines ────────────────────────────────

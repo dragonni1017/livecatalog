@@ -19,6 +19,7 @@ import { getSessionUser } from '@/lib/auth-server'
 import { canAccessOrder } from '@/lib/order-access'
 import { getPriceAudience } from '@/lib/price-access'
 import { orderTaxLine, TAX_ESTIMATE_NOTE } from '@/lib/sales-tax'
+import { unitLabel } from '@/lib/order-units'
 
 interface PageProps {
   params: Promise<{ reference: string }>
@@ -123,7 +124,8 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
 
   const { data: items } = await db
     .from('order_items')
-    .select('id, product_id, sku, name, unit_price_cents, qty, line_total_cents')
+    // Whole rows: order_unit / unit_size (migration 0094) may not exist yet.
+    .select('*')
     .eq('order_id', order.id)
     .order('name')
 
@@ -155,6 +157,8 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
     name: item.name,
     priceCents: showPrices ? item.unit_price_cents : 0,
     qty: item.qty,
+    unit: item.order_unit ?? undefined,
+    unitSize: item.unit_size ?? undefined,
   }))
 
   const shipTo = order.ship_address1
@@ -298,7 +302,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
                     {formatPrice(item.unit_price_cents)}
                   </td>
                 )}
-                <td className="px-4 py-3 text-right text-gray-700">{item.qty}</td>
+                <td className="px-4 py-3 text-right text-gray-700">{unitLabel(item.qty, item.order_unit, item.unit_size) ?? item.qty}</td>
                 {showPrices && (
                   <td className="px-4 py-3 text-right font-semibold text-gray-900">
                     {formatPrice(item.line_total_cents)}

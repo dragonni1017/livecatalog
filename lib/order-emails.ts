@@ -4,6 +4,7 @@ import { formatPriceCents, SHIPPING_NOTE } from '@/lib/order-rules'
 import type { CheckoutContact } from '@/lib/types'
 import { orderUrl } from '@/lib/order-access'
 import { TAX_ESTIMATE_NOTE, taxTextLines, type OrderTaxFields } from '@/lib/sales-tax'
+import { unitLabel } from '@/lib/order-units'
 
 // "Estimated sales tax ...: $x\nEstimated total: $y\n" under the subtotal, or
 // nothing when tax isn't collected for the ship-to state.
@@ -36,7 +37,12 @@ type LineItem = {
   qty: number
   line_total_cents: number
   backorder_qty?: number
+  order_unit?: 'pc' | 'pack' | 'case' | null
+  unit_size?: number | null
 }
+
+// "2 cases (240 pcs)" for a pack/case line, else the bare piece count as before.
+const qtyText = (li: LineItem) => unitLabel(li.qty, li.order_unit, li.unit_size) ?? String(li.qty)
 
 const backorderNote = (li: LineItem) => (li.backorder_qty ? ` (${li.backorder_qty} on backorder)` : '')
 
@@ -65,7 +71,7 @@ export async function notifyReps(args: {
   const cc = buildRepCcList(contact)
 
   const itemLines = lineItems
-    .map((li) => `  ${li.qty} × ${li.sku} — ${li.name} @ ${formatPriceCents(li.unit_price_cents)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`)
+    .map((li) => `  ${qtyText(li)} × ${li.sku} — ${li.name} @ ${formatPriceCents(li.unit_price_cents)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`)
     .join('\n')
 
   const text =
@@ -184,8 +190,8 @@ export async function notifyCustomer(args: {
   const itemLines = lineItems
     .map((li) =>
       hidePrices
-        ? `  ${li.qty} × ${li.name} (${li.sku})${backorderNote(li)}`
-        : `  ${li.qty} × ${li.name} (${li.sku}) @ ${formatPriceCents(li.unit_price_cents)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`,
+        ? `  ${qtyText(li)} × ${li.name} (${li.sku})${backorderNote(li)}`
+        : `  ${qtyText(li)} × ${li.name} (${li.sku}) @ ${formatPriceCents(li.unit_price_cents)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`,
     )
     .join('\n')
   const totals = hidePrices

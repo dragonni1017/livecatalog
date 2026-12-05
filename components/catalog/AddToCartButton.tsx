@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useCart } from '@/lib/cart-context'
 import { useTierRule } from '@/lib/use-tier-discount'
 import { useIsRep } from '@/lib/use-is-rep'
@@ -8,6 +8,13 @@ import { useGatedPrice } from '@/lib/use-gated-prices'
 import { tierUnitPriceCents } from '@/lib/order-rules'
 import type { CartItem } from '@/lib/types'
 import type { PriceTier } from '@/lib/rep-tier-shared'
+import { defaultUnit, formatQty, piecesPer, PIECE_ONLY, unitsOffered, type OrderUnit, type UnitSizes } from '@/lib/order-units'
+
+const UNIT_LABEL: Record<OrderUnit, { short: string; long: (n: number) => string }> = {
+  pc: { short: 'Pc', long: () => 'Piece' },
+  pack: { short: 'Pack', long: (n) => `Pack of ${n}` },
+  case: { short: 'Case', long: (n) => `Case of ${n}` },
+}
 
 // Sanity cap on a typed quantity, now that stock no longer caps it.
 const MAX_QTY = 9999
@@ -18,10 +25,10 @@ interface AddToCartButtonProps {
   // 'card' is the compact control used inside the ProductCard link; 'detail'
   // is the full-width version on the product page.
   variant?: 'card' | 'detail'
-  // Units in one case, parsed from the product name's pack spec (e.g.
-  // "cs.144"). When set and stock covers at least one full case, shows a
-  // "+1 case" quick-add shortcut next to the stepper.
-  unitsPerCase?: number
+  // Pieces per pack / case from the product's full name (lib/order-units.ts
+  // unitSizes). The buyer can count in any unit offered; the cart and the
+  // order always get pieces. Omit for piece-only.
+  unitSizes?: UnitSizes
   // Active price tiers, when known — if a rep has one selected (via the
   // header TierSwitcher), the tier discount is applied to product.priceCents
   // before it's added to the cart, same as what's shown on the page. Omit
@@ -34,7 +41,7 @@ interface AddToCartButtonProps {
   gated?: boolean
 }
 
-export default function AddToCartButton({ product, variant = 'card', unitsPerCase, tiers, gated = false }: AddToCartButtonProps) {
+export default function AddToCartButton({ product, variant = 'card', unitSizes: sizes = PIECE_ONLY, tiers, gated = false }: AddToCartButtonProps) {
   const { addItem } = useCart()
   const { isRep } = useIsRep()
   const tierRule = useTierRule(tiers ?? [])
@@ -42,15 +49,20 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
   const basePriceCents = gated ? (gatedInfo?.price_cents ?? 0) : product.priceCents
   const baseCaseCents = gated ? (gatedInfo?.case_price_cents ?? null) : product.caseCents
   const effectivePriceCents = tierUnitPriceCents(basePriceCents, baseCaseCents, tierRule)
+  // qty counts the chosen unit; pieces is what goes in the cart.
+  const units = unitsOffered(sizes)
+  const [unit, setUnit] = useState<OrderUnit>(defaultUnit(sizes))
   const [qty, setQty] = useState(1)
+  const perUnit = piecesPer(unit, sizes)
+  const pieces = qty * perUnit
+  const groupName = useId()
   const [justAdded, setJustAdded] = useState(false)
   // Sold out or not, it can go on a quote: anything over stock is a backorder
   // (lib/order-submission.ts backorderQty), flagged in the cart and to the
   // rep, who confirms timing. Not capped at stock any more.
   const outOfStock = product.stockQty <= 0
-  const max = MAX_QTY
-  const overStock = qty > Math.max(0, product.stockQty)
-  const canAddCase = !!unitsPerCase && unitsPerCase > 1
+  const max = Math.max(1, Math.floor(MAX_QTY / perUnit))
+  const overStock = pieces > Math.max(0, product.stockQty)
 
   // Rep-only: override this line's unit price for just this order (see
   // lib/order-submission.ts -- the server only honors this for a verified
@@ -94,27 +106,10 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
         priceCents: finalPriceCents,
         imageUrl: product.imageUrl,
         isCustomPrice: isRep && customPriceCents !== null,
+        unit,
+        unitSize: perUnit,
       },
-      qty,
-    )
-    setJustAdded(true)
-    resetCustomPrice()
-    window.setTimeout(() => setJustAdded(false), 1500)
-  }
-
-  function handleAddCase(e: React.MouseEvent) {
-    stop(e)
-    if (!canAddCase || !unitsPerCase) return
-    addItem(
-      {
-        productId: product.productId,
-        sku: product.sku,
-        name: product.name,
-        priceCents: finalPriceCents,
-        imageUrl: product.imageUrl,
-        isCustomPrice: isRep && customPriceCents !== null,
-      },
-      unitsPerCase,
+      pieces,
     )
     setJustAdded(true)
     resetCustomPrice()
@@ -150,7 +145,7 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
         min={1}
         max={max}
         value={qty}
-        aria-label={`Quantity of ${product.name}`}
+        aria-label={`Quantity of ${product.name}, in ${unit === 'pc' ? 'pieces' : unit === 'pack' ? 'packs' : 'cases'}`}
         onClick={stop}
         onChange={(e) => {
           stop(e)
@@ -179,14 +174,44 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
     </div>
   )
 
+  // Piece / Pack / Case, as radio buttons styled as a segmented control.
+  const unitPicker = units.length > 1 && (
+    <fieldset className={detail ? 'mb-3' : 'mb-1.5'}>
+      <legend className={(detail ? 'mb-1 text-sm' : 'mb-0.5 text-xs') + ' font-medium text-gray-700'}>Order by</legend>
+      <div className="inline-flex overflow-hidden rounded-md border border-gray-300">
+        {units.map((u) => (
+          <label
+            key={u}
+            className={
+              'cursor-pointer border-r border-gray-300 last:border-r-0 text-gray-700 hover:bg-gray-50 ' +
+              'has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-red-500 ' +
+              (detail ? 'px-3 py-2 text-sm' : 'px-2 py-1.5 text-xs sm:py-1')
+            }
+          >
+            <input
+              type="radio"
+              name={groupName}
+              value={u}
+              checked={unit === u}
+              onChange={() => { setUnit(u); setQty(1) }}
+              className="sr-only"
+            />
+            {detail ? UNIT_LABEL[u].long(piecesPer(u, sizes)) : UNIT_LABEL[u].short}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+
   return (
     <div>
+      {unitPicker}
       <div className={detail ? 'flex flex-wrap items-center gap-3' : 'flex flex-wrap items-center gap-1.5'}>
         {stepper}
         <button
           type="button"
           onClick={handleAdd}
-          aria-label={`${justAdded ? (detail ? 'Added to cart' : 'Added') : outOfStock ? 'Backorder' : detail ? 'Add to Cart' : 'Add'}: ${qty} × ${product.name}`}
+          aria-label={`${justAdded ? (detail ? 'Added to cart' : 'Added') : outOfStock ? 'Backorder' : detail ? 'Add to Cart' : 'Add'}: ${unit === 'pc' ? qty : formatQty(pieces, unit, perUnit)} × ${product.name}`}
           className={
             'rounded-md font-semibold text-white transition-colors ' +
             (outOfStock ? 'bg-amber-700 hover:bg-amber-800 ' : 'bg-red-600 hover:bg-red-700 ') +
@@ -199,20 +224,12 @@ export default function AddToCartButton({ product, variant = 'card', unitsPerCas
               ? 'Backorder'
               : detail ? 'Add to Cart' : 'Add'}
         </button>
-        {canAddCase && (
-          <button
-            type="button"
-            onClick={handleAddCase}
-            aria-label={`Add 1 case (${unitsPerCase} units) of ${product.name} to cart`}
-            className={
-              'rounded-md border border-red-600 font-semibold text-red-600 transition-colors hover:bg-red-50 ' +
-              (detail ? 'h-11 px-4 text-sm' : 'px-2 py-2 text-xs sm:py-1.5')
-            }
-          >
-            + 1 case ({unitsPerCase})
-          </button>
-        )}
       </div>
+      {unit !== 'pc' && (
+        <p className={(detail ? 'mt-1.5 text-sm' : 'mt-1 text-xs') + ' text-gray-600'} aria-live="polite">
+          = {pieces.toLocaleString()} pcs
+        </p>
+      )}
       {overStock && (
         <p className={(detail ? 'mt-2 text-sm' : 'mt-1 text-xs') + ' text-amber-700'}>
           {outOfStock ? 'Sold out: added as a backorder. We’ll confirm timing.' : 'More than we have in stock: the rest is backordered.'}

@@ -11,6 +11,7 @@ import { tierLabel, formatTierAdjustment } from '@/lib/order-rules'
 import type { OrderItemRecord, OrderRequest } from '@/lib/types'
 import { certStatusClasses, certStatusLabel, type ResaleCertificate } from '@/lib/resale-certificates'
 import { orderTaxLine } from '@/lib/sales-tax'
+import { unitLabel } from '@/lib/order-units'
 
 export const dynamic = 'force-dynamic'
 
@@ -337,7 +338,7 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
                   <td className="px-3 py-3 text-gray-800">{it.name}</td>
                   <td className="px-3 py-3 text-right text-gray-600">{formatPrice(it.unit_price_cents)}</td>
                   <td className="px-3 py-3 text-right text-gray-600">
-                    {it.qty}
+                    {unitLabel(it.qty, it.order_unit, it.unit_size) ?? it.qty}
                     {(it.backorder_qty ?? 0) > 0 && (
                       <span
                         className="ml-1.5 whitespace-nowrap rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700"
