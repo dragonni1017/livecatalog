@@ -255,6 +255,16 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         ],
       },
       {
+        screen: 'Backups',
+        href: '/admin/backups',
+        what: 'A copy of orders, customers, returns, products, prices, settings and review queues, saved every night. Kept 30 days, plus the 1st of each month for a year.',
+        steps: [
+          'Nothing to do day to day: the dashboard’s Background jobs panel warns if a night was missed or failed.',
+          'Before a big change, click Run backup now.',
+          'To undo a bad change to one table, follow “Restoring a table” at the bottom of the page (a dry run first; it never deletes rows).',
+        ],
+      },
+      {
         screen: 'Zero-result searches',
         href: '/admin/zero-results',
         what: 'What customers searched for and found nothing. A search synonym makes such a word also find products the catalog calls something else (“balloon” → balloons, a misspelling → the right word).',
