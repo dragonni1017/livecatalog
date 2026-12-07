@@ -225,7 +225,7 @@ export default async function AdminProductsPage({
                   ← Prev
                 </a>
               ) : (
-                <span className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-1.5 text-gray-300">← Prev</span>
+                <span aria-disabled="true" className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-1.5 text-gray-500">← Prev</span>
               )}
               <span className="px-2">
                 Page {page} of {totalPages}
@@ -235,7 +235,7 @@ export default async function AdminProductsPage({
                   Next →
                 </a>
               ) : (
-                <span className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-1.5 text-gray-300">Next →</span>
+                <span aria-disabled="true" className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-1.5 text-gray-500">Next →</span>
               )}
             </div>
           </div>

@@ -46,7 +46,7 @@ export default function ProductVisibilityToggle({ id, initialHidden }: Props) {
         disabled={pending}
         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
           hidden
-            ? 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+            ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             : 'bg-green-100 text-green-700 hover:bg-green-200'
         }`}
         title={hidden ? 'Click to make visible' : 'Click to hide'}

@@ -7,8 +7,8 @@ import { readApiError } from '@/lib/admin-fetch'
 
 const OPTIONS: { value: OrderStatus; label: string; active: string }[] = [
   { value: 'new', label: 'New', active: 'bg-blue-600 text-white' },
-  { value: 'contacted', label: 'Contacted', active: 'bg-amber-600 text-white' },
-  { value: 'converted', label: 'Converted', active: 'bg-green-600 text-white' },
+  { value: 'contacted', label: 'Contacted', active: 'bg-amber-700 text-white' },
+  { value: 'converted', label: 'Converted', active: 'bg-green-700 text-white' },
   { value: 'lost', label: 'Lost', active: 'bg-gray-600 text-white' },
 ]
 

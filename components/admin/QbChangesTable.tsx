@@ -112,11 +112,11 @@ function Row({ row, multipliers }: { row: ChangeRow; multipliers: Record<string,
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {row.kind === 'new_item' && !row.product ? (
-                <a href={`/admin/new-products?skus=${encodeURIComponent(row.sku)}`} className={`${btn} bg-green-600 text-white hover:bg-green-700`}>
+                <a href={`/admin/new-products?skus=${encodeURIComponent(row.sku)}`} className={`${btn} bg-green-700 text-white hover:bg-green-800`}>
                   Create →
                 </a>
               ) : (
-                <button onClick={() => send('approve')} disabled={busy || (row.kind === 'price' && !canWrite(row))} className={`${btn} bg-green-600 text-white hover:bg-green-700`}>
+                <button onClick={() => send('approve')} disabled={busy || (row.kind === 'price' && !canWrite(row))} className={`${btn} bg-green-700 text-white hover:bg-green-800`}>
                   {busy ? '…' : row.kind === 'price' ? 'Approve' : 'Mark reviewed'}
                 </button>
               )}
@@ -178,7 +178,7 @@ function ApproveAll({ rows }: { rows: ChangeRow[] }) {
   if (ready.length === 0 && !progress) return null
   return (
     <div className="ml-auto flex flex-col items-end gap-1">
-      <button onClick={run} disabled={running || ready.length === 0} className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">
+      <button onClick={run} disabled={running || ready.length === 0} className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50">
         {running ? `Approving ${progress!.done + progress!.failed.length} of ${ready.length}…` : `Approve all ${ready.length} price changes`}
       </button>
       {progress && !running && (
@@ -221,7 +221,7 @@ export default function QbChangesTable({ rows, multipliers }: { rows: ChangeRow[
         {view === 'pending' && (() => {
           const fresh = shown.filter((r) => r.kind === 'new_item' && !r.product).slice(0, 100)
           return fresh.length > 1 ? (
-            <a href={`/admin/new-products?skus=${encodeURIComponent(fresh.map((r) => r.sku).join(','))}`} className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700">
+            <a href={`/admin/new-products?skus=${encodeURIComponent(fresh.map((r) => r.sku).join(','))}`} className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800">
               Create all {fresh.length} new items →
             </a>
           ) : null

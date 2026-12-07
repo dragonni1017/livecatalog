@@ -79,7 +79,7 @@ function Row({ row, selected, onSelect, onEdited }: { row: NameReviewRow; select
               <button
                 onClick={() => send({ action: 'approve', name })}
                 disabled={busy || !name.trim()}
-                className="rounded-md bg-green-600 px-3 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                className="rounded-md bg-green-700 px-3 py-1 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-50"
               >
                 {busy ? 'Renaming…' : 'Rename'}
               </button>
@@ -173,7 +173,7 @@ export default function NameReviewTable({ rows }: { rows: NameReviewRow[] }) {
             </button>
             {picked.length > 0 && (
               <>
-                <button onClick={renameSelected} disabled={!!bulk} className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
+                <button onClick={renameSelected} disabled={!!bulk} className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60">
                   Rename {picked.length} to the suggestion
                 </button>
                 <button onClick={skipSelected} disabled={!!bulk} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60">

@@ -94,7 +94,7 @@ function Card({ row }: { row: OwnerQuestionRow }) {
                 type="button"
                 disabled={busy || !answer.trim() || answer.trim() === (row.answer ?? '')}
                 onClick={() => send({ action: 'answer', answer }, 'Answer saved.')}
-                className="rounded-md bg-green-600 px-3 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                className="rounded-md bg-green-700 px-3 py-1 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-50"
               >
                 Save answer
               </button>

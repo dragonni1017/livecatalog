@@ -48,7 +48,7 @@ export default function EnteredInQbToggle({ id, initial, variant = 'button' }: P
 
   const label = entered ? 'In QuickBooks ✓' : 'Mark entered in QB'
   const cls = entered
-    ? 'bg-green-600 text-white hover:bg-green-700'
+    ? 'bg-green-700 text-white hover:bg-green-800'
     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
 
   if (variant === 'cell') {

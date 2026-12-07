@@ -123,7 +123,7 @@ function Row({ row, selected, onSelect }: { row: CaseCountReviewRow; selected: b
               <button
                 onClick={() => send({ action: 'approve', name })}
                 disabled={busy || !name.trim()}
-                className="rounded-md bg-green-600 px-3 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                className="rounded-md bg-green-700 px-3 py-1 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-50"
               >
                 {busy ? 'Renaming…' : 'Change case count'}
               </button>
@@ -216,7 +216,7 @@ export default function CaseCountReviewTable({ rows }: { rows: CaseCountReviewRo
               {picked.length === selectable.length ? 'Clear selection' : `Select all ${selectable.length} shown`}
             </button>
             {pickedWithSuggestion.length > 0 && (
-              <button onClick={useSuggested} disabled={!!bulk} className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
+              <button onClick={useSuggested} disabled={!!bulk} className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60">
                 Use the agreed count for {pickedWithSuggestion.length}
               </button>
             )}

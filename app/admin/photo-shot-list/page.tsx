@@ -201,7 +201,7 @@ export default async function PhotoShotListPage({
                             key={reason}
                             className={`rounded px-1.5 py-0.5 text-xs ${
                               reason.startsWith('$0')
-                                ? 'bg-gray-100 text-gray-500'
+                                ? 'bg-gray-100 text-gray-600'
                                 : 'bg-amber-100 text-amber-800 print:bg-white print:border print:border-gray-400'
                             }`}
                           >

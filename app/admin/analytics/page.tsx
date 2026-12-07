@@ -405,7 +405,7 @@ export default async function AdminAnalyticsPage({
               { key: 'new', label: 'New', color: 'bg-blue-100 text-blue-700' },
               { key: 'contacted', label: 'Contacted', color: 'bg-yellow-100 text-yellow-700' },
               { key: 'converted', label: 'Converted', color: 'bg-green-100 text-green-700' },
-              { key: 'cancelled', label: 'Cancelled', color: 'bg-gray-100 text-gray-500' },
+              { key: 'cancelled', label: 'Cancelled', color: 'bg-gray-100 text-gray-600' },
             ] as const).map(({ key, label, color }) => (
               <span key={key} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${color}`}>
                 {label} {statusCounts[key]}
