@@ -80,7 +80,7 @@ export default function BulkActionBar({
 
       {/* Result message */}
       {result && (
-        <span className={`text-sm font-medium ${result.ok ? 'text-green-600' : 'text-red-600'}`}>
+        <span className={`text-sm font-medium ${result.ok ? 'text-green-700' : 'text-red-600'}`}>
           {result.message}
         </span>
       )}

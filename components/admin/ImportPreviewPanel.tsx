@@ -60,8 +60,8 @@ export default function ImportPreviewPanel({
               {diff.rows.length.toLocaleString()} rows parsed
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs">
-              <span className="text-green-600 font-medium">🟢 {newCount} new</span>
-              <span className="text-amber-600 font-medium">🟡 {changedCount} changed</span>
+              <span className="text-green-700 font-medium">🟢 {newCount} new</span>
+              <span className="text-amber-700 font-medium">🟡 {changedCount} changed</span>
               <span className="text-gray-500 font-medium">⚪ {unchangedCount} unchanged</span>
               {diff.deactivateCount > 0 && (
                 <span className="text-red-600 font-medium">🔴 {diff.deactivateCount} will deactivate</span>

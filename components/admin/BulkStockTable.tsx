@@ -189,7 +189,7 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                           className="h-12 w-12 rounded object-cover bg-gray-100"
                         />
                       ) : (
-                        <div className="flex h-12 w-12 items-center justify-center rounded bg-gray-100 text-[10px] text-gray-500">
+                        <div className="flex h-12 w-12 items-center justify-center rounded bg-gray-100 text-[10px] text-gray-600">
                           No image
                         </div>
                       )}
@@ -209,7 +209,7 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                     </td>
                     <td className="px-4 py-3">
                       {p.is_active ? (
-                        <span className="text-xs font-medium text-green-600">Active</span>
+                        <span className="text-xs font-medium text-green-700">Active</span>
                       ) : (
                         <span className="text-xs font-medium text-gray-500">Inactive</span>
                       )}

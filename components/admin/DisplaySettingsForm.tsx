@@ -129,7 +129,7 @@ export default function DisplaySettingsForm({ initialSettings }: Props) {
 
       <div className="flex items-center justify-end gap-3 border-t border-gray-100 px-4 py-3">
         {result && (
-          <span className={`text-sm ${result.ok ? 'text-green-600' : 'text-red-600'}`}>{result.message}</span>
+          <span className={`text-sm ${result.ok ? 'text-green-700' : 'text-red-600'}`}>{result.message}</span>
         )}
         <button
           type="button"

@@ -192,7 +192,7 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
                     {' '}(save {formatPrice(Math.round(order.subtotal_cents * customer.discount_percent / 100))})
                   </p>
                   {customer.notes && (
-                    <p className="mt-2 text-xs text-amber-600 italic">{customer.notes}</p>
+                    <p className="mt-2 text-xs text-amber-700 italic">{customer.notes}</p>
                   )}
                 </div>
                 <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
