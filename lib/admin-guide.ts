@@ -259,6 +259,16 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         after: 'They see their prices the next time they sign in. To change a tier later, use Customer profiles.',
       },
       {
+        screen: 'Saved orders',
+        href: '/admin/saved-orders',
+        what: 'Carts that customers and reps saved from the cart (“Save order”) to finish later. They are not orders and never go to QuickBooks.',
+        steps: [
+          'Filter by who saved them or search a name or email; click Items to see what’s in one.',
+          'Delete ones nobody needs any more (they’re kept until someone deletes them).',
+        ],
+        after: 'The owner resumes a saved order from their own Saved orders page and submits it like any cart; it then shows as placed.',
+      },
+      {
         screen: 'Returns',
         href: '/admin/returns',
         what: 'Return requests customers sent from their order page (converted orders, within 30 days). You also get an email for each one.',

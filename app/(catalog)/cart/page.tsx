@@ -25,6 +25,8 @@ function lineStep(item: { qty: number; unit?: OrderUnit; unitSize?: number }): n
 import { usePricesGated } from '@/lib/price-gate-context'
 import { usePriceAudience } from '@/lib/use-gated-prices'
 import type { CartItem, CheckoutContact } from '@/lib/types'
+import SavedOrderControls, { readWorkingOn, writeWorkingOn, type SavedMode, type WorkingOn } from '@/components/catalog/SavedOrderControls'
+import { LS_RESUME_KEY, type ResumePayload } from '@/lib/saved-orders'
 
 interface SavedContact {
   name: string
@@ -70,6 +72,33 @@ export default function CartPage() {
   const [requiredShipDate, setRequiredShipDate] = useState('')
   const [reps, setReps] = useState<string[]>([])
   const [notesHydrated, setNotesHydrated] = useState(false)
+  // Saved orders (migration 0102, components/catalog/SavedOrderControls.tsx).
+  // Until the server answers, and whenever it can't (guest, migration not
+  // applied), the browser-only drafts below work exactly as before.
+  const [savedMode, setSavedMode] = useState<SavedMode>('checking')
+  const [workingOn, setWorkingOnState] = useState<WorkingOn | null>(null)
+  const [resumedNote, setResumedNote] = useState<string | null>(null)
+  const [signedIn, setSignedIn] = useState(false)
+  // Set when a saved order was just resumed, so the saved-address default
+  // below doesn't overwrite the ship-to it brought back.
+  const resumedRef = useRef(false)
+  const setWorkingOn = useCallback((w: WorkingOn | null) => {
+    writeWorkingOn(w)
+    setWorkingOnState(w)
+    if (!w) {
+      try {
+        window.localStorage.removeItem(LS_RESUME_KEY)
+      } catch {
+        /* localStorage unavailable */
+      }
+    }
+  }, [])
+  useEffect(() => {
+    // One-time hydration from localStorage / the session cookie.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setWorkingOnState(readWorkingOn())
+    setSignedIn(hasAuthCookie())
+  }, [])
 
   // Load draft names from localStorage on mount. One-time hydration from an
   // external store (can't read on the server), not a reactive setState loop.
@@ -205,6 +234,7 @@ export default function CartPage() {
       const drafts: Record<string, CartItem[]> = raw ? JSON.parse(raw) : {}
       const draftItems = drafts[name]
       if (!draftItems) return
+      setWorkingOn(null)
       clear()
       for (const item of draftItems) {
         const { qty, ...rest } = item
@@ -215,6 +245,15 @@ export default function CartPage() {
     }
     // Reset select back to placeholder
     e.target.value = ''
+  }
+
+  function reloadDraftNames() {
+    try {
+      const raw = window.localStorage.getItem(LS_DRAFTS_KEY)
+      setDraftNames(Object.keys(raw ? (JSON.parse(raw) as object) : {}))
+    } catch {
+      /* localStorage unavailable */
+    }
   }
 
   function handleDeleteDraft(name: string) {
@@ -363,7 +402,7 @@ export default function CartPage() {
         setSavedAddresses(data.addresses)
         // The saved default wins over the last-order address from localStorage.
         const def = data.addresses.find((a) => a.is_default)
-        if (def) {
+        if (def && !resumedRef.current) {
           setContact((c) => ({
             ...c,
             shipAddress1: def.address1,
@@ -429,6 +468,63 @@ export default function CartPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- promoKey captures the items that matter
   }, [promoCode, promoKey, hydrated])
+
+  // ── Resuming a saved order (/saved-orders put the items in the cart) ──────
+  // The order's form fields wait in LS_RESUME_KEY for the order being worked
+  // on; they're applied after the last-order prefill above (declared later,
+  // so this runs later) and kept up to date below, so going back to the
+  // catalog to add something doesn't lose them.
+  const [formRestored, setFormRestored] = useState(false)
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(LS_RESUME_KEY)
+      const r = raw ? (JSON.parse(raw) as ResumePayload & { fresh?: boolean }) : null
+      const w = readWorkingOn()
+      if (r && w && r.id === w.id) {
+        resumedRef.current = true
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setContact({ name: '', email: '', ...r.contact, notes: r.notes ?? '', poNumber: r.poNumber ?? '' })
+        setRequiredShipDate(r.requiredShipDate ?? '')
+        if (r.promoCode) {
+          setPromoInput(r.promoCode)
+          setPromoCode(r.promoCode)
+        }
+        if (r.fresh) {
+          setResumedNote(
+            `Resumed "${r.label}". Prices are today's prices.` +
+              (r.skipped ? ` ${r.skipped} item${r.skipped === 1 ? ' is' : 's are'} no longer available and ${r.skipped === 1 ? 'was' : 'were'} left out.` : ''),
+          )
+        }
+      } else if (r) {
+        window.localStorage.removeItem(LS_RESUME_KEY)
+      }
+    } catch {
+      /* localStorage unavailable */
+    } finally {
+      setFormRestored(true)
+    }
+  }, [])
+  useEffect(() => {
+    if (!formRestored || !workingOn) return
+    try {
+      const keep: ResumePayload = {
+        id: workingOn.id,
+        label: workingOn.label,
+        customerEmail: workingOn.customerEmail ?? null,
+        contact,
+        notes: contact.notes ?? null,
+        poNumber: contact.poNumber ?? null,
+        requiredShipDate: requiredShipDate || null,
+        promoCode,
+        skipped: 0,
+      }
+      window.localStorage.setItem(LS_RESUME_KEY, JSON.stringify(keep))
+    } catch {
+      /* localStorage unavailable */
+    }
+  }, [formRestored, workingOn, contact, requiredShipDate, promoCode])
+  const savedForm = useCallback(() => ({ contact, requiredShipDate, promoCode }), [contact, requiredShipDate, promoCode])
+
   const promoDiscount = promo?.applied ? promo.discountCents : 0
   // Unavailable lines won't be on the order, so they count toward nothing:
   // not the subtotal, the promo, the tax estimate or the order minimum.
@@ -556,6 +652,22 @@ export default function CartPage() {
       } catch {
         /* localStorage unavailable */
       }
+      if (workingOn) {
+        // The order is already in. This only stamps the saved order as
+        // placed (hidden from the list); a failure is ignored and leaves it
+        // listed, it can never undo or block the order.
+        try {
+          fetch(`/api/saved-orders/${workingOn.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ submittedReference: data.referenceCode }),
+            keepalive: true,
+          }).catch(() => {})
+        } catch {
+          /* best-effort */
+        }
+        setWorkingOn(null)
+      }
       clear()
       setPromoCode(null)
       setPromo(null)
@@ -606,6 +718,13 @@ export default function CartPage() {
         >
           Browse products
         </Link>
+        {signedIn && (
+          <p className="mt-4 text-sm">
+            <Link href="/saved-orders" className="text-gray-700 underline hover:text-gray-900">
+              Your saved orders
+            </Link>
+          </p>
+        )}
       </div>
     )
   }
@@ -614,9 +733,20 @@ export default function CartPage() {
     <div className="mx-auto max-w-5xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900">Your Order Request</h1>
-        {(items.length > 0 || draftNames.length > 0) && (
+        <SavedOrderControls
+          items={items}
+          form={savedForm}
+          workingOn={workingOn}
+          onWorkingOn={setWorkingOn}
+          mode={savedMode}
+          onMode={setSavedMode}
+          onDraftsMoved={reloadDraftNames}
+        />
+        {/* Browser-only drafts: saving one is replaced by Save order once
+            saved orders work for this visitor; loading old ones still works. */}
+        {((savedMode !== 'server' && items.length > 0) || draftNames.length > 0) && (
           <div className="flex flex-wrap items-center gap-3">
-            {items.length > 0 && (
+            {savedMode !== 'server' && items.length > 0 && (
               <button
                 type="button"
                 onClick={handleSaveDraft}
@@ -655,6 +785,11 @@ export default function CartPage() {
           </div>
         )}
       </div>
+      {resumedNote && (
+        <p role="status" className="mb-4 rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          {resumedNote}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Line items */}
         <div className="lg:col-span-2">

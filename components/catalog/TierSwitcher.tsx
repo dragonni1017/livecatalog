@@ -84,7 +84,14 @@ export default function TierSwitcher({ tiers }: { tiers: PriceTier[] }) {
     // fresh load *and* on a bfcache restore (e.g. pressing Back after
     // logging out), which a mount effect alone would miss.
     window.addEventListener('pageshow', checkSession)
-    return () => window.removeEventListener('pageshow', checkSession)
+    // Another page may set the tier (resuming a saved order, /saved-orders):
+    // keep the dropdown showing what the cookie now says.
+    const syncFromCookie = () => setCurrent(readTierCookie())
+    window.addEventListener(TIER_CHANGE_EVENT, syncFromCookie)
+    return () => {
+      window.removeEventListener('pageshow', checkSession)
+      window.removeEventListener(TIER_CHANGE_EVENT, syncFromCookie)
+    }
   }, [])
 
   if (customerTierLabel) {
