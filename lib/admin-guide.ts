@@ -264,6 +264,16 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
           'To undo a bad change to one table, follow “Restoring a table” at the bottom of the page (a dry run first; it never deletes rows).',
         ],
       },
+      {
+        screen: 'Zero-result searches',
+        href: '/admin/zero-results',
+        what: 'What customers searched for and found nothing. A search synonym makes such a word also find products the catalog calls something else (“balloon” → balloons, a misspelling → the right word).',
+        steps: [
+          'Click Add synonym on a search, then click the suggested catalog words (or type your own, one word each) and Add synonym.',
+          'Edit or Remove a synonym in the list below the form.',
+        ],
+        after: 'Searches pick up a change within about 5 minutes. A synonym only ever adds results; it never hides any.',
+      },
     ],
   },
   {
