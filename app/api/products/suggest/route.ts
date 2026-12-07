@@ -31,7 +31,10 @@ export async function GET(request: NextRequest) {
   // finds Stationery & Office products here as on the grid. A failed category
   // lookup just leaves category matching out.
   const { data: cats } = await db.from('categories').select('id, name')
-  for (const word of searchWords(q)) query = query.or(wordOrFilter(word, ['name', 'sku', 'barcode'], cats ?? []))
+  // Admin synonyms from /admin/zero-results too ({} until migration 0099).
+  const { loadSearchSynonyms } = await import('@/lib/search-synonyms')
+  const extra = await loadSearchSynonyms()
+  for (const word of searchWords(q)) query = query.or(wordOrFilter(word, ['name', 'sku', 'barcode'], cats ?? [], extra))
   const { data, error } = await query.limit(6)
 
   if (error) {

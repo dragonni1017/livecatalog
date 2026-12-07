@@ -3,6 +3,8 @@ import { getAdminClient } from '@/lib/supabase'
 import { NO_RESULTS_PREFIX } from '@/lib/hidden-search-demand'
 import { loadHiddenSearchDemand, loadNoResultEvents } from '@/lib/hidden-search-demand-load'
 import ProductVisibilityToggle from '@/components/admin/ProductVisibilityToggle'
+import { listSearchSynonyms } from '@/lib/search-synonyms'
+import SynonymManager from './SynonymManager'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +31,8 @@ export default async function ZeroResultsPage() {
   // paged: a single .limit(1000) silently dropped the oldest.
   const rows = ((await loadNoResultEvents(db)) ?? []) as EventRow[]
   const hiddenDemand = await loadHiddenSearchDemand(db, rows)
+  // Search synonyms (migration 0099); null if the table isn't there yet.
+  const synonyms = await listSearchSynonyms()
 
   const PREFIX = NO_RESULTS_PREFIX
 
@@ -135,48 +139,19 @@ export default async function ZeroResultsPage() {
 
         <h2 className="mb-3 text-lg font-semibold text-gray-900">All zero-result searches</h2>
 
-        {/* Table card */}
-        {stats.length === 0 ? (
-          <div className="rounded-xl bg-white border border-gray-200 px-6 py-12 text-center">
-            <p className="text-sm text-gray-400">
+        {stats.length === 0 && (
+          <div className="mb-8 rounded-xl bg-white border border-gray-200 px-6 py-12 text-center">
+            <p className="text-sm text-gray-500">
               No zero-result searches recorded yet. They&apos;ll appear here once the search
               autosuggest is active.
             </p>
           </div>
-        ) : (
-          <section className="rounded-xl bg-white border border-gray-200 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 bg-gray-50">
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    Search Term
-                  </th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    Times Searched
-                  </th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    Last Searched
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {stats.map((s) => (
-                  <tr key={s.query} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-2.5">
-                      <span className="font-mono text-gray-800">&quot;{s.query}&quot;</span>
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-gray-900">
-                      {s.count}
-                    </td>
-                    <td className="px-4 py-2.5 text-right text-gray-500">
-                      {formatDate(s.last_seen)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
         )}
+        <SynonymManager
+          terms={stats.map((st) => ({ query: st.query, count: st.count, lastSeen: formatDate(st.last_seen) }))}
+          initialSynonyms={synonyms ?? []}
+          loadError={synonyms === null}
+        />
       </div>
     </div>
   )

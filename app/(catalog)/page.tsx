@@ -16,7 +16,8 @@ import { Category, Product } from '@/lib/types'
 import { parseCaseSize, parseSoldBy } from '@/lib/catalog-filters'
 import { resolveCategorySlug } from '@/lib/category-slugs'
 import { permanentRedirect } from 'next/navigation'
-import { searchWords, suggestSearch, wordOrFilter } from '@/lib/search-terms'
+import { appliedSynonyms, searchWords, suggestSearch, wordOrFilter } from '@/lib/search-terms'
+import { loadSearchSynonyms } from '@/lib/search-synonyms'
 import { loadSearchVocabulary } from '@/lib/search-vocab'
 import { showAllProducts } from '@/lib/admin-catalog-view'
 import { getDisplaySettings } from '@/lib/display-settings'
@@ -147,8 +148,11 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   // word also matches its singular/plural ("speakers" finds "Speaker"),
   // its synonyms ("journal" finds notebooks) and category names
   // ("stationery" finds the Stationery & Office category); lib/search-terms.ts.
+  // Admin synonyms from /admin/zero-results (migration 0099) broaden a word
+  // the same way; cached per instance, {} if the table isn't there yet.
+  const extraSynonyms = q?.trim() ? await loadSearchSynonyms() : {}
   for (const word of searchWords(q)) {
-    query = query.or(wordOrFilter(word, SEARCH_FIELDS, categories))
+    query = query.or(wordOrFilter(word, SEARCH_FIELDS, categories, extraSynonyms))
   }
 
   // Sorting. Out-of-stock products go last in every sort (28% of product
@@ -206,11 +210,11 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   let didYouMean: { q: string; href: string } | null = null
   if (totalProducts === 0 && q?.trim()) {
     const vocab = await loadSearchVocabulary()
-    const fixed = vocab ? suggestSearch(q, vocab) : null
+    const fixed = vocab ? suggestSearch(q, vocab, extraSynonyms) : null
     if (fixed) {
       let check = getAdminClient().from('products').select('id')
       if (!showAll) check = check.eq('is_active', true).eq('manually_hidden', false)
-      for (const word of searchWords(fixed)) check = check.or(wordOrFilter(word, SEARCH_FIELDS, categories))
+      for (const word of searchWords(fixed)) check = check.or(wordOrFilter(word, SEARCH_FIELDS, categories, extraSynonyms))
       const { data: hit } = await check.limit(1)
       if (hit?.length) {
         // Same filters as now, first page, corrected words.
@@ -220,6 +224,16 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
       }
     }
   }
+  let synonymNote: string | null = null
+  const used = appliedSynonyms(q, extraSynonyms)
+  if (used.length && totalProducts > 0) {
+    let plain = getAdminClient().from('products').select('id')
+    if (!showAll) plain = plain.eq('is_active', true).eq('manually_hidden', false)
+    for (const word of searchWords(q)) plain = plain.or(wordOrFilter(word, SEARCH_FIELDS, categories))
+    const { data: plainHit, error: plainErr } = await plain.limit(1)
+    if (!plainErr && !plainHit?.length) synonymNote = used.map((u) => u.expandsTo.join(', ')).join('; ')
+  }
+
   const chips = filterChips(urlState, { category: categoryMatch?.name, dept: department?.name })
 
   const activeCategory = categoryMatch?.slug
@@ -342,6 +356,11 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
             {q && (
               <span>
                 {' '}for &ldquo;<span className="font-medium text-gray-900">{q}</span>&rdquo;
+              </span>
+            )}
+            {synonymNote && (
+              <span className="block text-gray-600">
+                Showing results for <span className="font-medium text-gray-900">{synonymNote}</span>
               </span>
             )}
             {totalPages > 1 && (
