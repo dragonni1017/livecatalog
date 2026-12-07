@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { supabase, getAdminClient } from '@/lib/supabase'
+import { getAdminClient, supabase } from '@/lib/supabase'
 import { NEW_ARRIVAL_DAYS, fallbackSinceMs, formatArrivalDate, newArrivalsSinceMs } from '@/lib/new-arrivals'
 import { showAllProducts } from '@/lib/admin-catalog-view'
 import ProductCard from '@/components/catalog/ProductCard'
@@ -17,7 +17,7 @@ export const revalidate = 300
 // products.arrived_at is kept current from receiving by triggers (migration
 // 0055), so the page doesn't read shipments and shipment_lines itself.
 function arrivedSince(sinceMs: number, showAll: boolean) {
-  let query = supabase
+  let query = getAdminClient()
     .from('products')
     .select(
       'id, sku, barcode, name, description, price_cents, case_price_cents, category_id, image_url, stock_qty, is_active, manually_hidden, created_at, updated_at, category:categories!products_category_id_fkey(id, name, slug, display_order)',
@@ -46,7 +46,7 @@ export default async function NewArrivalsPage() {
   // page, and say when it came in. Two extra queries, only on this path.
   let newestArrival: string | null = null
   if (products.length === 0) {
-    const { data: newest } = await supabase
+    const { data: newest } = await getAdminClient()
       .from('products')
       .select('arrived_at')
       .eq('is_active', true)

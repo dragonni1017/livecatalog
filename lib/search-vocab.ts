@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { getAdminClient } from '@/lib/supabase'
 import { buildVocabulary } from '@/lib/search-terms'
 
 // Words from visible product names, for "Did you mean". Loaded only when a
@@ -11,7 +11,7 @@ export async function loadSearchVocabulary(): Promise<Map<string, number> | null
   if (cached && Date.now() - cached.at < TTL_MS) return cached.vocab
   const names: string[] = []
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
+    const { data, error } = await getAdminClient()
       .from('products')
       .select('name')
       .eq('is_active', true)

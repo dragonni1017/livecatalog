@@ -2,7 +2,7 @@ import { cache } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { supabase, getAdminClient } from '@/lib/supabase'
+import { getAdminClient } from '@/lib/supabase'
 import { Product } from '@/lib/types'
 import { resolveCdnImage } from '@/lib/image'
 import { extractPackSpec, extractUnitsPerCase, stripCsSuffix } from '@/lib/pack'
@@ -38,7 +38,7 @@ function formatPrice(cents: number): string {
 
 // React.cache dedupes the lookup so generateMetadata and the page share one query.
 const getProduct = cache(async (id: string, showAll: boolean) => {
-  let query = supabase
+  let query = getAdminClient()
     .from('products')
     .select('*, category:categories!products_category_id_fkey(*)')
     .eq('id', id)
@@ -99,7 +99,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   // The biggest category has 161 showing, so 200 covers it.
   let related: Product[] = []
   if (product.category_id) {
-    const { data } = await supabase
+    const { data } = await getAdminClient()
       .from('products')
       .select('*, category:categories!products_category_id_fkey(*)')
       .eq('is_active', true)
@@ -139,7 +139,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       .map(([pid]) => pid)
 
     if (topIds.length > 0) {
-      const { data: coProducts } = await supabase
+      const { data: coProducts } = await getAdminClient()
         .from('products')
         .select('*, category:categories!products_category_id_fkey(*)')
         .in('id', topIds)

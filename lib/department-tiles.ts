@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { getAdminClient } from '@/lib/supabase'
 import { departmentPhotos, type NavCategory, type PhotoCandidate } from '@/lib/category-groups'
 
 // Photos for the home page's department tiles (lib/category-groups.ts
@@ -12,7 +12,7 @@ export async function loadDepartmentPhotos(categories: NavCategory[]): Promise<R
   try {
     const rows: PhotoCandidate[] = []
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabase
+      const { data, error } = await getAdminClient()
         .from('products')
         .select('id, category_id, image_url, needs_photo, stock_qty')
         .eq('is_active', true)

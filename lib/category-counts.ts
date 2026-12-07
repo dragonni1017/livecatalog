@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { getAdminClient, supabase } from '@/lib/supabase'
 import { countCategories, type CategoryCounts, type NavCategory } from '@/lib/category-groups'
 
 // Products showing per category and per department, for the grouped
@@ -15,7 +15,7 @@ export async function loadCategoryCounts(categories: NavCategory[]): Promise<Cat
   try {
     const visible = new Set<string>()
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabase
+      const { data, error } = await getAdminClient()
         .from('products')
         .select('id')
         .eq('is_active', true)
