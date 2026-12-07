@@ -213,6 +213,16 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         ],
         after: '“Close, no email” never emails the customer.',
       },
+      {
+        screen: 'Customer sales reps',
+        href: '/admin/customer-reps',
+        what: 'Every QuickBooks customer and their sales rep, with counts of who has one and who doesn’t.',
+        steps: [
+          'Under “QuickBooks Rep field → rep account”, pick the rep account for each set of QuickBooks initials; their customers follow.',
+          'To set a rep for particular customers, filter (No rep, a rep, or search), tick them, choose the rep and click Set rep.',
+        ],
+        after: 'A rep set here wins over QuickBooks’ Rep field and isn’t written to QuickBooks. Reps see their customers under My customers on their rep page.',
+      },
     ],
   },
   {

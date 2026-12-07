@@ -1,0 +1,97 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { getSessionUser } from '@/lib/auth-server'
+import { getAdminClient } from '@/lib/supabase'
+import { ilikeExact } from '@/lib/order-access'
+import { emailsOf, loadOneCustomerRep, REP_SOURCE_LABEL } from '@/lib/customer-reps'
+
+export const dynamic = 'force-dynamic'
+
+const STATUS: Record<string, string> = { new: 'New', contacted: 'Contacted', converted: 'Converted', lost: 'Lost' }
+
+function dollars(cents: number | null): string {
+  return cents == null ? '—' : '$' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+// One of this rep's QuickBooks customers: contact details, website profile and
+// order/quote history. Any customer whose rep isn't the signed-in rep is a 404
+// (same as one that doesn't exist), so reps can't browse each other's customers.
+export default async function RepCustomerPage({ params }: { params: Promise<{ listId: string }> }) {
+  const { listId } = await params
+  const user = await getSessionUser()
+  const me = (user?.email ?? '').trim().toLowerCase()
+  if (!me) notFound()
+  const db = getAdminClient()
+  const c = await loadOneCustomerRep(db, decodeURIComponent(listId))
+  if (!c || c.rep !== me) notFound()
+
+  const emails = emailsOf(c.email)
+  type OrderRow = { id: string; reference_code: string; created_at: string; status: string; subtotal_cents: number | null }
+  type Profile = { email: string; name: string | null; company: string | null; price_tier_code: string | null; assigned_rep_email: string | null }
+  const [orderResults, profileRes] = await Promise.all([
+    Promise.all(emails.map((e) => db.from('order_requests').select('id, reference_code, created_at, status, subtotal_cents').ilike('customer_email', ilikeExact(e)).is('dismissed_at', null).order('created_at', { ascending: false }).limit(50))),
+    emails.length ? db.from('customers').select('email, name, company, price_tier_code, assigned_rep_email').in('email', emails) : Promise.resolve({ data: [] }),
+  ])
+  const byId = new Map<string, OrderRow>()
+  for (const r of orderResults) for (const o of (r.data ?? []) as OrderRow[]) byId.set(o.id, o)
+  const orders = [...byId.values()].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const profiles = (profileRes.data ?? []) as Profile[]
+  const tierCodes = [...new Set(profiles.map((p) => p.price_tier_code).filter(Boolean))] as string[]
+  const { data: tiers } = tierCodes.length ? await db.from('price_tiers').select('code, label').in('code', tierCodes) : { data: [] }
+  const tierLabel = new Map(((tiers ?? []) as { code: string; label: string }[]).map((t) => [t.code, t.label]))
+  // Order guides need a website profile whose rep is this rep (app/rep/order-guides).
+  const guideEmail = profiles.find((p) => p.assigned_rep_email?.toLowerCase() === me)?.email
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="mx-auto max-w-4xl px-4 py-10">
+        <Link href="/rep/customers" className="text-sm text-red-600 hover:text-red-700">← My customers</Link>
+        <h1 className="mt-1 text-2xl font-bold text-gray-900">{c.companyName || c.fullName}</h1>
+        {c.companyName && c.fullName !== c.companyName && <p className="text-sm text-gray-600">QuickBooks name: {c.fullName}</p>}
+
+        <dl className="mt-5 grid gap-4 rounded-xl border border-gray-200 bg-white p-5 text-sm sm:grid-cols-2">
+          <div><dt className="text-xs text-gray-600">Email</dt><dd className="break-all text-gray-900">{emails.length ? emails.map((e) => <a key={e} href={`mailto:${e}`} className="block text-red-700 underline">{e}</a>) : (c.email || '—')}</dd></div>
+          <div><dt className="text-xs text-gray-600">Phone</dt><dd className="text-gray-900">{c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="text-red-700 underline">{c.phone}</a> : '—'}</dd></div>
+          <div><dt className="text-xs text-gray-600">Sales rep</dt><dd className="text-gray-900">You{c.source && <span className="text-gray-600"> ({REP_SOURCE_LABEL[c.source]}{c.salesRep ? `, QuickBooks: ${c.salesRep}` : ''})</span>}</dd></div>
+          <div>
+            <dt className="text-xs text-gray-600">Website account</dt>
+            <dd className="text-gray-900">
+              {profiles.length === 0 ? 'No website profile' : profiles.map((p) => (
+                <span key={p.email} className="block">{p.email}: {p.price_tier_code ? tierLabel.get(p.price_tier_code) ?? p.price_tier_code : 'no price tier'}</span>
+              ))}
+            </dd>
+          </div>
+        </dl>
+        {guideEmail && (
+          <p className="mt-3 text-sm"><Link href={`/rep/order-guides?email=${encodeURIComponent(guideEmail)}`} className="text-red-700 underline">Order guide for this customer</Link></p>
+        )}
+
+        <h2 className="mt-8 text-lg font-semibold text-gray-900">Website orders and quotes</h2>
+        {emails.length === 0 ? (
+          <p className="mt-2 text-sm text-gray-600">QuickBooks has no email for this customer, so website orders can&apos;t be matched.</p>
+        ) : orders.length === 0 ? (
+          <p className="mt-2 text-sm text-gray-600">No website orders yet.</p>
+        ) : (
+          <div className="mt-2 overflow-x-auto rounded-xl border border-gray-200 bg-white">
+            <table className="w-full text-sm">
+              <caption className="sr-only">Website orders and quotes for this customer</caption>
+              <thead className="bg-gray-50 text-left text-xs text-gray-600">
+                <tr><th className="px-4 py-2">Date</th><th className="px-4 py-2">Reference</th><th className="px-4 py-2">Status</th><th className="px-4 py-2 text-right">Subtotal</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {orders.map((o) => (
+                  <tr key={o.id}>
+                    <td className="px-4 py-2 text-gray-700">{new Date(o.created_at).toLocaleDateString('en-US')}</td>
+                    <td className="px-4 py-2 font-mono text-gray-900">{o.reference_code}</td>
+                    <td className="px-4 py-2 text-gray-700">{STATUS[o.status] ?? o.status}</td>
+                    <td className="px-4 py-2 text-right tabular-nums text-gray-900">{dollars(o.subtotal_cents)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
