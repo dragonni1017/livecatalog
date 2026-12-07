@@ -34,7 +34,7 @@ interface AddForm {
 
 const EMPTY_FORM: AddForm = { email: '', name: '', company: '', price_tier_code: '', assigned_rep_email: '', notes: '' }
 
-export default function CustomerTable({ initialCustomers, tiers, reps = [] }: { initialCustomers: Customer[]; tiers: TierOption[]; reps?: string[] }) {
+export default function CustomerTable({ initialCustomers, tiers, reps = [], topPanel }: { initialCustomers: Customer[]; tiers: TierOption[]; reps?: string[]; topPanel?: React.ReactNode }) {
   const fid = useId()
   const [customers, setCustomers] = useState<Customer[]>(initialCustomers)
   const [adding, setAdding] = useState(false)
@@ -204,6 +204,8 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [] }: { 
         </div>
 
         {/* Add form */}
+        {topPanel}
+
         {adding && (
           <div className="mt-6 rounded-xl bg-white border border-gray-200 shadow-sm p-6">
             <h2 className="text-base font-semibold text-gray-900 mb-4">New Customer</h2>

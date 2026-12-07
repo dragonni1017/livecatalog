@@ -1,5 +1,6 @@
 import { getAdminClient } from '@/lib/supabase'
 import CustomerTable from './CustomerTable'
+import BackfillProfilesPanel from './BackfillProfilesPanel'
 import { listActiveRepEmails } from '@/lib/reps'
 
 export const dynamic = 'force-dynamic'
@@ -52,5 +53,12 @@ export default async function CustomersPage() {
     customers = []
   }
 
-  return <CustomerTable initialCustomers={customers} tiers={tiers} reps={reps} />
+  return (
+    <CustomerTable
+      initialCustomers={customers}
+      tiers={tiers}
+      reps={reps}
+      topPanel={<BackfillProfilesPanel tierLabels={Object.fromEntries(tiers.map((t) => [t.code, t.label]))} />}
+    />
+  )
 }
