@@ -15,6 +15,7 @@ import ResaleCertificateCard, { type CustomerCertificate } from './ResaleCertifi
 import AddressBookCard from './AddressBookCard'
 import { ADDRESS_FIELDS, type CustomerAddress } from '@/lib/customer-addresses'
 import { guidesAvailable } from '@/lib/order-guide-db'
+import { savedOrdersAvailable } from '@/lib/saved-orders-db'
 
 function statusBadge(status: OrderStatus) {
   switch (status) {
@@ -70,7 +71,7 @@ export default async function AccountPage() {
     .limit(20)
 
   const orderList = orders ?? []
-  const hasOrderGuides = await guidesAvailable(db)
+  const [hasOrderGuides, hasSavedOrders] = await Promise.all([guidesAvailable(db), savedOrdersAvailable(db)])
 
   // Same fields and scoping as GET /api/account/resale-certificate.
   const { data: certificate } = await db
@@ -127,6 +128,20 @@ export default async function AccountPage() {
           <span>
             <span className="block text-sm font-semibold text-gray-900">My order guide</span>
             <span className="block text-sm text-gray-600">Your usual items, ready to add to the cart in one click.</span>
+          </span>
+          <span aria-hidden="true" className="text-gray-500">→</span>
+        </Link>
+      )}
+
+      {/* Saved orders (migration 0102): only once the tables exist. */}
+      {hasSavedOrders && (
+        <Link
+          href="/saved-orders"
+          className="mb-6 flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:border-red-300"
+        >
+          <span>
+            <span className="block text-sm font-semibold text-gray-900">Saved orders</span>
+            <span className="block text-sm text-gray-600">Orders you saved from the cart to finish later.</span>
           </span>
           <span aria-hidden="true" className="text-gray-500">→</span>
         </Link>

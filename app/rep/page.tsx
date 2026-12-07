@@ -42,6 +42,12 @@ export default async function RepHomePage() {
               My quotes
             </Link>
             <Link
+              href="/saved-orders"
+              className="text-sm text-gray-500 hover:text-gray-700 underline"
+            >
+              Saved orders
+            </Link>
+            <Link
               href="/rep/order-guides"
               className="text-sm text-gray-500 hover:text-gray-700 underline"
             >

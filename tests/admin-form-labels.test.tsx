@@ -31,6 +31,7 @@ const { default: CleanupRowEditor } = await import('../components/admin/CleanupR
 const { default: CleanupNameFix } = await import('../components/admin/CleanupNameFix')
 const { default: SynonymManager } = await import('../app/admin/zero-results/SynonymManager')
 const { default: ApprovalsTable } = await import('../app/admin/approvals/ApprovalsTable')
+const { default: SavedOrdersTable } = await import('../app/admin/saved-orders/SavedOrdersTable')
 
 const categories = [{ id: 'c1', name: 'Toys', slug: 'toys' }, { id: 'c2', name: 'Party', slug: 'party' }]
 const now = '2026-12-04T00:00:00Z'
@@ -110,6 +111,14 @@ const cases: [string, ComponentType<never>, Record<string, unknown>, RegExp?][] 
     }],
     tiers: [{ code: 'wholesale', label: 'Wholesale' }, { code: 'retail', label: 'Retail' }],
     reps: ['ann@ly-usa.com'],
+  }],
+  // Saved orders (migration 0102): filters by who saved them and search.
+  ['SavedOrdersTable', SavedOrdersTable as ComponentType<never>, {
+    initial: [{
+      id: '00000000-0000-0000-0000-000000000001', owner_email: 'rep@example.com', owner_role: 'rep', label: 'Shop order',
+      customer_email: 'buyer@example.com', company: 'Shop', item_count: 3, created_at: '2026-12-01T00:00:00Z',
+      updated_at: '2026-12-02T00:00:00Z', submitted_at: null, submitted_reference: null,
+    }],
   }],
 ]
 
