@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
 // Promo-code guessing: only FAILED codes count, so a cart re-pricing with a
 // valid code on every quantity change is never limited. Ten wrong codes in 10
 // minutes pauses code checks for that IP for 10 minutes (per server instance).
-const promoFailures = createRateLimiter({ limit: 10, windowMs: 10 * 60_000 })
+const promoFailures = createRateLimiter({ name: 'promo-failures', limit: 10, windowMs: 10 * 60_000 })
 const promoBlockedUntil = new Map<string, number>()
 const PROMO_PAUSE_MS = 10 * 60_000
 
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
       if (!loaded) {
         promo = { code, applied: false, discountCents: 0, reason: 'Too many promo code attempts. Please try again in a few minutes.' }
       } else if (!loaded.promotion) {
-        if (!promoFailures.hit(ip)) {
+        if (!(await promoFailures.hit(ip))) {
           promoBlockedUntil.set(ip, Date.now() + PROMO_PAUSE_MS)
           if (promoBlockedUntil.size > 10_000) promoBlockedUntil.clear()
         }

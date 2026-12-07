@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 // Public form. Every submission is stored and emailed to SALES_ALERT_TO, so
 // fields are type-checked and capped, and each IP gets 5 an hour (per server
 // instance, lib/rate-limit.ts). Security re-check 2026-12-03.
-const limiter = createRateLimiter({ limit: 5, windowMs: 60 * 60_000 })
+const limiter = createRateLimiter({ name: 'credit-application', limit: 5, windowMs: 60 * 60_000 })
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** A trimmed string, or null when missing/blank. Non-strings count as missing; numbers are accepted as text. */
@@ -19,7 +19,7 @@ function text(v: unknown): string | null {
 }
 
 export async function POST(request: NextRequest) {
-  if (!limiter.hit(clientIp(request))) {
+  if (!(await limiter.hit(clientIp(request)))) {
     return NextResponse.json({ error: 'Too many applications from this connection. Please try again later.' }, { status: 429 })
   }
   try {
