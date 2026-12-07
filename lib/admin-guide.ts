@@ -29,6 +29,7 @@ export const WORKFLOWS: Workflow[] = [
       { text: 'If they want to pay on net terms, they fill in “Apply for net terms →” at the bottom of any page. You get an email, and it appears on', link: 'Net-Terms Applications', href: '/admin/credit-applications' },
       { text: 'Open it with Details. “What we already know” shows their quotes and whether they’re in QuickBooks or Erply. Check their payment history in QuickBooks, then click Approve (pick Net 30 or Net 60) or Decline. Leave “Email …” ticked to send them the answer.' },
       { text: 'If they’re tax-exempt, they upload a resale certificate from their account page. Check it on', link: 'Resale Certificates', href: '/admin/resale-certificates' },
+      { text: 'New sign-ups see no prices until approved. The dashboard shows how many are waiting; approve them (pick a tier, optionally a sales rep, and email them) on', link: 'Account approvals', href: '/admin/approvals' },
       { text: 'To give them their prices, go to', link: 'Customer Profiles', href: '/admin/customers' },
       { text: 'Click Add customer. Enter the exact email they sign in with, their name and company, pick the Price Tier, and click Save. For someone already listed, click Edit on their row and change Price Tier.' },
       { text: 'Tell them to sign in with that email. The top of the website then shows “<Tier> pricing” and every price is theirs, in the catalog, the cart and the order. Nothing emails them about it, so let them know yourself.' },
@@ -235,6 +236,17 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         what: 'Tax-exempt certificates customers uploaded.',
         steps: ['Open each one, check it, and click Verify or Reject (Reject asks for a reason).'],
         after: 'Verify makes the customer’s estimated sales tax $0 on orders shipping to that state. Prices don’t change, and the customer isn’t emailed.',
+      },
+      {
+        screen: 'Account approvals',
+        href: '/admin/approvals',
+        what: 'Customers who signed up on the website but have no customer profile, so they see no prices yet. Each shows any orders and the Erply customer they most likely are.',
+        steps: [
+          'Check the suggested tier (it comes from their Erply group when the match is strong), pick a sales rep if they have one, and click Approve. Leave “Email them that they’re approved” ticked to tell them.',
+          'Several at once: tick them, choose a tier at the top and click Approve selected.',
+          'Not a wholesale customer? Click Keep at standard pricing: they stay on normal prices and leave the list.',
+        ],
+        after: 'They see their prices the next time they sign in. To change a tier later, use Customer profiles.',
       },
       {
         screen: 'Returns',
