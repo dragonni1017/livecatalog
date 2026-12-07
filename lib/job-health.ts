@@ -27,6 +27,8 @@ export interface JobHealthInputs {
   wooRun: { started_at: string; mode: string; status: string; message: string | null } | null
   customerRun: { started_at: string; status: string; message: string | null } | null
   readinessRun: { started_at: string; status: string; message: string | null } | null
+  /** Nightly backup (job_runs 'backup', lib/backup-run.ts). Optional: older callers/tests omit it. */
+  backupRun?: { started_at: string; status: string; message: string | null } | null
   qbSessionAt: string | null
   itemPull: { status: string | null; completed_at: string | null; requested_at: string | null; error_message: string | null } | null
   emails: { failed: number; fallback: number; sent: number; lastAt: string | null }
@@ -86,6 +88,17 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
     out.push({ key: 'erply_readiness', label: 'Erply readiness', href: '/admin/erply-readiness', level, message, lastRun: r?.started_at ?? null })
   }
 
+  // Nightly backup, daily 11:00 UTC (job_runs 'backup', lib/backup-run.ts).
+  if (i.backupRun !== undefined) {
+    const r = i.backupRun
+    let level: HealthLevel, message: string
+    if (!r) { level = 'unknown'; message = 'No backup yet (nightly at 11:00 UTC, or Run backup now).' }
+    else if ((now - Date.parse(r.started_at)) / HOUR > 26) { level = 'warning'; message = `No backup for ${ago(r.started_at, now).replace(' ago', '')}; it should run nightly.` }
+    else if (r.status !== 'ok') { level = 'warning'; message = r.message ?? `Latest backup: ${r.status}.` }
+    else { level = 'ok'; message = r.message ?? 'Backed up in the last day.' }
+    out.push({ key: 'backup', label: 'Nightly backup', href: '/admin/backups', level, message, lastRun: r?.started_at ?? null })
+  }
+
   // QuickBooks Web Connector: calls in every 15 minutes.
   {
     const at = i.qbSessionAt
@@ -124,7 +137,7 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
 /** Reads each job's latest state. A table that can't be read counts as no data, not a crash. */
 export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>, now: number = Date.now()): Promise<JobHealthInputs> {
   const weekAgo = new Date(now - 7 * 24 * HOUR).toISOString()
-  const [sync, woo, cust, ready, qb, pull, mail] = await Promise.all([
+  const [sync, woo, cust, ready, qb, pull, mail, backup] = await Promise.all([
     db.from('sync_runs').select('source, status, started_at').order('started_at', { ascending: false }).limit(10),
     db.from('woo_visibility_runs').select('started_at, mode, status, message').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('job_runs').select('started_at, status, message').eq('job', 'customer_sync').order('started_at', { ascending: false }).limit(1).maybeSingle(),
@@ -132,6 +145,7 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     db.from('qb_sessions').select('opened_at').order('opened_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('qb_item_pull_state').select('status, completed_at, requested_at, error_message').eq('id', 1).maybeSingle(),
     db.from('email_log').select('status, sent_at').gte('sent_at', weekAgo).order('sent_at', { ascending: false }).limit(1000),
+    db.from('job_runs').select('started_at, status, message').eq('job', 'backup').order('started_at', { ascending: false }).limit(1).maybeSingle(),
   ])
   const mails = (mail.data ?? []) as { status: string; sent_at: string }[]
   return {
@@ -139,6 +153,7 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     wooRun: (woo.data as JobHealthInputs['wooRun']) ?? null,
     customerRun: (cust.data as JobHealthInputs['customerRun']) ?? null,
     readinessRun: (ready.data as JobHealthInputs['readinessRun']) ?? null,
+    backupRun: (backup.data as JobHealthInputs['backupRun']) ?? null,
     qbSessionAt: (qb.data as { opened_at: string } | null)?.opened_at ?? null,
     itemPull: (pull.data as JobHealthInputs['itemPull']) ?? null,
     emails: {

@@ -1,5 +1,7 @@
 {
-  "regions": ["pdx1"],
+  "regions": [
+    "pdx1"
+  ],
   "crons": [
     {
       "path": "/api/sync",
@@ -20,6 +22,10 @@
     {
       "path": "/api/cron/waiting-digest",
       "schedule": "0 15 * * 1"
+    },
+    {
+      "path": "/api/cron/backup",
+      "schedule": "0 11 * * *"
     }
   ]
 }
