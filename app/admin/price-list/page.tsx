@@ -32,7 +32,7 @@ export default async function PriceListPage({ searchParams }: PriceListPageProps
   const PAGE = 1000
   const products: Product[] = []
   for (let from = 0; ; from += PAGE) {
-    let q = supabase
+    let q = getAdminClient()
       .from('products')
       .select('*, category:categories!products_category_id_fkey(*)')
       .eq('is_active', true)

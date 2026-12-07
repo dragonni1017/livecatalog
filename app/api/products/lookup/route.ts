@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, supabase } from '@/lib/supabase'
+import { getAdminClient } from '@/lib/supabase'
 import { getPriceAudience } from '@/lib/price-access'
 
 export const dynamic = 'force-dynamic'
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const skus = [...new Set(body.skus.map((s: unknown) => String(s).trim()).filter(Boolean))].slice(0, 200)
     if (skus.length === 0) return NextResponse.json({ products: [] })
 
-    const { data, error } = await supabase
+    const { data, error } = await getAdminClient()
       .from('products')
       .select('id, sku, name, price_cents, image_url, stock_qty')
       .in('sku', skus)

@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic'
 // Each order emails the customer address typed in. Ten per 15 minutes per IP
 // is far above a real buyer and stops the endpoint being used as a mail relay
 // (per server instance, lib/rate-limit.ts).
-const limiter = createRateLimiter({ limit: 10, windowMs: 15 * 60_000 })
+const limiter = createRateLimiter({ name: 'orders', limit: 10, windowMs: 15 * 60_000 })
 
 function isMockMode(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
@@ -27,7 +27,7 @@ function isMockMode(): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  if (!limiter.hit(clientIp(request))) {
+  if (!(await limiter.hit(clientIp(request)))) {
     return NextResponse.json({ error: 'Too many order requests from this connection. Please wait a few minutes and try again.' }, { status: 429 })
   }
   try {
