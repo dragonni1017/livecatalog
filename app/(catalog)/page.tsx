@@ -87,7 +87,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const departmentPhotosMap = isLandingView ? await loadDepartmentPhotos(categories) : null
 
   // Build product query
-  let query = supabase
+  let query = getAdminClient()
     .from('products')
     .select('*, category:categories!products_category_id_fkey(*)', { count: 'exact' })
 
@@ -208,7 +208,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
     const vocab = await loadSearchVocabulary()
     const fixed = vocab ? suggestSearch(q, vocab) : null
     if (fixed) {
-      let check = supabase.from('products').select('id')
+      let check = getAdminClient().from('products').select('id')
       if (!showAll) check = check.eq('is_active', true).eq('manually_hidden', false)
       for (const word of searchWords(fixed)) check = check.or(wordOrFilter(word, SEARCH_FIELDS, categories))
       const { data: hit } = await check.limit(1)

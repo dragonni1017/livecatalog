@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { supabase, getAdminClient } from '@/lib/supabase'
+import { getAdminClient, supabase } from '@/lib/supabase'
 import ProductCard from '@/components/catalog/ProductCard'
 import CategoryNav from '@/components/catalog/CategoryNav'
 import { loadCategoryCounts } from '@/lib/category-counts'

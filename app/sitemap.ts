@@ -28,7 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const PAGE = 1000
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabase
+      const { data, error } = await getAdminClient()
         .from('products')
         .select('id, updated_at')
         .eq('is_active', true)

@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { supabase, getAdminClient } from '@/lib/supabase'
+import { getAdminClient, supabase } from '@/lib/supabase'
 import { COLLECTION_FIELDS, isLive, loadCollectionProductIds, loadLiveCollections, type Collection } from '@/lib/collections'
 import ProductCard from '@/components/catalog/ProductCard'
 import CategoryNav from '@/components/catalog/CategoryNav'
@@ -43,7 +43,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
     loadLiveCollections(db),
     ids.length
       ? (() => {
-          const query = supabase
+          const query = getAdminClient()
             .from('products')
             .select(
               'id, sku, barcode, name, description, price_cents, case_price_cents, category_id, image_url, stock_qty, is_active, manually_hidden, created_at, updated_at, category:categories!products_category_id_fkey(id, name, slug, display_order)',
