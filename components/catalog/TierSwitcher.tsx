@@ -113,6 +113,7 @@ export default function TierSwitcher({ tiers }: { tiers: PriceTier[] }) {
       title="Rep pricing"
     >
       <select
+        aria-label="Pricing tier for this order (rep)"
         value={current ?? ''}
         onChange={handleChange}
         className="w-24 rounded border border-amber-300 bg-white px-1 py-0.5 text-xs font-medium text-amber-900 focus:outline-none focus:ring-1 focus:ring-amber-500"

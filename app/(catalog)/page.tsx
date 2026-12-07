@@ -292,6 +292,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               <input
                 type="number"
                 name="minPrice"
+                aria-label="Minimum price"
                 defaultValue={minPrice ?? ''}
                 placeholder="Min"
                 min="0"
@@ -305,6 +306,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               <input
                 type="number"
                 name="maxPrice"
+                aria-label="Maximum price"
                 defaultValue={maxPrice ?? ''}
                 placeholder="Max"
                 min="0"

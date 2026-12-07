@@ -424,8 +424,8 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                       </tr>
                     ) : (
                       <tr key={c.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-4 py-3 font-medium text-gray-900">{c.company ?? <span className="text-gray-400">—</span>}</td>
-                        <td className="px-4 py-3 text-gray-700">{c.name ?? <span className="text-gray-400">—</span>}</td>
+                        <td className="px-4 py-3 font-medium text-gray-900">{c.company ?? <span className="text-gray-500">—</span>}</td>
+                        <td className="px-4 py-3 text-gray-700">{c.name ?? <span className="text-gray-500">—</span>}</td>
                         <td className="px-4 py-3 text-gray-600">{c.email}</td>
                         <td className="px-4 py-3">
                           <InviteCell email={c.email} account={accounts[c.email.toLowerCase()] ?? null} lastInviteAt={invites[c.email.toLowerCase()] ?? null} />
@@ -442,10 +442,10 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                               {tiers.find(t => t.code === c.price_tier_code)?.label ?? c.price_tier_code}
                             </span>
                           ) : (
-                            <span className="text-gray-400">—</span>
+                            <span className="text-gray-500">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-700">{c.assigned_rep_email ?? <span className="text-gray-400">—</span>}</td>
+                        <td className="px-4 py-3 text-xs text-gray-700">{c.assigned_rep_email ?? <span className="text-gray-500">—</span>}</td>
                         <td className="px-4 py-3">
                           {c.order_count > 0 ? (
                             <Link
@@ -455,10 +455,10 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                               {c.order_count} order{c.order_count !== 1 ? 's' : ''}
                             </Link>
                           ) : (
-                            <span className="text-gray-400 text-xs">—</span>
+                            <span className="text-gray-500 text-xs">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-gray-600 max-w-xs truncate">{c.notes ?? <span className="text-gray-400">—</span>}</td>
+                        <td className="px-4 py-3 text-gray-600 max-w-xs truncate">{c.notes ?? <span className="text-gray-500">—</span>}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-2">
                             <button

@@ -46,6 +46,7 @@ export default function BackInStockForm({ productId }: BackInStockFormProps) {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="Your email address"
+        aria-label="Your email address, to hear when it's back in stock"
         required
         className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500 sm:w-auto sm:flex-1"
       />

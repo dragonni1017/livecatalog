@@ -249,6 +249,7 @@ export default function AddToCartButton({ product, variant = 'card', unitSizes: 
                 step={0.01}
                 autoFocus
                 value={customPrice}
+                aria-label={`Custom price for ${product.name}, in dollars`}
                 onChange={(e) => setCustomPrice(e.target.value)}
                 onClick={stop}
                 placeholder={(effectivePriceCents / 100).toFixed(2)}
