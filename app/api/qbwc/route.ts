@@ -10,6 +10,7 @@ import { taxMemoLine } from '@/lib/sales-tax'
 import { autoRequestItemPull, recordQbChanges } from '@/lib/qb-change-capture'
 import { maybeRunWooVisibility } from '@/lib/woo-visibility-run'
 import { runPendingLiveStockSync } from '@/lib/erply-stock-live'
+import { upsertCustomerDirectoryPage } from '@/lib/qb-customer-directory-write'
 import {
   buildCustomerAddRq,
   buildCustomerFullQueryRq,
@@ -701,16 +702,10 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
       await updateCustomerPullState(db, { status: 'error', error_message: result.status.message || 'Customer pull failed' })
     } else {
       if (result.customers.length > 0) {
-        await db.from('qb_customer_directory').upsert(
-          result.customers.map((c) => ({
-            qb_customer_list_id: c.listId,
-            full_name: c.fullName,
-            company_name: c.companyName ?? null,
-            email: c.email ?? null,
-            phone: c.phone ?? null,
-            pulled_at: new Date().toISOString(),
-          })),
-        )
+        // Includes each customer's QuickBooks Rep (migration 0101); falls back
+        // to the original columns when that migration isn't applied yet.
+        const { error: dirError } = await upsertCustomerDirectoryPage(db, result.customers)
+        if (dirError) console.error('[qbwc] customer directory upsert failed:', dirError.message)
       }
       if (result.iteratorId && (result.remainingCount ?? 0) > 0) {
         // More pages remain — stay in customer_full_query so the next

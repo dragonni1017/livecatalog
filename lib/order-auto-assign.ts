@@ -3,6 +3,7 @@ import { logAudit } from '@/lib/audit'
 import { ilikeExact } from '@/lib/order-access'
 import { loadRepAccounts } from '@/lib/rep-accounts'
 import { chooseAutoOwner, type PreviousOrder } from '@/lib/order-owner'
+import { quickbooksRepForEmail } from '@/lib/customer-reps'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -46,6 +47,9 @@ export async function autoAssignOrder(db: Db, orderId: string): Promise<void> {
         .eq('email', order.customer_email.trim().toLowerCase())
         .maybeSingle()
       customerRep = customer?.assigned_rep_email ?? null
+      // No website-profile rep: the QuickBooks customer's rep (set on the site
+      // or mapped from QuickBooks' Rep field, migration 0101). Null before 0101.
+      if (!customerRep) customerRep = await quickbooksRepForEmail(db, order.customer_email)
     }
 
     const owner = chooseAutoOwner(order, previous, reps, customerRep)

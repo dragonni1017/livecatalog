@@ -276,6 +276,10 @@ export interface QbCustomerDirectoryEntry {
   companyName?: string
   email?: string
   phone?: string
+  // The customer's Rep in QuickBooks (SalesRepRef > FullName, usually the
+  // rep's initials). Undefined when no rep is set. Mapped to a rep account by
+  // lib/customer-reps.ts (migration 0101).
+  salesRep?: string
 }
 
 export interface CustomerFullQueryResult {
@@ -302,6 +306,7 @@ export function parseCustomerFullQueryRs(xml: string): CustomerFullQueryResult {
       companyName: r.CompanyName ? String(r.CompanyName) : undefined,
       email: r.Email ? String(r.Email) : undefined,
       phone: r.Phone ? String(r.Phone) : undefined,
+      salesRep: r.SalesRepRef?.FullName ? String(r.SalesRepRef.FullName).trim() || undefined : undefined,
     }))
 
   const iteratorId = rs?.['@_iteratorID'] ? String(rs['@_iteratorID']) : undefined

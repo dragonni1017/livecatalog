@@ -31,6 +31,8 @@ const { default: CleanupRowEditor } = await import('../components/admin/CleanupR
 const { default: CleanupNameFix } = await import('../components/admin/CleanupNameFix')
 const { default: SynonymManager } = await import('../app/admin/zero-results/SynonymManager')
 const { default: ApprovalsTable } = await import('../app/admin/approvals/ApprovalsTable')
+const { default: CustomerRepTable } = await import('../app/admin/customer-reps/CustomerRepTable')
+const { default: RepInitialsPanel } = await import('../app/admin/customer-reps/RepInitialsPanel')
 
 const categories = [{ id: 'c1', name: 'Toys', slug: 'toys' }, { id: 'c2', name: 'Party', slug: 'party' }]
 const now = '2026-12-04T00:00:00Z'
@@ -109,6 +111,17 @@ const cases: [string, ComponentType<never>, Record<string, unknown>, RegExp?][] 
       suggestedTier: 'wholesale', suggestedTierWhy: 'GOOD match', suggestedRep: null,
     }],
     tiers: [{ code: 'wholesale', label: 'Wholesale' }, { code: 'retail', label: 'Retail' }],
+    reps: ['ann@ly-usa.com'],
+  }],
+  ['CustomerRepTable', CustomerRepTable as ComponentType<never>, {
+    rows: [
+      { listId: '80000001-1', name: 'Shop', fullName: 'Shop Inc', email: 'buyer@example.com', phone: '555-0100', qbRep: 'AN', rep: 'ann@ly-usa.com', source: 'site', lastOrder: now, tier: 'wholesale' },
+      { listId: '80000002-1', name: 'Store', fullName: 'Store', email: null, phone: null, qbRep: null, rep: null, source: null, lastOrder: null, tier: null },
+    ],
+    reps: ['ann@ly-usa.com'], disabled: false,
+  }],
+  ['RepInitialsPanel', RepInitialsPanel as ComponentType<never>, {
+    summary: [{ initials: 'AN', customers: 12, repEmail: 'ann@ly-usa.com' }, { initials: 'BK', customers: 3, repEmail: null }],
     reps: ['ann@ly-usa.com'],
   }],
 ]
