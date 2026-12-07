@@ -160,7 +160,7 @@ export default function StockAdjuster({ id, name, stockQty }: Props) {
                 <ul className="max-h-40 space-y-1.5 overflow-auto text-xs">
                   {history.map((h) => (
                     <li key={h.id} className="flex items-baseline justify-between gap-2 text-gray-600">
-                      <span className={h.delta > 0 ? 'text-green-600' : 'text-red-600'}>
+                      <span className={h.delta > 0 ? 'text-green-700' : 'text-red-600'}>
                         {h.delta > 0 ? `+${h.delta}` : h.delta}
                       </span>
                       <span className="flex-1 truncate">{h.reason || '—'}</span>

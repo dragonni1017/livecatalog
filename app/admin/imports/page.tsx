@@ -57,8 +57,8 @@ export default async function AdminImportsPage() {
                     <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">When</th>
                     <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Source</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Rows</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-green-600 uppercase tracking-wide">New</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-amber-600 uppercase tracking-wide">Updated</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-green-700 uppercase tracking-wide">New</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-amber-700 uppercase tracking-wide">Updated</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Deactivated</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Skipped</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-red-600 uppercase tracking-wide">Errors</th>
