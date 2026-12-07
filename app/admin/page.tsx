@@ -6,6 +6,7 @@ import { loadHiddenSearchDemand } from '@/lib/hidden-search-demand-load'
 import { lastSeen, queueAge, type QueueAge } from '@/lib/queue-age'
 import { jobHealth, loadJobHealthInputs, type JobHealth } from '@/lib/job-health'
 import { loadSetupInputs, setupSteps, type SetupStep } from '@/lib/setup-steps'
+import { countRecentUnresolved } from '@/lib/error-log-db'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,6 +28,7 @@ export default async function AdminDashboard() {
   let certPending = 0
   let returnsWaiting = 0
   let returnsNeedCredit = 0
+  let serverErrors = 0
   let waiting: WaitingSummary | null = null
   let pricesToReview = 0
   let namesToReview = 0
@@ -159,6 +161,9 @@ export default async function AdminDashboard() {
 
     // Background jobs: when each last ran and whether it worked (lib/job-health.ts).
     jobs = jobHealth(await loadJobHealthInputs(db))
+
+    // Server errors (migration 0096, lib/error-log.ts). Missing table = 0.
+    serverErrors = await countRecentUnresolved(db)
     // One-off steps only a person can do; each clears itself (lib/setup-steps.ts).
     steps = setupSteps(await loadSetupInputs(db))
 
@@ -199,6 +204,7 @@ export default async function AdminDashboard() {
       : emailFallback > 0
         ? [{ href: '/admin/emails', title: 'Email sender refused', tone: 'amber' as const, note: `${plural(emailFallback, 'email')} sent from the mailbox instead: fix SALES_ALERT_FROM` }]
         : []),
+    ...(serverErrors > 0 ? [{ href: '/admin/errors', title: 'Server errors', tone: 'red' as const, note: `${plural(serverErrors, 'unresolved error')} in the last 24 hours` }] : []),
     ...(certPending > 0 ? [{ href: '/admin/resale-certificates', title: 'Resale certificates', tone: 'amber' as const, note: `${plural(certPending, 'certificate')} awaiting review` }] : []),
     ...(qbChangesToReview > 0 ? [{ href: '/admin/quickbooks-changes', title: 'QuickBooks changes', tone: 'amber' as const, note: `${plural(qbChangesToReview, 'change')} from QuickBooks to review`, age: qbChangesAge }] : []),
     ...(pricesToReview > 0 ? [{ href: '/admin/price-review', title: 'Price review', tone: 'amber' as const, note: `${plural(pricesToReview, 'price')} to decide, each with a suggestion`, age: pricesAge }] : []),
@@ -259,6 +265,7 @@ export default async function AdminDashboard() {
         { href: '/admin/erply-readiness', title: 'Erply readiness', note: 'Weekly Erply check; products the register cannot sell' },
         { href: '/admin/customer-tiers', title: 'Customer tiers', note: 'Which price each customer gets (Erply groups)' },
         { href: '/admin/emails', title: 'Emails', note: 'What the site sent, what failed, send a test' },
+        { href: '/admin/errors', title: 'Server errors', note: 'Errors from the live site, kept 90 days' },
         { href: '/admin/import', title: 'Import from Excel', note: 'Update the catalog from an .xlsx file' },
         { href: '/admin/imports', title: 'Import history', note: 'What each Excel import changed' },
       ],

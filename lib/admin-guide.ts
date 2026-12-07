@@ -245,6 +245,15 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         ],
         after: 'Nothing changes in QuickBooks or stock automatically. The dashboard shows returns waiting for a decision or a credit.',
       },
+      {
+        screen: 'Server errors',
+        href: '/admin/errors',
+        what: 'Errors from the live site, kept for 90 days (Vercel’s own logs only last an hour). The same error is grouped with a count; emails, tokens and keys are removed before saving.',
+        steps: [
+          'When the dashboard shows “Server errors”, open it and send the message and route to whoever maintains the site.',
+          'Once it’s fixed, click Mark resolved. If it happens again it reopens by itself.',
+        ],
+      },
     ],
   },
   {
