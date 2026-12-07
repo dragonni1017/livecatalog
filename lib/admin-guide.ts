@@ -32,6 +32,7 @@ export const WORKFLOWS: Workflow[] = [
       { text: 'To give them their prices, go to', link: 'Customer Profiles', href: '/admin/customers' },
       { text: 'Click Add customer. Enter the exact email they sign in with, their name and company, pick the Price Tier, and click Save. For someone already listed, click Edit on their row and change Price Tier.' },
       { text: 'Tell them to sign in with that email. The top of the website then shows “<Tier> pricing” and every price is theirs, in the catalog, the cart and the order. Nothing emails them about it, so let them know yourself.' },
+      { text: 'Their usual items: customers save them with “Save to my order guide” on a product page or a past order, then add the whole list to the cart in one click from My account. To check or adjust it for them, click Order guide on their row in', link: 'Customer Profiles', href: '/admin/customers' },
     ],
     careful: [
       'Tiers: Retail = the normal website price, what everyone sees without a tier. Exclusive = 38% off it. Wholesale = 50% off (half price). Distribution Chain = 54% off.',

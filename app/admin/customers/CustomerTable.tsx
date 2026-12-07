@@ -429,6 +429,12 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                         <td className="px-4 py-3 text-gray-600">{c.email}</td>
                         <td className="px-4 py-3">
                           <InviteCell email={c.email} account={accounts[c.email.toLowerCase()] ?? null} lastInviteAt={invites[c.email.toLowerCase()] ?? null} />
+                          <Link
+                            href={`/admin/customers/order-guide?email=${encodeURIComponent(c.email)}`}
+                            className="mt-1 block text-xs text-red-600 hover:text-red-700"
+                          >
+                            Order guide
+                          </Link>
                         </td>
                         <td className="px-4 py-3">
                           {c.price_tier_code ? (
