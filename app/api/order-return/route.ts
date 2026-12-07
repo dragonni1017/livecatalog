@@ -28,8 +28,8 @@ export const dynamic = 'force-dynamic'
 // POST { reference, token?, action: 'submit', reason, details?, lines: [{ order_item_id, qty }], photos?: [path] }
 //   -> { rma_number }
 
-const prepareLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 60_000 })
-const submitLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 60_000 })
+const prepareLimiter = createRateLimiter({ name: 'return-photo', limit: 30, windowMs: 60 * 60_000 })
+const submitLimiter = createRateLimiter({ name: 'return-submit', limit: 10, windowMs: 60 * 60_000 })
 
 const NOT_FOUND = () => NextResponse.json({ error: 'Order not found.' }, { status: 404 })
 
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     const action = body.action
     if (action !== 'prepare' && action !== 'submit') return NextResponse.json({ error: 'Unknown action.' }, { status: 400 })
     const limiter = action === 'prepare' ? prepareLimiter : submitLimiter
-    if (!limiter.hit(clientIp(request))) {
+    if (!(await limiter.hit(clientIp(request)))) {
       return NextResponse.json({ error: 'Too many requests. Please wait a while and try again.' }, { status: 429 })
     }
 

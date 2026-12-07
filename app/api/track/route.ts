@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 // Real browsing sends a few events a minute (658 in the 7 days to
 // 2026-10-02). Without a cap, one script could add unlimited rows and drown
 // the analytics. Over the limit is dropped silently, never an error.
-const limiter = createRateLimiter({ limit: 60, windowMs: 60_000 })
+const limiter = createRateLimiter({ name: 'track', limit: 60, windowMs: 60_000, shared: false })
 
 function isMockMode(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
@@ -33,7 +33,7 @@ const SOURCES = new Set(['qr'])
 // the service-role client. Best-effort: never blocks or errors the user experience.
 export async function POST(request: NextRequest) {
   try {
-    if (!limiter.hit(clientIp(request))) {
+    if (!(await limiter.hit(clientIp(request)))) {
       return NextResponse.json({ ok: true, skipped: true })
     }
 

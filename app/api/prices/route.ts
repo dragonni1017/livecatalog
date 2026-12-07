@@ -15,10 +15,10 @@ export const dynamic = 'force-dynamic'
 // and anyone not 'priced' gets an empty map. Only products the catalog shows.
 
 const MAX_IDS = 200
-const limiter = createRateLimiter({ limit: 120, windowMs: 60_000 })
+const limiter = createRateLimiter({ name: 'prices', limit: 120, windowMs: 60_000, shared: false })
 
 export async function POST(request: NextRequest) {
-  if (!limiter.hit(clientIp(request))) return NextResponse.json({ error: 'Too many requests.' }, { status: 429 })
+  if (!(await limiter.hit(clientIp(request)))) return NextResponse.json({ error: 'Too many requests.' }, { status: 429 })
   const body = await request.json().catch(() => ({}))
   const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter((x: unknown): x is string => typeof x === 'string' && x.length <= 64))] : []
   if (ids.length > MAX_IDS) return NextResponse.json({ error: `At most ${MAX_IDS} products per request.` }, { status: 400 })
