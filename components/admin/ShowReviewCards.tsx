@@ -77,7 +77,7 @@ export default function ShowReviewCards({ cards }: { cards: ShowCard[] }) {
         {tab('kept', 'Kept hidden')}
       </div>
       {shown.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white px-6 py-12 text-center text-sm text-gray-400">Nothing here.</div>
+        <div className="rounded-xl border border-gray-200 bg-white px-6 py-12 text-center text-sm text-gray-500">Nothing here.</div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {shown.map((c) => (

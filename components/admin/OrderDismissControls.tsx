@@ -75,7 +75,7 @@ export default function OrderDismissControls({ id, dismissedAt, dismissedReason,
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <select
-          value={reason}
+          aria-label="Dismiss reason" value={reason}
           onChange={(e) => setReason(e.target.value as DismissReason)}
           disabled={busy}
           className="rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"

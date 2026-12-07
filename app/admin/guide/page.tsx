@@ -92,7 +92,7 @@ export default function AdminGuidePage() {
           </section>
         ))}
 
-        <p className="mt-10 text-xs text-gray-400">
+        <p className="mt-10 text-xs text-gray-500">
           Every change made on these screens is recorded in the Audit log with who made it, and the old value, so mistakes can
           be put back.
         </p>

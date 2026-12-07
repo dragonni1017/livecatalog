@@ -73,15 +73,15 @@ export default async function AdminImportsPage() {
                       <td className="px-4 py-3 text-right font-medium text-green-700">{r.inserted}</td>
                       <td className="px-4 py-3 text-right font-medium text-amber-700">{r.updated}</td>
                       <td className="px-4 py-3 text-right text-gray-600">{r.deactivated}</td>
-                      <td className="px-4 py-3 text-right text-gray-400">{r.skipped}</td>
-                      <td className={`px-4 py-3 text-right font-medium ${r.error_count > 0 ? 'text-red-600' : 'text-gray-400'}`}>
+                      <td className="px-4 py-3 text-right text-gray-500">{r.skipped}</td>
+                      <td className={`px-4 py-3 text-right font-medium ${r.error_count > 0 ? 'text-red-600' : 'text-gray-500'}`}>
                         {r.error_count}
                       </td>
                     </tr>
                   ))}
                   {runs.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-4 py-8 text-center text-sm text-gray-400">
+                      <td colSpan={8} className="px-4 py-8 text-center text-sm text-gray-500">
                         No imports recorded yet. Run an Excel import to see it here.
                       </td>
                     </tr>

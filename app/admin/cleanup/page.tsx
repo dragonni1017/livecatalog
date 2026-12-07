@@ -366,7 +366,7 @@ export default async function AdminCleanupPage({
           {issue !== 'photo' && <input type="hidden" name="issue" value={issue} />}
           <input
             type="search"
-            name="q"
+            aria-label="Search name or SKU" name="q"
             defaultValue={q ?? ''}
             placeholder="Search name or SKU…"
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900 w-56"
@@ -374,7 +374,7 @@ export default async function AdminCleanupPage({
           {/* Everything on the pricing tab is hidden, so the filter would only confuse */}
           {issue !== 'pricing' && (
             <select
-              name="visibility"
+              aria-label="Filter by visibility" name="visibility"
               defaultValue={visibility ?? ''}
               className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900"
             >
@@ -472,7 +472,7 @@ export default async function AdminCleanupPage({
               <tbody className="divide-y divide-gray-100">
                 {pageRows.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
+                    <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
                       Nothing left here.
                     </td>
                   </tr>
@@ -527,7 +527,7 @@ export default async function AdminCleanupPage({
                               <span className="text-xs text-amber-700">Flagged as needing a new photo</span>
                             </div>
                           ) : (
-                            <span className="text-xs text-gray-400">No image</span>
+                            <span className="text-xs text-gray-500">No image</span>
                           ))}
                         {issue === 'small-photo' && (
                           <div className="flex items-center gap-2">

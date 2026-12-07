@@ -66,7 +66,7 @@ export default async function PriceListPage({ searchParams }: PriceListPageProps
         <div className="flex items-center gap-3">
           <form>
             <select
-              name="category"
+              aria-label="Category" name="category"
               defaultValue={category ?? ''}
               className="rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm"
             >
@@ -78,7 +78,7 @@ export default async function PriceListPage({ searchParams }: PriceListPageProps
               ))}
             </select>
             <select
-              name="price"
+              aria-label="Price to show" name="price"
               defaultValue={price ?? ''}
               className="ml-2 max-w-[16rem] rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm"
             >
@@ -139,7 +139,7 @@ export default async function PriceListPage({ searchParams }: PriceListPageProps
         </section>
       ))}
 
-      {products.length === 0 && <p className="mt-8 text-sm text-gray-400">No products found.</p>}
+      {products.length === 0 && <p className="mt-8 text-sm text-gray-500">No products found.</p>}
     </div>
   )
 }

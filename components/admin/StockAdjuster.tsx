@@ -152,9 +152,9 @@ export default function StockAdjuster({ id, name, stockQty }: Props) {
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
                 Recent history
               </h3>
-              {historyLoading && <p className="text-xs text-gray-400">Loading…</p>}
+              {historyLoading && <p className="text-xs text-gray-500">Loading…</p>}
               {!historyLoading && history && history.length === 0 && (
-                <p className="text-xs text-gray-400">No manual adjustments yet.</p>
+                <p className="text-xs text-gray-500">No manual adjustments yet.</p>
               )}
               {!historyLoading && history && history.length > 0 && (
                 <ul className="max-h-40 space-y-1.5 overflow-auto text-xs">
@@ -164,7 +164,7 @@ export default function StockAdjuster({ id, name, stockQty }: Props) {
                         {h.delta > 0 ? `+${h.delta}` : h.delta}
                       </span>
                       <span className="flex-1 truncate">{h.reason || '—'}</span>
-                      <span className="shrink-0 text-gray-400">
+                      <span className="shrink-0 text-gray-500">
                         {h.changed_by_email} · {new Date(h.created_at).toLocaleDateString()}
                       </span>
                     </li>

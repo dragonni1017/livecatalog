@@ -61,7 +61,7 @@ function Row({ row }: { row: ReviewRow }) {
       <td className="px-3 py-3">
         <div className="font-mono text-xs font-semibold text-gray-900">{row.sku}</div>
         <div className="mt-0.5 max-w-xs text-xs text-gray-600">{p?.name ?? '(product missing)'}</div>
-        <div className="mt-1 text-xs text-gray-400">{row.grp}</div>
+        <div className="mt-1 text-xs text-gray-500">{row.grp}</div>
       </td>
       <td className="px-3 py-3 text-right text-sm tabular-nums text-gray-700">{p ? p.stock_qty.toLocaleString() : '—'}</td>
       <td className="px-3 py-3 text-right text-sm tabular-nums font-semibold text-gray-900">{money(now)}</td>
@@ -76,7 +76,7 @@ function Row({ row }: { row: ReviewRow }) {
             <div className="flex items-center gap-1.5">
               <span className="text-sm text-gray-500">$</span>
               <input
-                value={price}
+                aria-label={`Price for ${row.sku}`} value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && approve()}
                 inputMode="decimal"
@@ -206,7 +206,7 @@ export default function PriceReviewTable({ rows }: { rows: ReviewRow[] }) {
           </button>
         ))}
         <select
-          value={batch}
+          aria-label="Filter by batch" value={batch}
           onChange={(e) => { setBatch(e.target.value); setGroup('all') }}
           className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900"
         >
@@ -214,7 +214,7 @@ export default function PriceReviewTable({ rows }: { rows: ReviewRow[] }) {
           {batches.map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
         <select
-          value={group}
+          aria-label="Filter by group" value={group}
           onChange={(e) => setGroup(e.target.value)}
           className="rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900"
         >
@@ -238,7 +238,7 @@ export default function PriceReviewTable({ rows }: { rows: ReviewRow[] }) {
           <tbody className="divide-y divide-gray-100">
             {shown.map((r) => <Row key={r.id} row={r} />)}
             {shown.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-gray-400">Nothing here.</td></tr>
+              <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-gray-500">Nothing here.</td></tr>
             )}
           </tbody>
         </table>

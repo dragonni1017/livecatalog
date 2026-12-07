@@ -33,7 +33,7 @@ function DriftList({ drift }: { drift: StockDrift }) {
           {d.live ? '' : ' (hidden)'}
         </li>
       ))}
-      {drift.drifted > drift.sample.length && <li className="text-gray-400">…and {drift.drifted - drift.sample.length} more</li>}
+      {drift.drifted > drift.sample.length && <li className="text-gray-500">…and {drift.drifted - drift.sample.length} more</li>}
     </ul>
   )
 }
@@ -141,7 +141,7 @@ export default function SyncRunHistory({ runs, loadFailed }: { runs: Run[]; load
                               </li>
                             ))}
                             {uncategorized.count > uncategorized.sample.length && (
-                              <li className="text-gray-400">…and {uncategorized.count - uncategorized.sample.length} more</li>
+                              <li className="text-gray-500">…and {uncategorized.count - uncategorized.sample.length} more</li>
                             )}
                           </ul>
                           <p className="mt-1 max-w-xl text-gray-500">

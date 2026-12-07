@@ -41,7 +41,7 @@ export default function QuietCloseControls({ id, canDuplicate }: { id: string; c
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Close, no email</div>
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Close, no email</div>
       <div className="flex flex-wrap gap-1">
         {QUIET.map((q) => (
           <button

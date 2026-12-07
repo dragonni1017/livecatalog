@@ -724,7 +724,7 @@ export default function NewProductsPanel({
                       <input
                         type="checkbox"
                         className="mr-2 align-middle"
-                        checked={selected.has(line.id)}
+                        aria-label={`Select ${line.sku}`} checked={selected.has(line.id)}
                         disabled={!ready}
                         onChange={(e) => {
                           const next = new Set(selected)
@@ -745,10 +745,10 @@ export default function NewProductsPanel({
                     <p className="mt-0.5 text-xs text-gray-500">
                       Invoice line {line.invoice_line_no}: “{line.invoice_description}”
                       {line.invoice_match_basis && (
-                        <span className="ml-1 text-gray-400">({BASIS_LABEL[line.invoice_match_basis] ?? line.invoice_match_basis})</span>
+                        <span className="ml-1 text-gray-500">({BASIS_LABEL[line.invoice_match_basis] ?? line.invoice_match_basis})</span>
                       )}
                       {line.invoice_unit_price_cents != null && (
-                        <span className="ml-1 text-gray-400">· cost ${(line.invoice_unit_price_cents / 100).toFixed(2)}</span>
+                        <span className="ml-1 text-gray-500">· cost ${(line.invoice_unit_price_cents / 100).toFixed(2)}</span>
                       )}
                     </p>
                   ) : (
@@ -826,7 +826,7 @@ export default function NewProductsPanel({
                           Intended price (USD) *
                         </span>
                         <input
-                          value={draft.priceDollars}
+                          aria-label={`Intended price for ${line.sku}`} value={draft.priceDollars}
                           onChange={(e) => setDraft(line, { priceDollars: e.target.value })}
                           inputMode="decimal"
                           placeholder="0.00"
@@ -865,7 +865,7 @@ export default function NewProductsPanel({
                           ).map(([field, label, short, placeholder]) => (
                             <label key={field} className="block">
                               <span className="block text-[11px] leading-tight text-gray-500">
-                                {label} <span className="text-gray-400">({short})</span>
+                                {label} <span className="text-gray-500">({short})</span>
                               </span>
                               <input
                                 value={draft[field]}

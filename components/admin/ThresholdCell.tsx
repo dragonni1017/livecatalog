@@ -82,7 +82,7 @@ export default function ThresholdCell({ product, onSaved }: ThresholdCellProps) 
             type="button"
             onClick={handleReset}
             disabled={saving}
-            className="text-[10px] text-gray-400 hover:text-red-500 transition-colors disabled:opacity-50"
+            className="text-[10px] text-gray-500 hover:text-red-500 transition-colors disabled:opacity-50"
             title="Reset to global default"
           >
             Reset
@@ -98,7 +98,7 @@ export default function ThresholdCell({ product, onSaved }: ThresholdCellProps) 
         <input
           type="number"
           min={0}
-          value={value}
+          aria-label="Low-stock threshold" value={value}
           onChange={(e) => { setValue(e.target.value); setError(null) }}
           placeholder="Global"
           className="w-16 rounded border border-gray-300 px-1.5 py-0.5 text-xs text-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900"
@@ -119,7 +119,7 @@ export default function ThresholdCell({ product, onSaved }: ThresholdCellProps) 
         <button
           type="button"
           onClick={() => setEditing(false)}
-          className="text-[10px] text-gray-400 hover:text-gray-600"
+          className="text-[10px] text-gray-500 hover:text-gray-600"
         >
           Cancel
         </button>

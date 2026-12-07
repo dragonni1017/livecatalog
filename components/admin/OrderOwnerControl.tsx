@@ -52,7 +52,7 @@ export default function OrderOwnerControl({ id, owner, reps }: Props) {
   return (
     <div>
       <select
-        value={value}
+        aria-label="Order owner" value={value}
         onChange={(e) => change(e.target.value)}
         disabled={busy}
         className="rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500 disabled:opacity-50"

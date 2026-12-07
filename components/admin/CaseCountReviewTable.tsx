@@ -58,7 +58,7 @@ function Row({ row, selected, onSelect }: { row: CaseCountReviewRow; selected: b
       </td>
       <td className="px-3 py-3">
         <div className="font-mono text-xs font-semibold text-gray-900">{row.sku}</div>
-        <div className="mt-1 text-xs text-gray-400">
+        <div className="mt-1 text-xs text-gray-500">
           {row.product?.sold_by ? `sold by ${row.product.sold_by}` : ''}
           {row.product?.manually_hidden ? ' · hidden' : ''}
         </div>
@@ -115,7 +115,7 @@ function Row({ row, selected, onSelect }: { row: CaseCountReviewRow; selected: b
               value={name}
               onChange={(e) => setName(e.target.value)}
               rows={2}
-              placeholder="Pick a count above or type the new name"
+              aria-label={`New name for ${row.sku}`} placeholder="Pick a count above or type the new name"
               disabled={busy}
               className="w-full min-w-[18rem] rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
             />
@@ -199,7 +199,7 @@ export default function CaseCountReviewTable({ rows }: { rows: CaseCountReviewRo
           </button>
         ))}
         {view === 'pending' && (
-          <select value={agree} onChange={(e) => setAgree(e.target.value as 'all' | 'agree' | 'disagree')} className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900">
+          <select aria-label="Filter rows" value={agree} onChange={(e) => setAgree(e.target.value as 'all' | 'agree' | 'disagree')} className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900">
             <option value="all">All rows</option>
             <option value="agree">Two or more sources agree</option>
             <option value="disagree">Sources disagree</option>
@@ -243,7 +243,7 @@ export default function CaseCountReviewTable({ rows }: { rows: CaseCountReviewRo
           <tbody className="divide-y divide-gray-100">
             {shown.map((r) => <Row key={r.id} row={r} selected={selected.has(r.id)} onSelect={toggle} />)}
             {shown.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-gray-400">Nothing here.</td></tr>
+              <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-gray-500">Nothing here.</td></tr>
             )}
           </tbody>
         </table>

@@ -127,7 +127,7 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={() => { setRequire2fa(false); setTotp(''); setError('') }}
-                className="mt-2 text-xs text-gray-400 hover:text-gray-600 transition-colors"
+                className="mt-2 text-xs text-gray-500 hover:text-gray-600 transition-colors"
               >
                 &larr; Back to password
               </button>

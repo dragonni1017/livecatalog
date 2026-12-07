@@ -57,7 +57,7 @@ function Row({ row, selected, onSelect, onEdited }: { row: NameReviewRow; select
       </td>
       <td className="px-3 py-3">
         <div className="font-mono text-xs font-semibold text-gray-900">{row.sku}</div>
-        <div className="mt-1 text-xs text-gray-400">{row.problem}</div>
+        <div className="mt-1 text-xs text-gray-500">{row.problem}</div>
       </td>
       <td className="px-3 py-3 text-sm text-gray-800">
         {row.current_name}
@@ -71,7 +71,7 @@ function Row({ row, selected, onSelect, onEdited }: { row: NameReviewRow; select
               value={name}
               onChange={(e) => { setName(e.target.value); onEdited(row.id, e.target.value.trim() !== (row.suggested_name ?? '').trim()) }}
               rows={2}
-              placeholder="Type the new name"
+              aria-label={`New name for ${row.sku}`} placeholder="Type the new name"
               disabled={busy}
               className="w-full min-w-[18rem] rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
             />
@@ -154,7 +154,7 @@ export default function NameReviewTable({ rows }: { rows: NameReviewRow[] }) {
           </button>
         ))}
         <select
-          value={problem}
+          aria-label="Filter by problem" value={problem}
           onChange={(e) => setProblem(e.target.value)}
           className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900"
         >
@@ -205,7 +205,7 @@ export default function NameReviewTable({ rows }: { rows: NameReviewRow[] }) {
           <tbody className="divide-y divide-gray-100">
             {shown.map((r) => <Row key={r.id} row={r} selected={selected.has(r.id)} onSelect={toggle} onEdited={onEdited} />)}
             {shown.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-gray-400">Nothing here.</td></tr>
+              <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-gray-500">Nothing here.</td></tr>
             )}
           </tbody>
         </table>

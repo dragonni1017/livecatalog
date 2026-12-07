@@ -113,7 +113,7 @@ export default async function PhotoShotListPage({
             {ranked.length} in-stock product{ranked.length === 1 ? '' : 's'} still need a photo ({priced} priced, so
             ready to sell once photographed). Most worth shooting first: holiday coming up, then SKUs customers
             searched for, then newest arrivals. Name each photo by its SKU (SKU, SKU-2, …) and drop them on{' '}
-            <Link href="/admin/cleanup" className="text-red-600 hover:underline">Cleanup → Needs photo</Link>; each
+            <Link href="/admin/cleanup" className="text-red-600 underline hover:text-red-700">Cleanup → Needs photo</Link>; each
             product leaves this list once its photo is in.
           </p>
         </div>
@@ -136,7 +136,7 @@ export default async function PhotoShotListPage({
           <form action="/admin/photo-shot-list" className="flex items-center gap-2">
             {size !== 50 && <input type="hidden" name="n" value={size ? String(size) : 'all'} />}
             <select
-              name="category"
+              aria-label="Filter by category" name="category"
               defaultValue={category ?? ''}
               className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
             >
@@ -166,7 +166,7 @@ export default async function PhotoShotListPage({
         </div>
 
         {shown.length === 0 ? (
-          <div className="rounded-xl bg-white border border-gray-200 px-6 py-12 text-center text-sm text-gray-400">
+          <div className="rounded-xl bg-white border border-gray-200 px-6 py-12 text-center text-sm text-gray-500">
             Nothing to shoot: every in-stock product{category ? ' in this category' : ''} has a photo.
           </div>
         ) : (
@@ -186,7 +186,7 @@ export default async function PhotoShotListPage({
               <tbody className="divide-y divide-gray-100">
                 {shown.map((r, i) => (
                   <tr key={r.product.id} className="break-inside-avoid">
-                    <td className="px-3 py-2 text-gray-400">{i + 1}</td>
+                    <td className="px-3 py-2 text-gray-500">{i + 1}</td>
                     <td className="px-3 py-2 hidden print:table-cell">
                       <span className="inline-block h-4 w-4 border border-gray-500" />
                     </td>
@@ -219,7 +219,7 @@ export default async function PhotoShotListPage({
         {size && inCategory.length > shown.length && (
           <p className="mt-3 text-sm text-gray-500 print:hidden">
             Showing the top {shown.length} of {inCategory.length}.{' '}
-            <Link href={link({ n: 'all' })} className="text-red-600 hover:underline">Show all</Link>
+            <Link href={link({ n: 'all' })} className="text-red-600 underline hover:text-red-700">Show all</Link>
           </p>
         )}
       </div>

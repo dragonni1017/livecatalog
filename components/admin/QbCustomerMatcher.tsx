@@ -196,7 +196,7 @@ export default function QbCustomerMatcher({
                 {PULL_LABEL[pull.status]}
                 {pull.status === 'error' && pull.error_message ? ` — ${pull.error_message}` : ''}
               </p>
-              <p className="mt-0.5 text-xs text-gray-400">
+              <p className="mt-0.5 text-xs text-gray-500">
                 {directoryCount} customer{directoryCount === 1 ? '' : 's'} pulled
                 {pull.completed_at ? ` · last completed ${formatDate(pull.completed_at)}` : ''}
               </p>
@@ -209,7 +209,7 @@ export default function QbCustomerMatcher({
               {polling ? 'Pulling…' : requesting ? 'Requesting…' : 'Pull from QuickBooks'}
             </button>
           </div>
-          <p className="mt-3 text-xs text-gray-400">
+          <p className="mt-3 text-xs text-gray-500">
             This only runs the next time QuickBooks Web Connector polls (up to its 15-minute interval,
             or trigger it manually from Web Connector&apos;s own &quot;Update Selected&quot; button) — this page
             just requests it and reflects progress.
@@ -241,7 +241,7 @@ export default function QbCustomerMatcher({
                       <td className="px-5 py-3 text-gray-900">{b.email}</td>
                       <td className="px-3 py-3 text-gray-700">
                         {b.name}
-                        {b.company ? <div className="text-xs text-gray-400">{b.company}</div> : null}
+                        {b.company ? <div className="text-xs text-gray-500">{b.company}</div> : null}
                       </td>
                       <td className="px-3 py-3 text-xs text-gray-500">{formatDate(b.lastOrderAt)}</td>
                       <td className="px-3 py-3">
@@ -256,7 +256,7 @@ export default function QbCustomerMatcher({
                             </div>
                           </div>
                         ) : (
-                          <span className="text-xs text-gray-400">Not linked</span>
+                          <span className="text-xs text-gray-500">Not linked</span>
                         )}
                       </td>
                       <td className="px-5 py-3 text-right">
@@ -265,7 +265,7 @@ export default function QbCustomerMatcher({
                             <input
                               autoFocus
                               type="text"
-                              value={query}
+                              aria-label={`Search QuickBooks customers for ${b.email}`} value={query}
                               onChange={(e) => handleQueryChange(e.target.value)}
                               placeholder="Search QuickBooks customers…"
                               className="w-56 rounded border border-gray-300 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -280,8 +280,8 @@ export default function QbCustomerMatcher({
                                       className="block w-full px-2 py-1.5 text-left text-xs hover:bg-gray-50 disabled:opacity-50"
                                     >
                                       <span className="font-medium text-gray-900">{m.full_name}</span>
-                                      {m.company_name ? <span className="text-gray-400"> · {m.company_name}</span> : null}
-                                      {m.email ? <div className="text-gray-400">{m.email}</div> : null}
+                                      {m.company_name ? <span className="text-gray-500"> · {m.company_name}</span> : null}
+                                      {m.email ? <div className="text-gray-500">{m.email}</div> : null}
                                     </button>
                                   </li>
                                 ))}
@@ -289,7 +289,7 @@ export default function QbCustomerMatcher({
                             )}
                             <button
                               onClick={() => setSearchingEmail(null)}
-                              className="mt-1 text-xs text-gray-400 hover:text-gray-600"
+                              className="mt-1 text-xs text-gray-500 hover:text-gray-600"
                             >
                               Cancel
                             </button>

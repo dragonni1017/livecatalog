@@ -79,13 +79,13 @@ export default function CleanupNameFix({ sku, currentName, suggestion }: Props) 
     <div className="flex min-w-[22rem] flex-col gap-2">
       <input
         type="text"
-        value={to}
+        aria-label={`Corrected name for ${sku}`} value={to}
         onChange={(e) => setTo(e.target.value)}
         placeholder={suggestion ? '' : 'No mechanical fix — type the corrected name'}
         className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900"
       />
       {!suggestion && (
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-gray-500">
           No suggestion: the fix isn&apos;t mechanical. Pack-spec changes go through scripts/fix-product-names.ts.
         </p>
       )}
@@ -129,7 +129,7 @@ export default function CleanupNameFix({ sku, currentName, suggestion }: Props) 
                   }
                 >
                   {r.status}
-                  {r.id ? <span className="text-gray-400"> #{r.id}</span> : null}
+                  {r.id ? <span className="text-gray-500"> #{r.id}</span> : null}
                   {r.status.startsWith('SKIPPED — name differs') && r.oldName && (
                     <div className="text-gray-500">holds: {r.oldName}</div>
                   )}

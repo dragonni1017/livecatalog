@@ -56,7 +56,7 @@ export default function PhotoCheckButton() {
                   <a href={`/product/${b.id}`} className="text-gray-800 hover:text-red-600" target="_blank" rel="noreferrer">
                     <span className="font-mono text-xs">{b.sku}</span> {b.name}
                   </a>
-                  <span className="text-xs text-gray-400">{b.detail}</span>
+                  <span className="text-xs text-gray-500">{b.detail}</span>
                 </li>
               ))}
             </ul>

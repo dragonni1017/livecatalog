@@ -62,7 +62,7 @@ export default function BulkActionBar({
       {/* Amount input */}
       <input
         type="number"
-        value={amount}
+        aria-label="Stock amount" value={amount}
         onChange={(e) => onAmountChange(e.target.value)}
         placeholder={mode === 'adjust' ? 'e.g. −5 or 10' : 'e.g. 0 or 50'}
         className="w-32 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900"
@@ -89,7 +89,7 @@ export default function BulkActionBar({
       <button
         type="button"
         onClick={onClearSelection}
-        className="ml-auto text-sm text-gray-400 hover:text-gray-600 transition-colors shrink-0"
+        className="ml-auto text-sm text-gray-500 hover:text-gray-600 transition-colors shrink-0"
       >
         Clear selection
       </button>

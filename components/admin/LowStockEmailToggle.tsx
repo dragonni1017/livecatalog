@@ -52,7 +52,7 @@ export default function LowStockEmailToggle({ initialEnabled, recipientSet = tru
       {!recipientSet ? (
         <span className="text-xs text-amber-700">(no recipient set in Vercel: REORDER_ALERT_TO, so nothing is sent)</span>
       ) : (
-        !enabled && <span className="text-xs text-gray-400">(low stock still shows here)</span>
+        !enabled && <span className="text-xs text-gray-500">(low stock still shows here)</span>
       )}
       {error && <span className="text-xs text-red-600">{error}</span>}
     </span>

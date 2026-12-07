@@ -222,7 +222,7 @@ export default function NewProductsByList({ initialText = '' }: { initialText?: 
                     </td>
                     <td className="px-3 py-2 font-mono text-xs text-gray-700 whitespace-nowrap">
                       {r.sku}
-                      {r.proposal.qbPrice != null && <div className="mt-1 text-gray-400">QB ${r.proposal.qbPrice.toFixed(2)}</div>}
+                      {r.proposal.qbPrice != null && <div className="mt-1 text-gray-500">QB ${r.proposal.qbPrice.toFixed(2)}</div>}
                     </td>
                     <td className="px-3 py-2">
                       <input value={e.descriptor} onChange={(ev) => set(r.sku, { descriptor: ev.target.value })} className={`${input} w-72`} aria-label="Name" />

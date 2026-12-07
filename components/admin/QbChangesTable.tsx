@@ -52,7 +52,7 @@ function Effect({ row, multipliers }: { row: ChangeRow; multipliers: Record<stri
   return (
     <div className="text-xs text-gray-700">
       <div>
-        Retail <span className="text-gray-400 line-through">{money(row.product.price_cents)}</span>{' '}
+        Retail <span className="text-gray-500 line-through">{money(row.product.price_cents)}</span>{' '}
         <span className="font-semibold text-gray-900">{money(p.retail)}</span>
       </div>
       <div className="mt-0.5 text-gray-500">
@@ -92,7 +92,7 @@ function Row({ row, multipliers }: { row: ChangeRow; multipliers: Record<string,
       <td className="px-3 py-3">
         <div className="font-mono text-xs font-semibold text-gray-900">{row.sku}</div>
         <div className="mt-0.5 max-w-xs text-xs text-gray-600">{row.product?.name ?? '(not in the catalog)'}</div>
-        {row.product?.manually_hidden && <div className="mt-0.5 text-xs text-gray-400">hidden in the catalog</div>}
+        {row.product?.manually_hidden && <div className="mt-0.5 text-xs text-gray-500">hidden in the catalog</div>}
       </td>
       <td className="px-3 py-3 text-xs font-semibold text-gray-700">{KIND_LABEL[row.kind]}</td>
       <td className="px-3 py-3 text-xs text-gray-700">
@@ -100,11 +100,11 @@ function Row({ row, multipliers }: { row: ChangeRow; multipliers: Record<string,
           <span className="tabular-nums">{money(row.old_case_cents)} → <span className="font-semibold text-gray-900">{money(row.new_case_cents)}</span></span>
         ) : (
           <div className="max-w-sm">
-            {row.old_value && <div className="text-gray-400 line-through">{row.old_value}</div>}
+            {row.old_value && <div className="text-gray-500 line-through">{row.old_value}</div>}
             <div className="text-gray-900">{row.new_value}</div>
           </div>
         )}
-        <div className="mt-1 text-gray-400">{new Date(row.detected_at).toLocaleDateString()}</div>
+        <div className="mt-1 text-gray-500">{new Date(row.detected_at).toLocaleDateString()}</div>
       </td>
       <td className="px-3 py-3"><Effect row={row} multipliers={multipliers} /></td>
       <td className="px-3 py-3">
@@ -213,7 +213,7 @@ export default function QbChangesTable({ rows, multipliers }: { rows: ChangeRow[
             {v === 'pending' ? 'To decide' : v[0].toUpperCase() + v.slice(1)} ({counts[v]})
           </button>
         ))}
-        <select value={kind} onChange={(e) => setKind(e.target.value as 'all' | QbChangeKind)} className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900">
+        <select aria-label="Filter by change type" value={kind} onChange={(e) => setKind(e.target.value as 'all' | QbChangeKind)} className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900">
           <option value="all">All changes</option>
           {(Object.keys(KIND_LABEL) as QbChangeKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
@@ -240,7 +240,7 @@ export default function QbChangesTable({ rows, multipliers }: { rows: ChangeRow[
           </thead>
           <tbody className="divide-y divide-gray-100">
             {shown.map((r) => <Row key={r.id} row={r} multipliers={multipliers} />)}
-            {shown.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-gray-400">Nothing here.</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-gray-500">Nothing here.</td></tr>}
           </tbody>
         </table>
       </div>

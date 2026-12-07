@@ -190,13 +190,13 @@ export default async function AdminMeasurementsPage({
           {state !== 'needs' && <input type="hidden" name="state" value={state} />}
           <input
             type="search"
-            name="q"
+            aria-label="Search name or SKU" name="q"
             defaultValue={q ?? ''}
             placeholder="Search name or SKU…"
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900 w-56"
           />
           <select
-            name="visibility"
+            aria-label="Filter by visibility" name="visibility"
             defaultValue={visibility ?? ''}
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900"
           >
@@ -268,7 +268,7 @@ export default async function AdminMeasurementsPage({
           </div>
         )}
 
-        <p className="mt-6 text-xs text-gray-400">
+        <p className="mt-6 text-xs text-gray-500">
           Bulk work is faster through the spreadsheet: <code>scripts/build-measurement-worklist.mjs</code> exports
           the outstanding list and <code>scripts/import-measurement-worklist.mjs</code> reads it back. A value saved
           here is marked <code>manual</code> and is never overwritten by the Erply/Woo backfill.

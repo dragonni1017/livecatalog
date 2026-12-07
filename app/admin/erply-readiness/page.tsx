@@ -126,7 +126,7 @@ function List({ title, note, rows, cols }: { title: string; note: string; rows: 
       <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
       <p className="mt-1 max-w-3xl text-sm text-gray-500">{note}</p>
       {rows.length === 0 ? (
-        <p className="mt-2 text-sm text-gray-400">None.</p>
+        <p className="mt-2 text-sm text-gray-500">None.</p>
       ) : (
         <details className="mt-2" open={rows.length <= 40}>
           <summary className="cursor-pointer text-sm text-red-600">Show {rows.length}</summary>

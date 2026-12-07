@@ -59,7 +59,7 @@ export default async function RepPerformancePage({ searchParams }: { searchParam
 
 function Row({ label, s, mono }: { label: string; s: RepSummary; mono?: boolean }) {
   return (
-    <tr className={s.orders === 0 ? 'text-gray-400' : undefined}>
+    <tr className={s.orders === 0 ? 'text-gray-500' : undefined}>
       <td className={`px-4 py-3 ${mono ? 'font-mono text-xs break-all' : ''}`}>{label}</td>
       <td className="px-4 py-3 text-right tabular-nums">{s.orders}</td>
       <td className="px-4 py-3 text-right tabular-nums font-medium">{dollars(s.quoteValueCents)}</td>

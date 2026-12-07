@@ -82,7 +82,7 @@ export default function ResaleCertificateTable({ initialCertificates }: { initia
           </thead>
           <tbody className="divide-y divide-gray-100">
             {certs.map((c) => (
-              <tr key={c.id} className={c.replaced_at ? 'bg-gray-50 text-gray-400' : undefined}>
+              <tr key={c.id} className={c.replaced_at ? 'bg-gray-50 text-gray-500' : undefined}>
                 <td className="px-4 py-3">
                   <div className="text-gray-900">{c.email}</div>
                   {c.replaced_at && <div className="text-xs">Replaced {formatDate(c.replaced_at)}</div>}
@@ -93,8 +93,8 @@ export default function ResaleCertificateTable({ initialCertificates }: { initia
                 </td>
                 <td className="px-4 py-3">
                   {c.expires_on ? formatDate(c.expires_on) : 'No expiry'}
-                  {c.reminder_sent_at && <div className="text-xs text-gray-400">Reminder sent {formatDate(c.reminder_sent_at)}</div>}
-                  {c.expired_notice_sent_at && <div className="text-xs text-gray-400">Expired notice sent {formatDate(c.expired_notice_sent_at)}</div>}
+                  {c.reminder_sent_at && <div className="text-xs text-gray-500">Reminder sent {formatDate(c.reminder_sent_at)}</div>}
+                  {c.expired_notice_sent_at && <div className="text-xs text-gray-500">Expired notice sent {formatDate(c.expired_notice_sent_at)}</div>}
                 </td>
                 <td className="px-4 py-3">{formatDate(c.created_at)}</td>
                 <td className="px-4 py-3">
@@ -102,7 +102,7 @@ export default function ResaleCertificateTable({ initialCertificates }: { initia
                     {certStatusLabel(c)}
                   </span>
                   {c.reviewed_by && (
-                    <div className="mt-1 text-xs text-gray-400">
+                    <div className="mt-1 text-xs text-gray-500">
                       by {c.reviewed_by}
                       {c.review_notes ? `: ${c.review_notes}` : ''}
                     </div>

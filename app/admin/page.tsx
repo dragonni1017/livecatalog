@@ -386,9 +386,10 @@ function JobTile({ job }: { job: JobHealth }) {
       <p className="flex items-center gap-2 text-sm font-semibold text-gray-900 group-hover:text-red-600">
         <span className={`h-2 w-2 shrink-0 rounded-full ${JOB_DOT[job.level]}`} aria-hidden />
         {job.label}
-        <span className="ml-auto text-xs font-normal text-gray-500">{JOB_WORD[job.level]}</span>
+        {/* gray-500 on the red-50 warning tile failed contrast */}
+        <span className="ml-auto text-xs font-normal text-gray-700">{JOB_WORD[job.level]}</span>
       </p>
-      <p className={`mt-0.5 text-xs ${job.level === 'warning' ? 'text-red-700' : 'text-gray-500'}`}>{job.message}</p>
+      <p className={`mt-0.5 text-xs ${job.level === 'warning' ? 'text-red-700' : 'text-gray-600'}`}>{job.message}</p>
     </Link>
   )
 }

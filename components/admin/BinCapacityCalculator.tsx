@@ -99,7 +99,7 @@ export default function BinCapacityCalculator() {
         className="flex flex-wrap items-center gap-3 border-b border-gray-200 px-5 py-3"
       >
         <input
-          value={query}
+          aria-label="SKU or product name" value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="SKU or product name…"
           className={`${INPUT} w-64`}
@@ -187,7 +187,7 @@ export default function BinCapacityCalculator() {
                   {data.binTypes.map((t) => {
                     if (t.missing) {
                       return (
-                        <tr key={t.id} className="text-gray-400">
+                        <tr key={t.id} className="text-gray-500">
                           <td className="px-4 py-2 text-gray-700">{t.name}</td>
                           <td colSpan={7} className="px-3 py-2 text-xs">
                             {t.missing === 'bin-dimensions'
@@ -202,7 +202,7 @@ export default function BinCapacityCalculator() {
                       <tr key={t.id} className={doesNotFit ? 'bg-amber-50/40' : undefined}>
                         <td className="px-4 py-2">
                           <div className="text-gray-900">{t.name}</div>
-                          <div className="text-xs text-gray-400">
+                          <div className="text-xs text-gray-500">
                             {t.dimensions.length_in} × {t.dimensions.width_in} × {t.dimensions.height_in} in
                             {t.dimensions.max_weight_lb != null
                               ? ` · max ${t.dimensions.max_weight_lb.toLocaleString()} lb`
@@ -215,7 +215,7 @@ export default function BinCapacityCalculator() {
                         <td className="px-3 py-2 text-xs text-gray-600">
                           {t.binding ? BINDING_LABELS[t.binding] : '—'}
                           {!doesNotFit && (
-                            <div className="text-gray-400">
+                            <div className="text-gray-500">
                               space {t.casesByVolume?.toLocaleString()}
                               {t.casesByWeight != null
                                 ? ` · weight ${t.casesByWeight.toLocaleString()}`
@@ -245,7 +245,7 @@ export default function BinCapacityCalculator() {
                   })}
                 </tbody>
               </table>
-              <p className="mt-3 text-xs text-gray-400">
+              <p className="mt-3 text-xs text-gray-500">
                 &ldquo;Whole-warehouse&rdquo; is cases per bin × bins of that type, so it assumes every bin of the
                 type is empty and dedicated to this product. Stacking strength isn&apos;t modelled — the weight
                 limit is the shelf&apos;s, not the bottom carton&apos;s.

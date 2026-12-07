@@ -41,7 +41,7 @@ export default function WooVisibilityRuns({ runs, loadFailed }: { runs: WooVisib
           Couldn&apos;t load the history. If this is new, run <code className="font-mono">supabase/migrations/0083_woo_visibility_runs.sql</code>.
         </p>
       ) : runs.length === 0 ? (
-        <p className="mt-3 text-sm text-gray-400">No runs yet.</p>
+        <p className="mt-3 text-sm text-gray-500">No runs yet.</p>
       ) : (
         <div className="mt-3 overflow-x-auto rounded-xl border border-gray-200 bg-white">
           <table className="w-full text-left text-sm">

@@ -53,7 +53,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
           Customers request returns from their order page within 30 days of the order being converted. Approve or
           decline emails the customer. Nothing changes in QuickBooks: issue the credit memo there, then tick
           &ldquo;Credit issued&rdquo;.{' '}
-          <Link href={showAll ? '?' : '?all=1'} className="text-red-600 hover:text-red-700">
+          <Link href={showAll ? '?' : '?all=1'} className="text-red-600 underline hover:text-red-700">
             {showAll ? 'Show recent only' : 'Show all'}
           </Link>
         </p>

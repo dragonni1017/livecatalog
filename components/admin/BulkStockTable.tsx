@@ -189,7 +189,7 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                           className="h-12 w-12 rounded object-cover bg-gray-100"
                         />
                       ) : (
-                        <div className="flex h-12 w-12 items-center justify-center rounded bg-gray-100 text-[10px] text-gray-400">
+                        <div className="flex h-12 w-12 items-center justify-center rounded bg-gray-100 text-[10px] text-gray-500">
                           No image
                         </div>
                       )}
@@ -197,7 +197,7 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                     <td className="px-4 py-3 text-gray-800 max-w-[220px] truncate">{p.name}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-600">
                       <div>{p.sku || '—'}</div>
-                      <div className="text-gray-400" title="Barcode">{p.barcode || 'no barcode'}</div>
+                      <div className="text-gray-500" title="Barcode">{p.barcode || 'no barcode'}</div>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">
                       {p.categoryIds.length > 0
@@ -211,7 +211,7 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                       {p.is_active ? (
                         <span className="text-xs font-medium text-green-600">Active</span>
                       ) : (
-                        <span className="text-xs font-medium text-gray-400">Inactive</span>
+                        <span className="text-xs font-medium text-gray-500">Inactive</span>
                       )}
                     </td>
                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
@@ -247,7 +247,7 @@ export default function BulkStockTable({ products, categories, totalCount, filte
               })}
               {products.length === 0 && (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-sm text-gray-400">
+                  <td colSpan={11} className="px-4 py-8 text-center text-sm text-gray-500">
                     No products found.
                   </td>
                 </tr>

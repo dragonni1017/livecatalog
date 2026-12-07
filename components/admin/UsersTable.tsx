@@ -395,10 +395,10 @@ export default function UsersTable({
                           ) : (
                             <div className="flex items-center gap-2">
                               <span>{account.email}</span>
-                              {isSelf && <span className="text-xs font-normal text-gray-400">(you)</span>}
+                              {isSelf && <span className="text-xs font-normal text-gray-500">(you)</span>}
                               <button
                                 onClick={() => startEditEmail(account)}
-                                className="text-xs font-medium text-gray-400 hover:text-gray-600"
+                                className="text-xs font-medium text-gray-500 hover:text-gray-600"
                                 title="Edit email"
                               >
                                 Edit
@@ -410,10 +410,10 @@ export default function UsersTable({
                           {account.name || account.company ? (
                             <div>
                               {account.name && <div>{account.name}</div>}
-                              {account.company && <div className="text-xs text-gray-400">{account.company}</div>}
+                              {account.company && <div className="text-xs text-gray-500">{account.company}</div>}
                             </div>
                           ) : (
-                            <span className="text-gray-400">—</span>
+                            <span className="text-gray-500">—</span>
                           )}
                         </td>
                         <td className="px-4 py-3">
