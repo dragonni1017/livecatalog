@@ -3,6 +3,7 @@
 import { useState, useId } from 'react'
 import Link from 'next/link'
 import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
+import InviteCell, { type AccountInfo } from './InviteCell'
 
 interface Customer {
   id: string
@@ -34,7 +35,16 @@ interface AddForm {
 
 const EMPTY_FORM: AddForm = { email: '', name: '', company: '', price_tier_code: '', assigned_rep_email: '', notes: '' }
 
-export default function CustomerTable({ initialCustomers, tiers, reps = [], topPanel }: { initialCustomers: Customer[]; tiers: TierOption[]; reps?: string[]; topPanel?: React.ReactNode }) {
+export default function CustomerTable({ initialCustomers, tiers, reps = [], topPanel, accounts = {}, invites = {} }: {
+  initialCustomers: Customer[]
+  tiers: TierOption[]
+  reps?: string[]
+  topPanel?: React.ReactNode
+  /** Website accounts by lowercased email (InviteCell). */
+  accounts?: Record<string, AccountInfo>
+  /** Last invite sent, by lowercased email. */
+  invites?: Record<string, string>
+}) {
   const fid = useId()
   const [customers, setCustomers] = useState<Customer[]>(initialCustomers)
   const [adding, setAdding] = useState(false)
@@ -319,6 +329,7 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                     <th className="px-4 py-3">Company</th>
                     <th className="px-4 py-3">Name</th>
                     <th className="px-4 py-3">Email</th>
+                    <th className="px-4 py-3">Website account</th>
                     <th className="px-4 py-3">Price Tier</th>
                     <th className="px-4 py-3">Sales rep</th>
                     <th className="px-4 py-3">Orders</th>
@@ -349,6 +360,9 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                           />
                         </td>
                         <td className="px-4 py-3 text-gray-500">{c.email}</td>
+                        <td className="px-4 py-3">
+                          <InviteCell compact email={c.email} account={accounts[c.email.toLowerCase()] ?? null} lastInviteAt={invites[c.email.toLowerCase()] ?? null} />
+                        </td>
                         <td className="px-4 py-3">
                           <select
                             aria-label={`Price tier for ${c.email}`}
@@ -413,6 +427,9 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                         <td className="px-4 py-3 font-medium text-gray-900">{c.company ?? <span className="text-gray-400">—</span>}</td>
                         <td className="px-4 py-3 text-gray-700">{c.name ?? <span className="text-gray-400">—</span>}</td>
                         <td className="px-4 py-3 text-gray-600">{c.email}</td>
+                        <td className="px-4 py-3">
+                          <InviteCell email={c.email} account={accounts[c.email.toLowerCase()] ?? null} lastInviteAt={invites[c.email.toLowerCase()] ?? null} />
+                        </td>
                         <td className="px-4 py-3">
                           {c.price_tier_code ? (
                             <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
