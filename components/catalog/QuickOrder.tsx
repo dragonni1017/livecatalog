@@ -3,12 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useCart } from '@/lib/cart-context'
+import { parseQuickOrderText, resolveQuickOrderLine } from '@/lib/quick-order'
 import CsvUploadPanel from './CsvUploadPanel'
-
-interface Parsed {
-  sku: string
-  qty: number
-}
 
 interface LookupProduct {
   id: string
@@ -20,35 +16,25 @@ interface LookupProduct {
   stock_qty: number
 }
 
-// Each line is "SKU", "SKU 12", or "SKU, 12" — first token is the SKU, an
-// optional second token is the quantity (defaults to 1).
-function parseLines(text: string): Parsed[] {
-  return text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const parts = line.split(/[\s,]+/).filter(Boolean)
-      const qty = parts[1] ? Math.max(1, parseInt(parts[1], 10) || 1) : 1
-      return { sku: parts[0], qty }
-    })
-    .filter((p) => p.sku)
-}
-
+// Each line is "SKU", "SKU 12", "SKU, 12" or "SKU 2cs" / "SKU 3 packs":
+// first token is the SKU, then an optional quantity (default 1) and unit
+// (default pieces). lib/quick-order.ts reads it; sizes come from the product.
 export default function QuickOrder() {
   const { addItem } = useCart()
 
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<{ added: number; lines: number; notFound: string[]; outOfStock: string[] } | null>(null)
+  const [result, setResult] = useState<{ added: number; lines: number; notFound: string[]; outOfStock: string[]; problems: string[] } | null>(null)
 
   async function submit() {
-    const parsed = parseLines(text)
+    const parsed = parseQuickOrderText(text)
     if (parsed.length === 0) return
     setBusy(true)
     setResult(null)
     try {
-      const skus = [...new Set(parsed.map((p) => p.sku))]
+      const problems = parsed.filter((p) => p.error).map((p) => `${p.sku}: ${p.error}`)
+      const readable = parsed.filter((p) => !p.error)
+      const skus = [...new Set(readable.map((p) => p.sku))]
       const res = await fetch('/api/products/lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -60,24 +46,29 @@ export default function QuickOrder() {
       let added = 0
       const notFound: string[] = []
       const outOfStock: string[] = []
-      for (const { sku, qty } of parsed) {
+      for (const { sku, qty, unit } of readable) {
         const p = bySku.get(sku)
         if (!p) {
           notFound.push(sku)
           continue
         }
+        const line = resolveQuickOrderLine(p.sku, p.name, qty, unit)
+        if ('error' in line) {
+          problems.push(line.error)
+          continue
+        }
         // Sold out still goes on the quote as a backorder, same as
-        // AddToCartButton; listed so the buyer knows.
-        if (p.stock_qty < qty) outOfStock.push(sku)
+        // AddToCartButton; listed so the buyer knows. Stock is in pieces.
+        if (p.stock_qty < line.pieces) outOfStock.push(sku)
         addItem(
-          { productId: p.id, sku: p.sku, name: p.name, priceCents: p.price_cents ?? 0, imageUrl: p.image_url },
-          qty,
+          { productId: p.id, sku: p.sku, name: p.name, priceCents: p.price_cents ?? 0, imageUrl: p.image_url, unit: line.unit, unitSize: line.unitSize },
+          line.pieces,
         )
-        added += qty
+        added++
       }
-      setResult({ added, lines: parsed.length, notFound, outOfStock })
+      setResult({ added, lines: parsed.length, notFound, outOfStock, problems })
     } catch {
-      setResult({ added: 0, lines: parsed.length, notFound: [], outOfStock: [] })
+      setResult({ added: 0, lines: parsed.length, notFound: [], outOfStock: [], problems: [] })
     } finally {
       setBusy(false)
     }
@@ -92,7 +83,9 @@ export default function QuickOrder() {
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <label htmlFor="quick-order-skus" className="mb-1 block text-sm font-medium text-gray-700">SKUs</label>
         <p id="quick-order-skus-help" className="mb-2 text-xs text-gray-500">
-          One per line. Add a quantity after the SKU (e.g. <span className="font-mono">ABC-123 24</span>) — defaults to 1.
+          One per line. Add a quantity after the SKU (e.g. <span className="font-mono">ABC-123 24</span>), defaults to 1 piece.
+          Order by the pack or case with <span className="font-mono">pk</span> or <span className="font-mono">cs</span>
+          {' '}(e.g. <span className="font-mono">ABC-123 2cs</span>).
         </p>
         <textarea
           id="quick-order-skus"
@@ -100,7 +93,7 @@ export default function QuickOrder() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={8}
-          placeholder={'ABC-123 24\nDEF-456, 12\nGHI-789'}
+          placeholder={'ABC-123 24\nDEF-456 2cs\nGHI-789 3pk'}
           className="block w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
         />
 
@@ -121,15 +114,20 @@ export default function QuickOrder() {
         </div>
 
         {result && (
-          <div className="mt-4 space-y-2 text-sm">
+          <div className="mt-4 space-y-2 text-sm" role="status">
             {result.added > 0 ? (
               <p className="rounded-md bg-green-50 px-3 py-2 text-green-700">
-                Added {result.added} item{result.added === 1 ? '' : 's'} to your cart.
+                Added {result.added} line{result.added === 1 ? '' : 's'} to your cart.
               </p>
             ) : (
               <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-700">
-                Nothing was added — check the SKUs below.
+                Nothing was added — check the lines below.
               </p>
+            )}
+            {result.problems.length > 0 && (
+              <ul className="rounded-md bg-red-50 px-3 py-2 text-red-700">
+                {result.problems.map((p) => <li key={p}>Not added: {p}</li>)}
+              </ul>
             )}
             {result.notFound.length > 0 && (
               <p className="rounded-md bg-red-50 px-3 py-2 text-red-700">

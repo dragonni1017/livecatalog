@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
+import { parseQuickOrderCsv, resolveQuickOrderLine } from '@/lib/quick-order'
+import type { OrderUnit } from '@/lib/order-units'
 
 interface LookupProduct {
   id: string
@@ -15,29 +17,23 @@ interface LookupProduct {
 
 type CsvRow = {
   sku: string
+  /** How many of `unit` the row asked for. */
   qty: number
-  status: 'pending' | 'valid' | 'invalid' | 'outOfStock'
+  unit: OrderUnit
+  status: 'pending' | 'valid' | 'invalid' | 'outOfStock' | 'unit'
   productName?: string
+  /** "2 cases (240 pcs)" once the product is known. */
+  label?: string
+  /** Why the row can't be added (unknown unit, or a unit the product isn't sold by). */
+  message?: string
 }
 
 interface AddItemFn {
-  (item: { productId: string; sku: string; name: string; priceCents: number; imageUrl: string | null }, qty: number): void
+  (item: { productId: string; sku: string; name: string; priceCents: number; imageUrl: string | null; unit?: OrderUnit; unitSize?: number }, qty: number): void
 }
 
 interface CsvUploadPanelProps {
   addItem: AddItemFn
-}
-
-function parseCsv(text: string): { sku: string; qty: number }[] {
-  const lines = text.trim().split('\n').map((l) => l.trim()).filter(Boolean)
-  const results: { sku: string; qty: number }[] = []
-  for (const line of lines) {
-    const [skuRaw, qtyRaw] = line.split(',').map((s) => s.trim().replace(/^"|"$/g, ''))
-    if (!skuRaw || skuRaw.toLowerCase() === 'sku') continue // skip header
-    const qty = parseInt(qtyRaw ?? '1', 10)
-    if (!isNaN(qty) && qty > 0) results.push({ sku: skuRaw.toUpperCase(), qty })
-  }
-  return results
 }
 
 export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
@@ -49,10 +45,11 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
 
   async function processCsvFile(file: File) {
     const text = await file.text()
-    const parsed = parseCsv(text).slice(0, 50) // cap at 50 rows
+    // "SKU, Qty[, Unit]" (lib/quick-order.ts); the unit can also be glued to the qty.
+    const parsed = parseQuickOrderCsv(text).slice(0, 50) // cap at 50 rows
     if (parsed.length === 0) return
 
-    const rows: CsvRow[] = parsed.map((p) => ({ ...p, status: 'pending' }))
+    const rows: CsvRow[] = parsed.map((p) => ({ sku: p.sku, qty: p.qty, unit: p.unit, status: 'pending' }))
     setCsvRows(rows)
     setCsvChecking(true)
 
@@ -67,17 +64,22 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
       const bySku = new Map<string, LookupProduct>((data.products ?? []).map((p: LookupProduct) => [p.sku, p]))
 
       setCsvRows(
-        parsed.map((p) => {
+        parsed.map((p): CsvRow => {
+          const row: CsvRow = { sku: p.sku, qty: p.qty, unit: p.unit, status: 'pending' }
+          if (p.error) return { ...row, status: 'unit', message: p.error }
           const match = bySku.get(p.sku)
-          if (!match) return { ...p, status: 'invalid' }
+          if (!match) return { ...row, status: 'invalid' }
+          // A unit the product isn't sold by is refused, never guessed.
+          const line = resolveQuickOrderLine(match.sku, match.name, p.qty, p.unit)
+          if ('error' in line) return { ...row, status: 'unit', productName: match.name, message: line.error }
           // Same threshold as AddToCartButton — never add what the normal
           // per-product flow would block.
-          if (match.stock_qty <= 0) return { ...p, status: 'outOfStock', productName: match.name }
-          return { ...p, status: 'valid', productName: match.name }
+          if (match.stock_qty <= 0) return { ...row, status: 'outOfStock', productName: match.name, label: line.label }
+          return { ...row, status: 'valid', productName: match.name, label: line.label }
         }),
       )
     } catch {
-      setCsvRows(parsed.map((p) => ({ ...p, status: 'invalid' })))
+      setCsvRows(parsed.map((p) => ({ sku: p.sku, qty: p.qty, unit: p.unit, status: 'invalid' })))
     } finally {
       setCsvChecking(false)
     }
@@ -109,12 +111,15 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
       })
       const data = await res.json()
       const bySku = new Map<string, LookupProduct>((data.products ?? []).map((p: LookupProduct) => [p.sku, p]))
-      for (const { sku, qty } of validRows) {
+      for (const { sku, qty, unit } of validRows) {
         const p = bySku.get(sku)
         if (!p) continue
+        const line = resolveQuickOrderLine(p.sku, p.name, qty, unit)
+        if ('error' in line) continue
+        // Pieces + the unit, exactly like AddToCartButton.
         addItem(
-          { productId: p.id, sku: p.sku, name: p.name, priceCents: p.price_cents ?? 0, imageUrl: p.image_url },
-          qty,
+          { productId: p.id, sku: p.sku, name: p.name, priceCents: p.price_cents ?? 0, imageUrl: p.image_url, unit: line.unit, unitSize: line.unitSize },
+          line.pieces,
         )
       }
     } finally {
@@ -125,6 +130,7 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
   const validCount = csvRows.filter((r) => r.status === 'valid').length
   const invalidCount = csvRows.filter((r) => r.status === 'invalid').length
   const outOfStockCount = csvRows.filter((r) => r.status === 'outOfStock').length
+  const unitCount = csvRows.filter((r) => r.status === 'unit').length
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -133,7 +139,6 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
       <div
         role="button"
         tabIndex={0}
-        aria-label="Choose a CSV file to upload (SKU, Qty per row), or drop one here"
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
@@ -159,7 +164,7 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
           Drop a CSV file here or{' '}
           <span className="text-red-600 underline">browse</span>
         </p>
-        <p className="text-xs text-gray-500 mt-1">Format: SKU, Qty (one per row, max 50)</p>
+        <p className="text-xs text-gray-500 mt-1">Format: SKU, Qty, Unit (one per row, max 50). Unit is optional: pc, pk or cs (or with the qty, e.g. 2cs).</p>
       </div>
 
       {csvChecking && (
@@ -181,12 +186,14 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
                 {csvRows.map((row, i) => (
                   <tr key={i}>
                     <td className="px-3 py-2 font-mono text-gray-900">{row.sku}</td>
-                    <td className="px-3 py-2 text-gray-700">{row.qty}</td>
+                    <td className="px-3 py-2 text-gray-700">{row.label ?? (row.unit === 'pc' ? row.qty : `${row.qty} ${row.unit}`)}</td>
                     <td className="px-3 py-2">
                       {row.status === 'valid' ? (
                         <span className="text-green-700">{row.productName}</span>
                       ) : row.status === 'outOfStock' ? (
                         <span className="text-amber-600">Out of stock — {row.productName}</span>
+                      ) : row.status === 'unit' ? (
+                        <span className="text-red-600">Not added: {row.message}</span>
                       ) : row.status === 'invalid' ? (
                         <span className="text-red-600">Not found</span>
                       ) : (
@@ -218,6 +225,11 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
             {invalidCount > 0 && (
               <span className="text-sm text-red-600">
                 {invalidCount} SKU{invalidCount === 1 ? '' : 's'} not found
+              </span>
+            )}
+            {unitCount > 0 && (
+              <span className="text-sm text-red-600">
+                {unitCount} with a unit it isn&apos;t sold by, not added
               </span>
             )}
             {outOfStockCount > 0 && (
