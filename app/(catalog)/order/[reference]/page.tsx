@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { resolveCdnImage } from '@/lib/image'
 import ReorderButton from '@/components/catalog/ReorderButton'
+import SaveToGuideButton from '@/components/catalog/SaveToGuideButton'
 import PrintButton from '@/components/admin/PrintButton'
 
 function formatPrice(cents: number): string {
@@ -150,6 +151,8 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
   const left = remainingQty(lineItems, returns ?? [])
   const returnableLines = lineItems.map((i) => ({ id: i.id, sku: i.sku, name: i.name, remaining: left.get(i.id) ?? 0 }))
   const canRequestReturn = returns !== null && returnWin.open && returnableLines.some((l) => l.remaining > 0)
+
+  const isOwnOrder = !!user?.email && user.email.toLowerCase() === String(order.customer_email ?? '').toLowerCase()
 
   const reorderItems = lineItems.map((item) => ({
     productId: item.product_id as string | null,
@@ -368,6 +371,15 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
       {/* Reorder */}
       <div className="mt-6 print:hidden">
         <ReorderButton items={reorderItems} />
+        {/* Order guide (migration 0100): only the order's own customer, signed in. */}
+        {isOwnOrder && (
+          <SaveToGuideButton
+            label="Save these items to my order guide"
+            items={lineItems
+              .filter((i) => i.product_id)
+              .map((i) => ({ product_id: i.product_id as string, qty: i.qty, unit: (i.order_unit as 'pc' | 'pack' | 'case' | null) ?? 'pc' }))}
+          />
+        )}
         <p className="mt-2 text-xs text-gray-500">
           Prices are confirmed by our team at time of fulfillment.
         </p>
