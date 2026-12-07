@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import BulkVisibilityActions from '@/components/admin/BulkVisibilityActions'
+import { countWaitingAccounts } from '@/lib/account-approvals-load'
 import { getAdminClient } from '@/lib/supabase'
 import { summarizeWaiting, type WaitingSummary } from '@/lib/order-age'
 import { loadHiddenSearchDemand } from '@/lib/hidden-search-demand-load'
@@ -27,6 +28,7 @@ export default async function AdminDashboard() {
   let stagedShipments = 0
   let certPending = 0
   let returnsWaiting = 0
+  let accountsWaiting = 0
   let returnsNeedCredit = 0
   let serverErrors = 0
   let waiting: WaitingSummary | null = null
@@ -159,6 +161,10 @@ export default async function AdminDashboard() {
     returnsWaiting = (returnRows ?? []).filter((r) => r.status === 'requested').length
     returnsNeedCredit = (returnRows ?? []).filter((r) => r.status === 'approved').length
 
+    // Sign-ups with no customer profile: they see no prices while
+    // "prices only for approved customers" is on (lib/account-approvals.ts).
+    accountsWaiting = await countWaitingAccounts(db).catch(() => 0)
+
     // Background jobs: when each last ran and whether it worked (lib/job-health.ts).
     jobs = jobHealth(await loadJobHealthInputs(db))
 
@@ -196,6 +202,7 @@ export default async function AdminDashboard() {
       ? [{ href: '/admin/orders?view=followup', title: 'Needs follow-up', tone: 'red' as const, note: `${waiting.count} waiting · oldest ${plural(waiting.oldestCalendarDays, 'day')} · ${money(waiting.totalCents)}` }]
       : []),
     ...(qbPending > 0 ? [{ href: '/admin/orders', title: 'Orders not in QuickBooks', tone: 'amber' as const, note: `${plural(qbPending, 'order')} not yet entered in QB` }] : []),
+    ...(accountsWaiting > 0 ? [{ href: '/admin/approvals', title: 'New accounts waiting for approval', tone: 'amber' as const, note: `${plural(accountsWaiting, 'sign-up')} with no price tier yet` }] : []),
     ...(returnsWaiting > 0 ? [{ href: '/admin/returns', title: 'Return requests', tone: 'amber' as const, note: `${plural(returnsWaiting, 'return')} waiting for a decision` }] : []),
     ...(returnsNeedCredit > 0 ? [{ href: '/admin/returns', title: 'Returns to credit', tone: 'amber' as const, note: `${plural(returnsNeedCredit, 'approved return')} without a QuickBooks credit yet` }] : []),
     ...(creditPending > 0 ? [{ href: '/admin/credit-applications', title: 'Net-terms applications', tone: 'amber' as const, note: `${plural(creditPending, 'application')} awaiting review` }] : []),
@@ -226,6 +233,7 @@ export default async function AdminDashboard() {
       tiles: [
         { href: '/admin/orders', title: 'Order requests', note: 'Incoming quote requests and their status' },
         { href: '/admin/customers', title: 'Customer profiles', note: 'Buyer price tiers and discounts' },
+        { href: '/admin/approvals', title: 'Account approvals', note: 'New sign-ups waiting for a price tier' },
         { href: '/admin/users', title: 'Registered users', note: 'Buyer accounts: sign-up, last login, orders' },
         { href: '/admin/credit-applications', title: 'Net-terms applications', note: 'Approve or decline net-30 / net-60 terms' },
         { href: '/admin/resale-certificates', title: 'Resale certificates', note: 'Verify uploaded tax-exempt certificates' },

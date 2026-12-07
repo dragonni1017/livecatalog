@@ -30,6 +30,7 @@ const { default: OrderDismissControls } = await import('../components/admin/Orde
 const { default: CleanupRowEditor } = await import('../components/admin/CleanupRowEditor')
 const { default: CleanupNameFix } = await import('../components/admin/CleanupNameFix')
 const { default: SynonymManager } = await import('../app/admin/zero-results/SynonymManager')
+const { default: ApprovalsTable } = await import('../app/admin/approvals/ApprovalsTable')
 
 const categories = [{ id: 'c1', name: 'Toys', slug: 'toys' }, { id: 'c2', name: 'Party', slug: 'party' }]
 const now = '2026-12-04T00:00:00Z'
@@ -99,6 +100,16 @@ const cases: [string, ComponentType<never>, Record<string, unknown>, RegExp?][] 
     terms: [{ query: 'balloon', count: 12, lastSeen: 'Dec 1, 2026' }, { query: 'pipe cleaner', count: 3, lastSeen: 'Dec 2, 2026' }],
     initialSynonyms: [{ id: 's1', term: 'capybara', expands_to: ['bear'], note: null, created_by: null }],
     loadError: false,
+  }],
+  // New accounts waiting for approval: per-row tier/rep/email + bulk bar.
+  ['ApprovalsTable', ApprovalsTable as ComponentType<never>, {
+    initial: [{
+      email: 'new@example.com', name: 'Pat', company: 'Shop', phone: null, signedUpAt: '2026-12-01', lastSignInAt: null,
+      orderCount: 1, orderTotalCents: 5000, erply: { label: 'Shop LLC', customerId: 1, group: 'Wholesale', confidence: 'GOOD', why: 'same company name' },
+      suggestedTier: 'wholesale', suggestedTierWhy: 'GOOD match', suggestedRep: null,
+    }],
+    tiers: [{ code: 'wholesale', label: 'Wholesale' }, { code: 'retail', label: 'Retail' }],
+    reps: ['ann@ly-usa.com'],
   }],
 ]
 
