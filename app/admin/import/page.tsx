@@ -16,7 +16,7 @@ export default function ImportPage() {
             </svg>
             Dashboard
           </Link>
-          <span className="text-gray-300">/</span>
+          <span aria-hidden="true" className="text-gray-400">/</span>
           <h1 className="text-2xl font-bold text-gray-900">Import Products</h1>
         </div>
 

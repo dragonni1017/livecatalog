@@ -254,7 +254,7 @@ export default function CreditApplicationTable({
                           <>
                             <button
                               onClick={() => startDecision(app, 'approved')}
-                              className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700"
+                              className="rounded-lg bg-green-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-800"
                             >
                               Approve
                             </button>
@@ -372,7 +372,7 @@ export default function CreditApplicationTable({
                                   onClick={() => submit(app, decision)}
                                   disabled={saving}
                                   className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
-                                    decision === 'approved' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'
+                                    decision === 'approved' ? 'bg-green-700 hover:bg-green-800' : 'bg-red-600 hover:bg-red-700'
                                   }`}
                                 >
                                   {saving

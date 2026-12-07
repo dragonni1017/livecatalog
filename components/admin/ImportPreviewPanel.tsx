@@ -5,7 +5,7 @@ import type { DiffResult, ClassifiedRow } from '@/lib/types'
 const DIFF_STYLES: Record<ClassifiedRow['status'], { row: string; badge: string; label: string }> = {
   new:       { row: 'bg-green-50',    badge: 'text-green-700 bg-green-100',  label: 'New' },
   changed:   { row: 'bg-amber-50/60', badge: 'text-amber-700 bg-amber-100',  label: 'Changed' },
-  unchanged: { row: '',               badge: 'text-gray-500 bg-gray-100',    label: 'Unchanged' },
+  unchanged: { row: '',               badge: 'text-gray-600 bg-gray-100',    label: 'Unchanged' },
 }
 
 function DiffBadge({ status }: { status: ClassifiedRow['status'] }) {
@@ -14,7 +14,7 @@ function DiffBadge({ status }: { status: ClassifiedRow['status'] }) {
 }
 
 function ValidationNote({ status, issues }: { status: ClassifiedRow['validStatus']; issues: string[] }) {
-  if (status === 'valid') return <span className="text-gray-300 text-xs">—</span>
+  if (status === 'valid') return <span className="text-gray-500 text-xs">—</span>
   const color = status === 'error' ? 'text-red-500' : 'text-amber-500'
   return (
     <span className={`text-xs ${color}`} title={issues.join('; ')}>

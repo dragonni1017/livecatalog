@@ -4,7 +4,7 @@ const STYLES: Record<OrderStatus, string> = {
   new: 'bg-blue-100 text-blue-700',
   contacted: 'bg-amber-100 text-amber-700',
   converted: 'bg-green-100 text-green-700',
-  lost: 'bg-gray-100 text-gray-500',
+  lost: 'bg-gray-100 text-gray-600',
 }
 
 const LABELS: Record<OrderStatus, string> = {

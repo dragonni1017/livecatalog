@@ -123,7 +123,7 @@ export default function ResaleCertificateTable({ initialCertificates }: { initia
                         type="button"
                         disabled={busyId === c.id}
                         onClick={() => setStatus(c, 'verified')}
-                        className="rounded-lg bg-green-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                        className="rounded-lg bg-green-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-green-800 disabled:opacity-50"
                       >
                         Verify
                       </button>

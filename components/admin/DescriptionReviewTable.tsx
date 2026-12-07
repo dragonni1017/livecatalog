@@ -83,7 +83,7 @@ function Row({ row, onEdited, selected, onSelect }: { row: DescriptionReviewRow;
               <button
                 onClick={() => send({ action: 'approve', description: text })}
                 disabled={busy || !text.trim()}
-                className="rounded-md bg-green-600 px-3 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                className="rounded-md bg-green-700 px-3 py-1 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-50"
               >
                 {busy ? 'Saving…' : text.trim() === row.proposed ? 'Approve' : 'Approve edit'}
               </button>
@@ -181,7 +181,7 @@ export default function DescriptionReviewTable({ rows }: { rows: DescriptionRevi
             </button>
           )}
           {selectedRows.length > 0 && (
-            <button onClick={approveSelected} disabled={!!bulk} className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
+            <button onClick={approveSelected} disabled={!!bulk} className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60">
               Approve {selectedRows.length} selected
             </button>
           )}

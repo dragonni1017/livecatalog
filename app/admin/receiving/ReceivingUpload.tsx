@@ -531,6 +531,7 @@ export default function ReceivingUpload({
             <input
               type="file"
               accept=".xlsx,.xls"
+              aria-label="Choose the arrival list file (.xlsx or .xls)"
               disabled={parsing}
               onChange={(e) => {
                 const file = e.target.files?.[0]

@@ -152,7 +152,7 @@ export default function SynonymManager({ terms, initialSynonyms, loadError }: { 
                           type="button"
                           onClick={() => startAdd(t.query)}
                           disabled={loadError}
-                          aria-label={`Add a synonym for "${t.query}"`}
+                          aria-label={`Add synonym for "${t.query}"`}
                           className="rounded-md border border-gray-300 bg-white px-2 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                         >
                           Add synonym

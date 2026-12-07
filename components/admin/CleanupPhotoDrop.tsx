@@ -365,7 +365,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
           className={`rounded-lg px-3 py-1.5 text-xs font-semibold focus-within:ring-2 focus-within:ring-gray-900 focus-within:ring-offset-1 ${
             bySku.has(cameraSku.trim().toUpperCase())
               ? 'cursor-pointer bg-gray-900 text-white hover:bg-gray-700'
-              : 'cursor-not-allowed bg-gray-200 text-gray-500'
+              : 'cursor-not-allowed bg-gray-200 text-gray-600'
           }`}
         >
           Take photo

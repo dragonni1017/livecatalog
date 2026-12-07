@@ -87,7 +87,7 @@ function Row({ row }: { row: ReviewRow }) {
               <button
                 onClick={approve}
                 disabled={busy || !price.trim()}
-                className="rounded-md bg-green-600 px-3 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                className="rounded-md bg-green-700 px-3 py-1 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-50"
               >
                 {busy ? '…' : 'Approve'}
               </button>
@@ -166,7 +166,7 @@ function ApproveAll({ rows }: { rows: ReviewRow[] }) {
       <button
         onClick={run}
         disabled={running || ready.length === 0}
-        className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+        className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50"
       >
         {running ? `Approving ${progress!.done + progress!.failed.length} of ${ready.length}…` : `Approve all ${ready.length} at the suggested price`}
       </button>

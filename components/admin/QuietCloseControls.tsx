@@ -55,7 +55,7 @@ export default function QuietCloseControls({ id, canDuplicate }: { id: string; c
             className={
               'rounded-md px-2 py-0.5 text-xs font-semibold disabled:opacity-50 ' +
               (q.status === 'converted' && confirmConvert
-                ? 'bg-green-600 text-white hover:bg-green-700'
+                ? 'bg-green-700 text-white hover:bg-green-800'
                 : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50')
             }
           >

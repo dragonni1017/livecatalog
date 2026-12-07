@@ -67,7 +67,7 @@ const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
 
 function SeasonBadge({ season }: { season: SeasonInfo }) {
   const [text, style] = season.over
-    ? [`${season.label} is over`, 'bg-gray-100 text-gray-500']
+    ? [`${season.label} is over`, 'bg-gray-100 text-gray-600']
     : season.daysLeft === 0
       ? [`${season.label} is today`, 'bg-red-100 text-red-800']
       : isSeasonSoon(season)
