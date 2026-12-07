@@ -30,8 +30,10 @@ export function parsePack(text: string): { pack: Pack; stated: string[]; rest: s
     return `${m[1]}${pack.perCaseUnit}/cs`
   })
   take(/(\d+)\s*sets?\s*\/\s*cs\b/i, (m) => { pack.perCase = Number(m[1]); pack.perCaseUnit = 'set'; return `${m[1]}set/cs` })
-  // pieces per pack: "12/pk", "50pc/pk", "12/bx", "24pcs/bx"
-  take(/(\d+)\s*(?:pcs?|pc)?\s*\/\s*(?:pk|bx)\b/i, (m) => { pack.perPack = Number(m[1]); return `${m[1]}/pk` })
+  // pieces per pack: "12/pk", "50pc/pk", "12/bx", "24pcs/bx", "48/box"
+  // (the per-case pattern above already accepts "box"; "48/box" was missed
+  // here, so "Green Pen 48/box 864/cs" read as sold singly)
+  take(/(\d+)\s*(?:pcs?|pc)?\s*\/\s*(?:pk|bx|box)\b/i, (m) => { pack.perPack = Number(m[1]); return `${m[1]}/pk` })
   // pieces per case: "48 pcs/cs", "24/cs", "240pc/cs"
   take(/(\d+)\s*(?:pcs?|pc)?\s*\/\s*cs\b/i, (m) => { pack.piecesPerCase = Number(m[1]); return `${m[1]}/cs` })
   // Print in name order: per-pack, then per-case containers, then total.
