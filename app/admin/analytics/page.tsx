@@ -393,14 +393,14 @@ export default async function AdminAnalyticsPage({
               <p className="text-xs text-gray-500">Converted</p>
               <p className="text-xl font-bold text-gray-900">
                 {convertedCount}
-                <span className="ml-1 text-sm font-normal text-gray-400">{conversionRate}%</span>
+                <span className="ml-1 text-sm font-normal text-gray-500">{conversionRate}%</span>
               </p>
             </div>
           </div>
 
           {/* Status funnel */}
           <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 text-sm">
-            <span className="text-xs text-gray-400 uppercase tracking-wide font-medium">Pipeline</span>
+            <span className="text-xs text-gray-500 uppercase tracking-wide font-medium">Pipeline</span>
             {([
               { key: 'new', label: 'New', color: 'bg-blue-100 text-blue-700' },
               { key: 'contacted', label: 'Contacted', color: 'bg-yellow-100 text-yellow-700' },
@@ -415,9 +415,9 @@ export default async function AdminAnalyticsPage({
 
           {/* Bar chart */}
           <div className="px-4 pt-4 pb-2">
-            <p className="mb-2 text-xs text-gray-400">{chartSubheading}</p>
+            <p className="mb-2 text-xs text-gray-500">{chartSubheading}</p>
             {totalOrders === 0 ? (
-              <p className="py-6 text-center text-sm text-gray-400">No orders in this period.</p>
+              <p className="py-6 text-center text-sm text-gray-500">No orders in this period.</p>
             ) : (
               <BarChart labels={chartLabels} counts={chartCounts} />
             )}
@@ -429,7 +429,7 @@ export default async function AdminAnalyticsPage({
           <div className="px-4 py-3 border-b border-gray-100">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Visitor funnel</h2>
             {funnel.trackingSince && (
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-gray-500">
                 Tracked since {new Date(funnel.trackingSince).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.
                 Counts unique browsers, so one buyer on two devices counts twice, and buyers who block scripts aren&apos;t counted.
               </p>
@@ -441,7 +441,7 @@ export default async function AdminAnalyticsPage({
               <code className="font-mono">supabase/migrations/0056_analytics_funnel_events.sql</code> in the Supabase SQL editor.
             </p>
           ) : funnel.steps[0]?.visitors === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-gray-400">No tracked visitors in this period yet.</p>
+            <p className="px-4 py-6 text-center text-sm text-gray-500">No tracked visitors in this period yet.</p>
           ) : (
             <ol className="divide-y divide-gray-100">
               {funnel.steps.map((step, i) => {
@@ -507,7 +507,7 @@ export default async function AdminAnalyticsPage({
                   {' · '}
                   {funnel.qr.addedToCart} added to cart · {funnel.qr.openedCart} opened cart ·{' '}
                   <span className="font-semibold text-gray-900">{funnel.qr.submittedQuote}</span> submitted a quote
-                  <span className="text-gray-400"> ({pct(funnel.qr.submittedQuote, funnel.qr.visitors)} of scanners)</span>
+                  <span className="text-gray-500"> ({pct(funnel.qr.submittedQuote, funnel.qr.visitors)} of scanners)</span>
                 </p>
               )}
             </div>
@@ -553,7 +553,7 @@ export default async function AdminAnalyticsPage({
                     )
                   })}
                   {topProducts.length === 0 && (
-                    <li className="px-4 py-8 text-center text-sm text-gray-400">No product views yet.</li>
+                    <li className="px-4 py-8 text-center text-sm text-gray-500">No product views yet.</li>
                   )}
                 </ul>
               </section>
@@ -576,7 +576,7 @@ export default async function AdminAnalyticsPage({
                     </li>
                   ))}
                   {topSearches.length === 0 && (
-                    <li className="px-4 py-8 text-center text-sm text-gray-400">No searches yet.</li>
+                    <li className="px-4 py-8 text-center text-sm text-gray-500">No searches yet.</li>
                   )}
                 </ul>
               </section>
@@ -588,11 +588,11 @@ export default async function AdminAnalyticsPage({
                 Top ordered products
               </h2>
               {topOrdered.length === 0 ? (
-                <p className="px-4 py-8 text-center text-sm text-gray-400">No orders in this period.</p>
+                <p className="px-4 py-8 text-center text-sm text-gray-500">No orders in this period.</p>
               ) : (
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-gray-100 text-xs text-gray-400">
+                    <tr className="border-b border-gray-100 text-xs text-gray-500">
                       <th className="px-4 py-2 text-left font-medium">Product</th>
                       <th className="px-4 py-2 text-right font-medium">Units</th>
                       <th className="px-4 py-2 text-right font-medium">Revenue</th>
@@ -605,7 +605,7 @@ export default async function AdminAnalyticsPage({
                           <Link href={`/product/${p.id}`} className="font-medium text-gray-800 hover:text-red-600">
                             {p.name}
                           </Link>
-                          {p.sku && <span className="ml-2 text-xs text-gray-400">{p.sku}</span>}
+                          {p.sku && <span className="ml-2 text-xs text-gray-500">{p.sku}</span>}
                         </td>
                         <td className="px-4 py-2.5 text-right font-semibold text-gray-900">{p.qty.toLocaleString()}</td>
                         <td className="px-4 py-2.5 text-right text-gray-600">{formatDollars(p.revenue)}</td>
@@ -617,7 +617,7 @@ export default async function AdminAnalyticsPage({
             </section>
 
             {events.length >= FETCH_CAP && (
-              <p className="mt-4 text-xs text-gray-400">
+              <p className="mt-4 text-xs text-gray-500">
                 Showing the most recent {FETCH_CAP.toLocaleString()} events in the window.
               </p>
             )}

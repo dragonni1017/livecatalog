@@ -53,7 +53,7 @@ export default async function WaitingPage({ searchParams }: { searchParams: Prom
         </div>
 
         {shown.length === 0 ? (
-          <div className="rounded-xl bg-white border border-gray-200 px-6 py-12 text-center text-sm text-gray-400">
+          <div className="rounded-xl bg-white border border-gray-200 px-6 py-12 text-center text-sm text-gray-500">
             Nothing waiting{who ? ` on ${who}` : ''}.
           </div>
         ) : (
@@ -75,7 +75,7 @@ export default async function WaitingPage({ searchParams }: { searchParams: Prom
                       <TrendNote trend={queueTrend(q.key, q.count, baseline)} />
                     </span>
                   </span>
-                  <span className="shrink-0 text-sm text-gray-400 group-hover:text-red-500">Open →</span>
+                  <span className="shrink-0 text-sm text-gray-500 group-hover:text-red-500">Open →</span>
                 </Link>
               </li>
             ))}

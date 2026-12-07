@@ -91,7 +91,7 @@ export default function CustomerTiersTable({ rows, matchingIds, pulledAt, empty 
             </button>
           )}
           {selected.size > 0 && <button type="button" onClick={() => setSelected(new Set())} className="text-gray-500 hover:underline">Clear</button>}
-          <select value={tier} onChange={(e) => setTier(e.target.value)} className="ml-2 rounded-lg border border-gray-300 px-2 py-1 text-sm text-gray-900">
+          <select aria-label="Tier to set" value={tier} onChange={(e) => setTier(e.target.value)} className="ml-2 rounded-lg border border-gray-300 px-2 py-1 text-sm text-gray-900">
             <option value="">Tier…</option>
             {TIER_CHOICES.map((t) => <option key={t.group} value={t.group}>{t.label}</option>)}
           </select>
@@ -142,7 +142,7 @@ export default function CustomerTiersTable({ rows, matchingIds, pulledAt, empty 
                     <td className="px-3 py-2">
                       <div className="font-medium text-gray-900">{r.company || r.name || '(no name)'}</div>
                       {r.company && r.name && <div className="text-xs text-gray-500">{r.name}</div>}
-                      <div className="break-all text-xs text-gray-400">{r.email || 'no email'} · Erply #{r.customer_id}</div>
+                      <div className="break-all text-xs text-gray-500">{r.email || 'no email'} · Erply #{r.customer_id}</div>
                     </td>
                     <td className="px-3 py-2">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TIER_BADGE[r.group_name ?? ''] ?? 'bg-red-50 text-red-700'}`}>
@@ -156,7 +156,7 @@ export default function CustomerTiersTable({ rows, matchingIds, pulledAt, empty 
                         {e.orders > 0 && <li>{e.orders} lyusa.app order{e.orders === 1 ? '' : 's'}, last {day(e.lastOrderAt)}</li>}
                         {e.cert && <li>Resale certificate: {e.cert}</li>}
                         {e.onLyUsa && <li>ly-usa.com account</li>}
-                        {!e.inQuickBooks && !e.orders && !e.cert && !e.onLyUsa && <li className="text-gray-400">Nothing else on file</li>}
+                        {!e.inQuickBooks && !e.orders && !e.cert && !e.onLyUsa && <li className="text-gray-500">Nothing else on file</li>}
                       </ul>
                     </td>
                   </tr>

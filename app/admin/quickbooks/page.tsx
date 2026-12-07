@@ -176,7 +176,7 @@ export default async function QuickBooksSetupPage() {
                     order syncs — avoids creating a duplicate customer.
                   </p>
                 </div>
-                <span className="text-gray-400">&rarr;</span>
+                <span className="text-gray-500">&rarr;</span>
               </a>
 
               <a
@@ -190,7 +190,7 @@ export default async function QuickBooksSetupPage() {
                     named from the record you typed in QuickBooks.
                   </p>
                 </div>
-                <span className="text-gray-400">&rarr;</span>
+                <span className="text-gray-500">&rarr;</span>
               </a>
 
               <a
@@ -204,7 +204,7 @@ export default async function QuickBooksSetupPage() {
                     sets Erply and the catalog from the new case price.
                   </p>
                 </div>
-                <span className="text-gray-400">&rarr;</span>
+                <span className="text-gray-500">&rarr;</span>
               </a>
             </div>
           )}
@@ -223,7 +223,7 @@ function StatusRow({ label, ok }: { label: string; ok: boolean }) {
       {ok ? (
         <span className="text-green-700 font-medium">Set</span>
       ) : (
-        <span className="text-gray-400">Not set</span>
+        <span className="text-gray-500">Not set</span>
       )}
     </div>
   )

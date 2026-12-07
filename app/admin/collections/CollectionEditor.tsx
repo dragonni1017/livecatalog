@@ -74,7 +74,7 @@ export function CollectionDetailsForm({ initial }: { initial?: Collection }) {
         </label>
         <label className="block text-xs font-medium text-gray-600">
           URL name
-          <div className="mt-1 flex items-center gap-1 text-sm text-gray-400">
+          <div className="mt-1 flex items-center gap-1 text-sm text-gray-500">
             /collections/
             <input
               value={f.slug}
@@ -110,7 +110,7 @@ export function CollectionDetailsForm({ initial }: { initial?: Collection }) {
           Active
         </label>
       </div>
-      <p className="text-xs text-gray-400">Dates are Pacific time. A collection shows in the catalog menu only while it&apos;s active and inside its dates.</p>
+      <p className="text-xs text-gray-500">Dates are Pacific time. A collection shows in the catalog menu only while it&apos;s active and inside its dates.</p>
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-xs font-medium text-gray-600">Homepage cover image</span>
         {f.cover_image_url ? (
@@ -122,7 +122,7 @@ export function CollectionDetailsForm({ initial }: { initial?: Collection }) {
             </button>
           </>
         ) : (
-          <span className="text-xs text-gray-400">None: the homepage shows a mosaic of the first product photos.</span>
+          <span className="text-xs text-gray-500">None: the homepage shows a mosaic of the first product photos.</span>
         )}
         <ImageUploadField label={f.cover_image_url ? 'Replace' : 'Upload'} onUploaded={(url) => set('cover_image_url', url)} />
       </div>

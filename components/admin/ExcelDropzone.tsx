@@ -214,7 +214,7 @@ export default function ExcelDropzone() {
         <div
           role="button"
           tabIndex={0}
-          aria-label="Choose an Excel file to import (.xlsx or .xls), or drop one here"
+          aria-label="Drag & drop your Excel file here, or click to browse (.xlsx and .xls files only)"
           onClick={() => fileInputRef.current?.click()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {

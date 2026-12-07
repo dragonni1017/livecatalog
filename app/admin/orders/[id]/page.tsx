@@ -132,7 +132,7 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Status</h2>
           <OrderStatusControls id={order.id} initialStatus={order.status} />
           {order.status_changed_at && (
-            <p className="mt-3 text-xs text-gray-400">
+            <p className="mt-3 text-xs text-gray-500">
               Last changed {formatDate(order.status_changed_at)}
               {order.status_changed_by ? ` by ${order.status_changed_by}` : ''}
             </p>
@@ -142,7 +142,7 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
             <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Owner (follows up)</h3>
             <OrderOwnerControl id={order.id} owner={order.assigned_rep_email} reps={repEmails} />
             {order.assigned_rep_email && order.assigned_at && (
-              <p className="mt-2 text-xs text-gray-400">Assigned {formatDate(order.assigned_at)}</p>
+              <p className="mt-2 text-xs text-gray-500">Assigned {formatDate(order.assigned_at)}</p>
             )}
           </div>
 
@@ -150,7 +150,7 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
             <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">QuickBooks</h3>
             <EnteredInQbToggle id={order.id} initial={order.entered_in_qb} />
             {order.entered_in_qb && order.entered_in_qb_at && (
-              <p className="mt-2 text-xs text-gray-400">Entered {formatDate(order.entered_in_qb_at)}</p>
+              <p className="mt-2 text-xs text-gray-500">Entered {formatDate(order.entered_in_qb_at)}</p>
             )}
           </div>
 

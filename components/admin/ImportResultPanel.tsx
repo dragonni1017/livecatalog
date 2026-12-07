@@ -23,7 +23,7 @@ export default function ImportResultPanel({ result, onReset }: ImportResultPanel
           {' · '}
           <span className="font-medium text-gray-500">{result.deactivated} deactivated</span>
           {' · '}
-          <span className="font-medium text-gray-400">{result.skipped} skipped</span>
+          <span className="font-medium text-gray-500">{result.skipped} skipped</span>
         </p>
       </div>
 

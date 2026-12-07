@@ -125,23 +125,23 @@ export default async function AuditLogPage() {
                       </td>
                       <td className="px-4 py-3 text-gray-700">
                         <span className="font-medium">{entityLabel}</span>
-                        <span className="ml-1.5 text-xs text-gray-400">{row.entity_type}</span>
+                        <span className="ml-1.5 text-xs text-gray-500">{row.entity_type}</span>
                       </td>
                       <td className="px-4 py-3 text-gray-600">
                         {hasChange ? (
                           <span>
                             {row.old_value != null && (
-                              <span className="line-through text-gray-400 mr-1">{row.old_value}</span>
+                              <span className="line-through text-gray-500 mr-1">{row.old_value}</span>
                             )}
                             {row.old_value != null && row.new_value != null && (
-                              <span className="mx-1 text-gray-400">→</span>
+                              <span className="mx-1 text-gray-500">→</span>
                             )}
                             {row.new_value != null && (
                               <span className="font-medium text-gray-800">{row.new_value}</span>
                             )}
                           </span>
                         ) : (
-                          <span className="text-gray-400">—</span>
+                          <span className="text-gray-500">—</span>
                         )}
                       </td>
                     </tr>
@@ -152,7 +152,7 @@ export default async function AuditLogPage() {
           </div>
         )}
 
-        <p className="mt-4 text-xs text-gray-400">Showing last {rows.length} entries</p>
+        <p className="mt-4 text-xs text-gray-500">Showing last {rows.length} entries</p>
       </div>
     </div>
   )

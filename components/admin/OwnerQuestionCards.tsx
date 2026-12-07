@@ -85,7 +85,7 @@ function Card({ row }: { row: OwnerQuestionRow }) {
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
               rows={2}
-              placeholder="Type the answer"
+              aria-label={`Answer for ${row.sku}`} placeholder="Type the answer"
               disabled={busy}
               className="w-full rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
             />
@@ -115,7 +115,7 @@ function Card({ row }: { row: OwnerQuestionRow }) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     disabled={busy}
-                    className="min-w-[16rem] flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                    aria-label={`New name for ${row.sku}`} className="min-w-[16rem] flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
                   />
                   <button
                     type="button"
@@ -131,7 +131,7 @@ function Card({ row }: { row: OwnerQuestionRow }) {
           </div>
         )}
         {row.answered_by && row.status !== 'open' && (
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-1 text-xs text-gray-500">
             {row.answered_by}
             {row.answered_at ? `, ${new Date(row.answered_at).toLocaleDateString()}` : ''}
           </p>
@@ -169,13 +169,13 @@ export default function OwnerQuestionCards({ rows }: { rows: OwnerQuestionRow[] 
             {v === 'open' ? 'To answer' : v === 'answered' ? 'Answered' : 'Done'} ({counts[v]})
           </button>
         ))}
-        <select value={kind} onChange={(e) => setKind(e.target.value)} className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900">
+        <select aria-label="Filter by kind" value={kind} onChange={(e) => setKind(e.target.value)} className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900">
           <option value="all">All kinds</option>
           {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
       </div>
       {shown.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white px-6 py-12 text-center text-sm text-gray-400">Nothing here.</div>
+        <div className="rounded-xl border border-gray-200 bg-white px-6 py-12 text-center text-sm text-gray-500">Nothing here.</div>
       ) : (
         <div className="grid gap-3">
           {shown.map((r) => <Card key={r.id} row={r} />)}

@@ -27,7 +27,7 @@ export default async function OwnerQuestionsPage() {
           Questions only the owner can answer: QuickBooks fixes, pack layouts, and names or photos that don&apos;t match the
           product. Type the answer and save. When the answer is a new product name, &quot;Send to Name review&quot; queues the
           rename there (nothing is renamed until it&apos;s approved). Case-count questions are on{' '}
-          <Link href="/admin/case-count-review" className="text-red-600 hover:underline">Case-count review</Link>.
+          <Link href="/admin/case-count-review" className="text-red-600 underline hover:text-red-700">Case-count review</Link>.
         </p>
         {error ? (
           <p className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

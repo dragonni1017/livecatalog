@@ -146,7 +146,7 @@ export default async function AdminBinsPage() {
           <BinCapacityCalculator />
         </div>
 
-        <p className="mt-6 text-xs text-gray-400">
+        <p className="mt-6 text-xs text-gray-500">
           Bins are mirrored from Erply and can&apos;t be created or deleted here — re-run{' '}
           <code>scripts/seed-bins-from-erply.mjs</code> after adding bins in Erply. Deleting a bin type leaves its
           bins in place with unknown capacity.

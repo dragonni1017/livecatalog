@@ -30,7 +30,7 @@ export default async function ErrorsPage({ searchParams }: { searchParams: Promi
           Errors from the live site, kept 90 days (Vercel only keeps its logs for an hour). The same error is grouped, with a
           count. Emails, tokens and keys are removed before anything is saved. Mark one resolved once it&apos;s fixed; if it
           happens again it reopens.{' '}
-          <Link href={showAll ? '?' : '?all=1'} className="text-red-600 hover:text-red-700">
+          <Link href={showAll ? '?' : '?all=1'} className="text-red-600 underline hover:text-red-700">
             {showAll ? 'Show unresolved only' : 'Include resolved'}
           </Link>
         </p>

@@ -34,10 +34,10 @@ function CheckCard({ c }: { c: Check }) {
           {items.slice(0, SHOW_ITEMS).map((it, i) => (
             <li key={i} className="text-gray-700">
               {it.href ? <a href={it.href} target="_blank" rel="noreferrer" className="hover:text-red-600">{it.label}</a> : it.label}
-              {it.detail && <span className="ml-2 text-xs text-gray-400">{it.detail}</span>}
+              {it.detail && <span className="ml-2 text-xs text-gray-500">{it.detail}</span>}
             </li>
           ))}
-          {items.length > SHOW_ITEMS && <li className="text-xs text-gray-400">…and {items.length - SHOW_ITEMS} more</li>}
+          {items.length > SHOW_ITEMS && <li className="text-xs text-gray-500">…and {items.length - SHOW_ITEMS} more</li>}
         </ul>
       )}
       {c.link && (
@@ -58,12 +58,12 @@ function TermList({ title, rows, empty }: { title: string; rows: { term: string;
           {rows.map((r) => (
             <li key={r.term}>
               <span className="font-mono">{r.term}</span>
-              {r.times > 1 && <span className="ml-1.5 text-xs text-gray-400">×{r.times}</span>}
+              {r.times > 1 && <span className="ml-1.5 text-xs text-gray-500">×{r.times}</span>}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-sm text-gray-400">{empty}</p>
+        <p className="mt-1 text-sm text-gray-500">{empty}</p>
       )}
     </div>
   )

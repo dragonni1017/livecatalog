@@ -262,7 +262,7 @@ export default function BinCapacityManager({ binTypes, bins }: { binTypes: BinTy
                   <tr key={t.id}>
                     <td className="px-5 py-3">
                       <input
-                        value={draft.name}
+                        aria-label={`Name of bin type ${t.name}`} value={draft.name}
                         onChange={(e) => setDrafts((p) => ({ ...p, [t.id]: { ...draft, name: e.target.value } }))}
                         disabled={busy}
                         className={`${INPUT} w-48`}
@@ -311,7 +311,7 @@ export default function BinCapacityManager({ binTypes, bins }: { binTypes: BinTy
               <tr className="bg-gray-50/60">
                 <td className="px-5 py-3">
                   <input
-                    value={newDraft.name}
+                    aria-label="New bin type name" value={newDraft.name}
                     onChange={(e) => setNewDraft({ ...newDraft, name: e.target.value })}
                     placeholder="e.g. Standard shelf"
                     disabled={busyId === 'new'}
@@ -359,13 +359,13 @@ export default function BinCapacityManager({ binTypes, bins }: { binTypes: BinTy
 
         <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 px-5 py-3">
           <input
-            value={codeFilter}
+            aria-label="Filter bins by code" value={codeFilter}
             onChange={(e) => setCodeFilter(e.target.value)}
             placeholder="Filter by code…"
             className={`${INPUT} w-40`}
           />
           <select
-            value={assignFilter}
+            aria-label="Show bins" value={assignFilter}
             onChange={(e) => setAssignFilter(e.target.value as typeof assignFilter)}
             className={INPUT}
           >
@@ -386,7 +386,7 @@ export default function BinCapacityManager({ binTypes, bins }: { binTypes: BinTy
           </label>
 
           <div className="ml-auto flex items-center gap-2">
-            <select value={assignTo} onChange={(e) => setAssignTo(e.target.value)} className={INPUT}>
+            <select aria-label="Bin type to assign" value={assignTo} onChange={(e) => setAssignTo(e.target.value)} className={INPUT}>
               <option value="">— clear type —</option>
               {binTypes.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -417,11 +417,11 @@ export default function BinCapacityManager({ binTypes, bins }: { binTypes: BinTy
                 <input
                   type="checkbox"
                   checked={selected.has(b.id)}
-                  onChange={() => toggle(b.id)}
+                  aria-label={`Select bin ${b.code}`} onChange={() => toggle(b.id)}
                   className="h-3.5 w-3.5 rounded border-gray-300 text-red-600 focus:ring-red-500"
                 />
                 <span className="font-mono text-gray-900">{b.code}</span>
-                {b.status !== 'ACTIVE' && <span className="text-xs text-gray-400">{b.status.toLowerCase()}</span>}
+                {b.status !== 'ACTIVE' && <span className="text-xs text-gray-500">{b.status.toLowerCase()}</span>}
                 <span className="ml-auto text-xs text-gray-500">
                   {b.bin_type_id ? (typeNameById.get(b.bin_type_id) ?? 'unknown type') : '—'}
                 </span>

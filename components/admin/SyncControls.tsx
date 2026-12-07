@@ -130,7 +130,7 @@ export default function SyncControls({ configured }: { configured: boolean }) {
                   <li key={p.sku} className="font-mono">{p.sku} — {p.name}</li>
                 ))}
                 {preview.wouldDeactivate > preview.deactivateSample.length && (
-                  <li className="text-gray-400">…and {preview.wouldDeactivate - preview.deactivateSample.length} more</li>
+                  <li className="text-gray-500">…and {preview.wouldDeactivate - preview.deactivateSample.length} more</li>
                 )}
               </ul>
             </div>

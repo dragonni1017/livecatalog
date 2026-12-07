@@ -226,7 +226,7 @@ export default function AccountsTable({
               <div>
                 <label htmlFor={`${fid}-password`} className="block text-sm font-medium text-gray-700 mb-1">
                   Password <span className="text-red-500">*</span>
-                  <span className="ml-1 text-xs font-normal text-gray-400">(min 8 characters)</span>
+                  <span className="ml-1 text-xs font-normal text-gray-500">(min 8 characters)</span>
                 </label>
                 <input id={`${fid}-password`}
                   type="text"
@@ -249,7 +249,7 @@ export default function AccountsTable({
               </div>
             </div>
             {addError && <p className="mt-3 text-sm text-red-600">{addError}</p>}
-            <p className="mt-3 text-xs text-gray-400">
+            <p className="mt-3 text-xs text-gray-500">
               Share this password with them directly — it isn&apos;t emailed automatically.
               {' '}If 2FA is enabled (ADMIN_TOTP_SECRET / REP_TOTP_SECRET set), they scan the QR at{' '}
               <code className="font-mono">/{role}/2fa-setup</code> after their first login.
@@ -330,11 +330,11 @@ export default function AccountsTable({
                             <div className="flex items-center gap-2">
                               <span>{account.email}</span>
                               {isSelf && (
-                                <span className="text-xs font-normal text-gray-400">(you)</span>
+                                <span className="text-xs font-normal text-gray-500">(you)</span>
                               )}
                               <button
                                 onClick={() => startEditEmail(account)}
-                                className="text-xs font-medium text-gray-400 hover:text-gray-600"
+                                className="text-xs font-medium text-gray-500 hover:text-gray-600"
                                 title="Edit email"
                               >
                                 Edit

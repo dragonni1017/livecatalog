@@ -56,13 +56,13 @@ function Row({ row, onEdited, selected, onSelect }: { row: DescriptionReviewRow;
             <img src={resolveCdnImage(p.image_url, 400) ?? p.image_url} alt={row.sku} loading="lazy" className="h-36 w-36 rounded-md border border-gray-200 bg-white object-contain" />
           </a>
         ) : (
-          <div className="flex h-36 w-36 items-center justify-center rounded-md border border-dashed border-gray-300 text-xs text-gray-400">No photo</div>
+          <div className="flex h-36 w-36 items-center justify-center rounded-md border border-dashed border-gray-300 text-xs text-gray-500">No photo</div>
         )}
       </td>
       <td className="px-3 py-3">
         <div className="font-mono text-xs font-semibold text-gray-900">{row.sku}</div>
         <div className="mt-1 text-sm text-gray-800">{p?.name ?? '(product removed)'}</div>
-        <div className="mt-1 text-xs text-gray-400">{p?.manually_hidden ? 'Hidden on the website' : 'On the website'}</div>
+        <div className="mt-1 text-xs text-gray-500">{p?.manually_hidden ? 'Hidden on the website' : 'On the website'}</div>
         {row.problem && (
           <div className="mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
             <span className="font-semibold">Photo note:</span> {row.problem}
@@ -74,7 +74,7 @@ function Row({ row, onEdited, selected, onSelect }: { row: DescriptionReviewRow;
           <div className="flex flex-col gap-1.5">
             <textarea
               value={text}
-              onChange={(e) => { setText(e.target.value); onEdited(row.id, e.target.value.trim() !== row.proposed) }}
+              aria-label={`Description for ${row.sku}`} onChange={(e) => { setText(e.target.value); onEdited(row.id, e.target.value.trim() !== row.proposed) }}
               rows={4}
               disabled={busy}
               className="w-full min-w-[20rem] rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
@@ -161,7 +161,7 @@ export default function DescriptionReviewTable({ rows }: { rows: DescriptionRevi
           </button>
         ))}
         <select
-          value={notes}
+          aria-label="Filter by photo note" value={notes}
           onChange={(e) => setNotes(e.target.value as 'all' | 'with' | 'without')}
           className="ml-2 rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900"
         >
@@ -213,7 +213,7 @@ export default function DescriptionReviewTable({ rows }: { rows: DescriptionRevi
           <tbody className="divide-y divide-gray-100">
             {shown.map((r) => <Row key={r.id} row={r} onEdited={onEdited} selected={selected.has(r.id)} onSelect={toggle} />)}
             {shown.length === 0 && (
-              <tr><td colSpan={4} className="px-4 py-10 text-center text-sm text-gray-400">Nothing here.</td></tr>
+              <tr><td colSpan={4} className="px-4 py-10 text-center text-sm text-gray-500">Nothing here.</td></tr>
             )}
           </tbody>
         </table>

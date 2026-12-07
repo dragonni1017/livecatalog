@@ -88,7 +88,7 @@ export default function QbSyncErrors({ initialErrors }: { initialErrors: SyncErr
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-900">
                     {e.referenceCode}
-                    {e.customerLabel ? <span className="text-gray-400 font-normal"> · {e.customerLabel}</span> : null}
+                    {e.customerLabel ? <span className="text-gray-500 font-normal"> · {e.customerLabel}</span> : null}
                   </p>
                   {typeof e.matchCandidateCount === 'number' && e.matchCandidateCount > 1 ? (
                     <p className="mt-0.5 text-xs text-blue-700">
@@ -102,7 +102,7 @@ export default function QbSyncErrors({ initialErrors }: { initialErrors: SyncErr
                       {typeof e.matchCandidateScore === 'number' ? ` (${Math.round(e.matchCandidateScore * 100)}% similar)` : ''}
                     </p>
                   )}
-                  <p className="mt-0.5 text-xs text-gray-400">Held {formatDate(e.updatedAt)}</p>
+                  <p className="mt-0.5 text-xs text-gray-500">Held {formatDate(e.updatedAt)}</p>
                 </div>
                 <div className="flex flex-shrink-0 flex-col gap-1.5 items-end">
                   {typeof e.matchCandidateCount === 'number' && e.matchCandidateCount > 1 ? (
@@ -187,14 +187,14 @@ function SyncErrorList({
           <div className="min-w-0">
             <p className="text-sm font-medium text-gray-900">
               {e.referenceCode}
-              {e.customerLabel ? <span className="text-gray-400 font-normal"> · {e.customerLabel}</span> : null}
+              {e.customerLabel ? <span className="text-gray-500 font-normal"> · {e.customerLabel}</span> : null}
             </p>
             {e.kind === 'error' ? (
               <p className="mt-0.5 text-xs text-red-600 break-words">{e.errorMessage ?? 'Unknown error'}</p>
             ) : (
               <p className="mt-0.5 text-xs text-amber-700">Sent, never confirmed</p>
             )}
-            <p className="mt-0.5 text-xs text-gray-400">
+            <p className="mt-0.5 text-xs text-gray-500">
               {e.kind === 'error' ? 'Failed' : 'Last attempt'} {formatDate(e.updatedAt)}
             </p>
           </div>

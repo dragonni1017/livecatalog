@@ -130,19 +130,19 @@ export default function OrdersTable({
         </button>
         <input
           type="search"
-          value={search}
+          aria-label="Search orders by reference or customer" value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search reference or customer…"
           className="w-full max-w-xs rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 placeholder-gray-400 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
         />
-        <select value={status} onChange={(e) => setStatus(e.target.value as OrderStatus | 'all')} className={selectCls}>
+        <select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value as OrderStatus | 'all')} className={selectCls}>
           {STATUS_FILTERS.map((s) => (
             <option key={s.value} value={s.value}>
               {s.label}
             </option>
           ))}
         </select>
-        <select value={qb} onChange={(e) => setQb(e.target.value as 'all' | 'entered' | 'pending')} className={selectCls}>
+        <select aria-label="Filter by QuickBooks" value={qb} onChange={(e) => setQb(e.target.value as 'all' | 'entered' | 'pending')} className={selectCls}>
           <option value="all">QB: all</option>
           <option value="pending">QB: not entered</option>
           <option value="entered">QB: entered</option>
@@ -158,7 +158,7 @@ export default function OrdersTable({
             Show dismissed ({dismissedCount})
           </label>
         )}
-        <span className="text-sm text-gray-400">
+        <span className="text-sm text-gray-500">
           {filtered.length} of {orders.length}
         </span>
       </div>
@@ -236,7 +236,7 @@ export default function OrdersTable({
                     )}
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-600" title={o.assigned_rep_email ?? undefined}>
-                    {o.assigned_rep_email ? o.assigned_rep_email.split('@')[0] : <span className="text-gray-400">Unassigned</span>}
+                    {o.assigned_rep_email ? o.assigned_rep_email.split('@')[0] : <span className="text-gray-500">Unassigned</span>}
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-500">{formatDate(o.created_at)}</td>
                   <td className="px-4 py-3">
@@ -263,7 +263,7 @@ export default function OrdersTable({
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-sm text-gray-400">
+                  <td colSpan={9} className="px-4 py-8 text-center text-sm text-gray-500">
                     {orders.length === 0 ? 'No order requests yet.' : 'No orders match your filters.'}
                   </td>
                 </tr>

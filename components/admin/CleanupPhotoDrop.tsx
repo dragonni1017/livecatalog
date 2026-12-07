@@ -349,7 +349,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 px-3 py-2.5 text-sm">
         <span className="text-gray-600">Or take a photo:</span>
         <input
-          value={cameraSku}
+          aria-label="SKU for the photo" value={cameraSku}
           onChange={(e) => setCameraSku(e.target.value)}
           list="cleanup-photo-skus"
           placeholder="SKU"
@@ -378,7 +378,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
             onChange={onCapture}
           />
         </label>
-        <span className="text-xs text-gray-400">Renamed to the SKU and added to the list below. Take more for extra angles.</span>
+        <span className="text-xs text-gray-500">Renamed to the SKU and added to the list below. Take more for extra angles.</span>
         {cameraError && <span className="w-full text-xs text-red-600">{cameraError}</span>}
       </div>
 
@@ -388,7 +388,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
         <div className="mt-5 space-y-4 text-sm">
           <p className="text-gray-700">
             {files.length.toLocaleString()} photo{files.length === 1 ? '' : 's'} read
-            {ignored > 0 && <span className="text-gray-400"> ({ignored} non-image file{ignored === 1 ? '' : 's'} ignored)</span>}:{' '}
+            {ignored > 0 && <span className="text-gray-500"> ({ignored} non-image file{ignored === 1 ? '' : 's'} ignored)</span>}:{' '}
             <strong>{fresh.length}</strong> product{fresh.length === 1 ? '' : 's'} without a photo matched,{' '}
             <strong>{haveImage.length}</strong> already have one, <strong>{dupes.length}</strong> duplicate
             {dupes.length === 1 ? '' : 's'}, <strong>{unmatched.length}</strong> unmatched.
@@ -469,10 +469,10 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
 function MatchList({ title, entries, muted = false }: { title: string; entries: Entry[]; muted?: boolean }) {
   return (
     <details className="mt-2" open={!muted && entries.length <= 20}>
-      <summary className={`cursor-pointer ${muted ? 'text-gray-400' : 'text-gray-700'}`}>
+      <summary className={`cursor-pointer ${muted ? 'text-gray-500' : 'text-gray-700'}`}>
         {title} ({entries.length})
       </summary>
-      <ul className={`mt-2 max-h-64 overflow-y-auto pl-4 text-xs ${muted ? 'text-gray-400' : 'text-gray-600'}`}>
+      <ul className={`mt-2 max-h-64 overflow-y-auto pl-4 text-xs ${muted ? 'text-gray-500' : 'text-gray-600'}`}>
         {entries.slice(0, LIST_LIMIT).map((e) => (
           <li key={e.product.sku}>
             <span className="font-mono">{e.product.sku}</span>

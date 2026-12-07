@@ -16,6 +16,19 @@ const { default: SkuBarcodeEditor } = await import('../components/admin/SkuBarco
 const { default: CustomerTable } = await import('../app/admin/customers/CustomerTable')
 const { default: AccountsTable } = await import('../components/admin/AccountsTable')
 const { default: UsersTable } = await import('../components/admin/UsersTable')
+// Admin accessibility scan, 2026-12-07: filters, per-row text boxes and bin rows
+// had no names (axe select-name / label).
+const { default: DescriptionReviewTable } = await import('../components/admin/DescriptionReviewTable')
+const { default: NameReviewTable } = await import('../components/admin/NameReviewTable')
+const { default: CaseCountReviewTable } = await import('../components/admin/CaseCountReviewTable')
+const { default: OwnerQuestionCards } = await import('../components/admin/OwnerQuestionCards')
+const { default: PriceReviewTable } = await import('../components/admin/PriceReviewTable')
+const { default: BinCapacityManager } = await import('../components/admin/BinCapacityManager')
+const { default: BinCapacityCalculator } = await import('../components/admin/BinCapacityCalculator')
+const { default: OrderOwnerControl } = await import('../components/admin/OrderOwnerControl')
+const { default: OrderDismissControls } = await import('../components/admin/OrderDismissControls')
+const { default: CleanupRowEditor } = await import('../components/admin/CleanupRowEditor')
+const { default: CleanupNameFix } = await import('../components/admin/CleanupNameFix')
 const { default: SynonymManager } = await import('../app/admin/zero-results/SynonymManager')
 
 const categories = [{ id: 'c1', name: 'Toys', slug: 'toys' }, { id: 'c2', name: 'Party', slug: 'party' }]
@@ -49,6 +62,38 @@ const cases: [string, ComponentType<never>, Record<string, unknown>, RegExp?][] 
     ],
     loadError: false, currentUserId: 'u1',
   }],
+  ['DescriptionReviewTable', DescriptionReviewTable as ComponentType<never>, {
+    rows: [{ id: 'd1', batch: 'b', sku: 'SKU1', proposed: 'Desc', problem: 'a note', status: 'pending', decided_description: null,
+      product: { id: 'p1', name: 'Name 1', description: null, image_url: null, manually_hidden: false } }],
+  }],
+  ['NameReviewTable', NameReviewTable as ComponentType<never>, {
+    rows: [{ id: 'n1', batch: 'b', sku: 'SKU1', problem: 'Spelling', reason: 'r', current_name: 'Turlte - 12/pk 8bx/cs cs.96',
+      suggested_name: 'Turtle - 12/pk 8bx/cs cs.96', status: 'pending', decided_name: null, result: null,
+      product: { id: 'p1', name: 'Turlte - 12/pk 8bx/cs cs.96' } }],
+  }],
+  ['CaseCountReviewTable', CaseCountReviewTable as ComponentType<never>, {
+    rows: [{ id: 'c1', batch: 'b', sku: 'SKU1', current_name: 'Bear - 12/pk 20bx/cs cs.240', current_case_pieces: 240,
+      evidence: [{ source: 'QuickBooks', count: 180, detail: 'd' }], reason: 'r', status: 'pending', decided_name: null, result: null,
+      product: { id: 'p1', name: 'Bear - 12/pk 20bx/cs cs.240', sold_by: 'piece', manually_hidden: false } }],
+  }],
+  ['OwnerQuestionCards', OwnerQuestionCards as ComponentType<never>, {
+    rows: [{ id: 'o1', sku: 'SKU1', kind: 'Name typo', question: 'q', detail: 'd', answer: null, status: 'open', answered_by: null,
+      answered_at: null, product: { id: 'p1', name: 'Turlte - 12/pk', manually_hidden: false, price_cents: 100, stock_qty: 5 }, thumb: null }],
+  }],
+  ['PriceReviewTable', PriceReviewTable as ComponentType<never>, {
+    rows: [{ id: 'r1', batch: 'b', sku: 'SKU1', grp: 'g', note: '', reason: 'r', file_cents: 100, website_cents: 120, suggested_cents: 110,
+      status: 'pending', decided_cents: null, decided_at: null, product: { id: 'p1', name: 'Name', stock_qty: 5, price_cents: 120, held_price_cents: null } }],
+  }],
+  ['BinCapacityManager', BinCapacityManager as ComponentType<never>, {
+    binTypes: [{ id: 't1', name: 'Level 1 (floor)', length_in: 40, width_in: 40, height_in: 50, max_weight_lb: 2000, notes: null, binCount: 1 }],
+    bins: [{ id: 'b1', code: 'A-01', status: 'ACTIVE', bin_type_id: null, erply_warehouse_id: 1 }],
+  }],
+  ['BinCapacityCalculator', BinCapacityCalculator as ComponentType<never>, {}],
+  ['OrderOwnerControl', OrderOwnerControl as ComponentType<never>, { id: 'o1', owner: null, reps: ['ann@ly-usa.com'] }],
+  ['OrderDismissControls', OrderDismissControls as ComponentType<never>, { id: 'o1', dismissedAt: null, dismissedReason: null, blocker: null }],
+  ['CleanupRowEditor (category)', CleanupRowEditor as ComponentType<never>, { id: 'p1', mode: 'category', description: '', categories }],
+  ['CleanupRowEditor (description)', CleanupRowEditor as ComponentType<never>, { id: 'p1', mode: 'description', description: 'd', categories }],
+  ['CleanupNameFix', CleanupNameFix as ComponentType<never>, { sku: 'SKU1', currentName: 'Turlte', suggestion: 'Turtle' }],
   // Zero-result searches + synonym form; Edit opens an inline input.
   ['SynonymManager', SynonymManager as ComponentType<never>, {
     terms: [{ query: 'balloon', count: 12, lastSeen: 'Dec 1, 2026' }, { query: 'pipe cleaner', count: 3, lastSeen: 'Dec 2, 2026' }],

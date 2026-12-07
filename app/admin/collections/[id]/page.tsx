@@ -35,9 +35,9 @@ export default async function AdminCollectionPage({ params }: { params: Promise<
         </div>
         <div className="mt-2 flex flex-wrap gap-4 text-sm">
           {reason ? (
-            <span className="text-gray-400">Page isn&apos;t public until it&apos;s live</span>
+            <span className="text-gray-500">Page isn&apos;t public until it&apos;s live</span>
           ) : (
-            <Link href={`/collections/${collection.slug}`} target="_blank" className="text-red-600 hover:text-red-700">
+            <Link href={`/collections/${collection.slug}`} target="_blank" className="text-red-600 underline hover:text-red-700">
               View page ↗
             </Link>
           )}

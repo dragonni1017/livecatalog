@@ -162,7 +162,7 @@ export default function MeasurementsTable({ rows }: { rows: MeasurementTableRow[
                     <span className="font-mono">{row.sku || '—'}</span>
                     {row.packSpec && <span>· {row.packSpec}</span>}
                     {row.unitsPerCase && <span>· {row.unitsPerCase.toLocaleString()}/case</span>}
-                    {row.manuallyHidden && <span className="text-gray-400">· hidden</span>}
+                    {row.manuallyHidden && <span className="text-gray-500">· hidden</span>}
                   </div>
                   {row.problem && (
                     <div className="mt-1 text-xs font-medium text-amber-700">⚠ {row.problem}</div>
@@ -197,10 +197,10 @@ export default function MeasurementsTable({ rows }: { rows: MeasurementTableRow[
                         {row.source}
                       </span>
                       {row.updatedBy && <div className="mt-1 truncate max-w-[10rem]">{row.updatedBy}</div>}
-                      {row.updatedAt && <div className="text-gray-400">{row.updatedAt.slice(0, 10)}</div>}
+                      {row.updatedAt && <div className="text-gray-500">{row.updatedAt.slice(0, 10)}</div>}
                     </>
                   ) : (
-                    <span className="text-gray-400">not measured</span>
+                    <span className="text-gray-500">not measured</span>
                   )}
                 </td>
                 <td className="px-4 py-3 align-top text-right">

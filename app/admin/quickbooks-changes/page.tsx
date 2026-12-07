@@ -45,7 +45,7 @@ export default async function QuickBooksChangesPage() {
           <div className="shrink-0 text-right text-xs text-gray-500">
             <div>Last pull: {when(p?.completed_at ?? null)}</div>
             <div>Status: {p?.status ?? 'unknown'}{p?.status === 'error' && p.error_message ? ` (${p.error_message})` : ''}</div>
-            <Link href="/admin/quickbooks/items" className="text-red-600 hover:underline">Pull items now →</Link>
+            <Link href="/admin/quickbooks/items" className="text-red-600 underline hover:text-red-700">Pull items now →</Link>
           </div>
         </div>
         {error ? (

@@ -5,7 +5,7 @@ import type { DiffResult, ClassifiedRow } from '@/lib/types'
 const DIFF_STYLES: Record<ClassifiedRow['status'], { row: string; badge: string; label: string }> = {
   new:       { row: 'bg-green-50',    badge: 'text-green-700 bg-green-100',  label: 'New' },
   changed:   { row: 'bg-amber-50/60', badge: 'text-amber-700 bg-amber-100',  label: 'Changed' },
-  unchanged: { row: '',               badge: 'text-gray-400 bg-gray-100',    label: 'Unchanged' },
+  unchanged: { row: '',               badge: 'text-gray-500 bg-gray-100',    label: 'Unchanged' },
 }
 
 function DiffBadge({ status }: { status: ClassifiedRow['status'] }) {
@@ -62,7 +62,7 @@ export default function ImportPreviewPanel({
             <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs">
               <span className="text-green-600 font-medium">🟢 {newCount} new</span>
               <span className="text-amber-600 font-medium">🟡 {changedCount} changed</span>
-              <span className="text-gray-400 font-medium">⚪ {unchangedCount} unchanged</span>
+              <span className="text-gray-500 font-medium">⚪ {unchangedCount} unchanged</span>
               {diff.deactivateCount > 0 && (
                 <span className="text-red-600 font-medium">🔴 {diff.deactivateCount} will deactivate</span>
               )}
@@ -144,7 +144,7 @@ export default function ImportPreviewPanel({
                   </td>
                   <td className="px-4 py-3 text-gray-600">
                     {vr.stockIgnored ? (
-                      <span className="text-gray-400 line-through" title="Ignored: Erply manages this product's stock">
+                      <span className="text-gray-500 line-through" title="Ignored: Erply manages this product's stock">
                         {vr.row['Stock Qty']?.toString()}
                       </span>
                     ) : vr.row['Stock Qty'] != null ? (
@@ -160,7 +160,7 @@ export default function ImportPreviewPanel({
               ))}
               {visibleRows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-400">
+                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-500">
                     All rows are unchanged — toggle &ldquo;Show unchanged&rdquo; to see them.
                   </td>
                 </tr>

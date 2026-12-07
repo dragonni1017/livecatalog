@@ -158,7 +158,7 @@ export default async function SalesOrderPrintPage({ params }: PrintPageProps) {
         </section>
       )}
 
-      <p className="mt-10 border-t border-gray-200 pt-3 text-xs text-gray-400">
+      <p className="mt-10 border-t border-gray-200 pt-3 text-xs text-gray-500">
         Quote request — prices and availability are confirmed by L &amp; Y USA before invoicing.
       </p>
     </div>

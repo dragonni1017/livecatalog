@@ -80,7 +80,7 @@ function SeasonBadge({ season }: { season: SeasonInfo }) {
 }
 
 function Thumb({ src }: { src: string | null }) {
-  if (!src) return <span className="text-xs text-gray-400">No photo</span>
+  if (!src) return <span className="text-xs text-gray-500">No photo</span>
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={src} alt="" width={56} height={56} className="h-14 w-14 rounded object-cover" />
 }
@@ -225,7 +225,7 @@ export default function CleanupPricing({ ready, unpriced }: Props) {
             <tbody className="divide-y divide-gray-100">
               {ready.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
                     Nothing priced and waiting. Price products in Erply, then pull prices below.
                   </td>
                 </tr>
@@ -354,14 +354,14 @@ export default function CleanupPricing({ ready, unpriced }: Props) {
                 <th className="px-4 py-3">Arrived</th>
                 <th className="px-4 py-3 text-right normal-case">
                   QuickBooks price (reference)
-                  <div className="font-normal text-gray-400">enter the real price in Erply</div>
+                  <div className="font-normal text-gray-500">enter the real price in Erply</div>
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {unpriced.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
                     Every active product has a price.
                   </td>
                 </tr>
@@ -394,9 +394,9 @@ export default function CleanupPricing({ ready, unpriced }: Props) {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-gray-700">
                     {!r.inQuickBooks ? (
-                      <span className="text-xs text-gray-400">not in QuickBooks</span>
+                      <span className="text-xs text-gray-500">not in QuickBooks</span>
                     ) : r.qbPrices.length === 0 ? (
-                      <span className="text-xs text-gray-400">no price in QuickBooks</span>
+                      <span className="text-xs text-gray-500">no price in QuickBooks</span>
                     ) : (
                       <>
                         {r.qbPrices.map((p) => `$${p.toFixed(2)}`).join(' / ')}

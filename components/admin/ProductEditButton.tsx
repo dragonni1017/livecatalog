@@ -168,11 +168,11 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
               </div>
               <div>
                 <p id={`${fid}-categories`} className="mb-1 block text-xs font-medium text-gray-600">
-                  Categories <span className="font-normal text-gray-400">(a product can belong to more than one)</span>
+                  Categories <span className="font-normal text-gray-500">(a product can belong to more than one)</span>
                 </p>
                 <div role="group" aria-labelledby={`${fid}-categories`} className="max-h-40 overflow-y-auto rounded-md border border-gray-300 bg-white p-2">
                   {categories.length === 0 ? (
-                    <p className="text-xs text-gray-400">No categories exist yet.</p>
+                    <p className="text-xs text-gray-500">No categories exist yet.</p>
                   ) : (
                     categories.map((c) => (
                       <label key={c.id} className="flex items-center gap-2 py-0.5 text-sm text-gray-800">
@@ -188,7 +188,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                   )}
                 </div>
                 {selectedCategoryIds.length === 0 && (
-                  <p className="mt-1 text-xs text-gray-400">Uncategorized — won&apos;t appear under any category browse.</p>
+                  <p className="mt-1 text-xs text-gray-500">Uncategorized — won&apos;t appear under any category browse.</p>
                 )}
               </div>
               <div className="flex gap-3">
@@ -249,7 +249,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
               <div>
                 <div className="mb-1 flex items-center justify-between">
                   <label htmlFor={`${fid}-image-urls`} className="block text-xs font-medium text-gray-600">
-                    Additional images <span className="font-normal text-gray-400">(one URL per line)</span>
+                    Additional images <span className="font-normal text-gray-500">(one URL per line)</span>
                   </label>
                   <ImageUploadField
                     label="Attach file"
@@ -322,7 +322,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                 </button>
               </div>
               {tiers.length === 0 ? (
-                <p className="text-xs text-gray-400">No tiers — standard price applies.</p>
+                <p className="text-xs text-gray-500">No tiers — standard price applies.</p>
               ) : (
                 <div className="space-y-1.5">
                   {tiers.map((t, i) => (
@@ -354,7 +354,7 @@ export default function ProductEditButton({ id, sku = null, barcode = null, name
                         type="button"
                         onClick={() => removeTier(i)}
                         aria-label={`Remove tier ${i + 1}`}
-                        className="text-gray-400 hover:text-red-600 text-xs"
+                        className="text-gray-500 hover:text-red-600 text-xs"
                       >
                         ✕
                       </button>

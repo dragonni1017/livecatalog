@@ -149,13 +149,13 @@ export default async function AdminProductsPage({
         <form method="get" className="mb-6 flex flex-wrap items-center gap-3">
           <input
             type="search"
-            name="q"
+            aria-label="Search name or SKU" name="q"
             defaultValue={q ?? ''}
             placeholder="Search name or SKU…"
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900 w-56"
           />
           <select
-            name="category"
+            aria-label="Filter by category" name="category"
             defaultValue={category ?? ''}
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900"
           >
@@ -168,7 +168,7 @@ export default async function AdminProductsPage({
           </select>
 
           <select
-            name="visibility"
+            aria-label="Filter by visibility" name="visibility"
             defaultValue={visibility ?? ''}
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900"
           >
@@ -178,7 +178,7 @@ export default async function AdminProductsPage({
           </select>
 
           <select
-            name="active"
+            aria-label="Filter by status" name="active"
             defaultValue={active ?? ''}
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900"
           >

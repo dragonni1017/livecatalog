@@ -32,7 +32,7 @@ export default async function ResaleCertificatesPage({
         <p className="mt-1 text-sm text-gray-500">
           Uploaded by customers on their account page. Verifying or rejecting only records the decision. It
           doesn&apos;t email the customer or change QuickBooks.{' '}
-          <Link href={showAll ? '?' : '?all=1'} className="text-red-600 hover:text-red-700">
+          <Link href={showAll ? '?' : '?all=1'} className="text-red-600 underline hover:text-red-700">
             {showAll ? 'Show active only' : 'Include replaced certificates'}
           </Link>
         </p>

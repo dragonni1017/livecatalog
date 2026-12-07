@@ -541,7 +541,7 @@ export default function ReceivingUpload({
             <p className="mt-3 text-sm text-gray-500">
               {parsing ? 'Reading…' : 'Upload the supplier “Original List” .xlsx for this container.'}
             </p>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-gray-500">
               Nothing is written to stock at this stage — you review the counts first.
             </p>
           </div>
@@ -625,7 +625,7 @@ export default function ReceivingUpload({
                 {shipment.file_name} · {lines.length} SKUs · staged {new Date(shipment.staged_at).toLocaleString()}
                 {shipment.staged_by ? ` by ${shipment.staged_by}` : ''}
               </p>
-              {unitNote && <p className="mt-0.5 text-xs text-gray-400">Carton figures read as {unitNote}.</p>}
+              {unitNote && <p className="mt-0.5 text-xs text-gray-500">Carton figures read as {unitNote}.</p>}
               {/* Said here, at staging, rather than only by the apply guard at
                   the very end. Both Original/Arrival duplicates on 2026-09-23
                   were caught by hand before anyone reached apply, by which
@@ -664,7 +664,7 @@ export default function ReceivingUpload({
                 {isApplied ? 'Applied' : 'Staged'}
               </span>
               {isApplied && shipment.applied_at && (
-                <p className="mt-1 text-xs text-gray-400">
+                <p className="mt-1 text-xs text-gray-500">
                   {new Date(shipment.applied_at).toLocaleString()}
                   {shipment.applied_by ? ` · ${shipment.applied_by}` : ''}
                 </p>
@@ -705,7 +705,7 @@ export default function ReceivingUpload({
                   <td className="px-4 py-2 font-medium text-gray-900">
                     {line.sku}
                     {line.barcode_from_file && (
-                      <span className="ml-2 text-xs text-gray-400">UPC {line.barcode_from_file}</span>
+                      <span className="ml-2 text-xs text-gray-500">UPC {line.barcode_from_file}</span>
                     )}
                   </td>
                   <td className="px-4 py-2">
@@ -716,14 +716,14 @@ export default function ReceivingUpload({
                   <td className="px-4 py-2 text-right text-gray-500">{line.qty_shipped}</td>
                   <td className="px-4 py-2 text-right">
                     {isApplied || line.match_status !== 'matched' ? (
-                      <span className={line.match_status !== 'matched' ? 'text-gray-400' : 'font-medium text-gray-900'}>
+                      <span className={line.match_status !== 'matched' ? 'text-gray-500' : 'font-medium text-gray-900'}>
                         {line.match_status !== 'matched' ? '—' : line.qty_received}
                       </span>
                     ) : (
                       <input
                         type="number"
                         min={0}
-                        value={line.qty_received}
+                        aria-label={`Quantity received of ${line.sku}`} value={line.qty_received}
                         onChange={(e) => setQty(line.id, e.target.value)}
                         className={`w-20 rounded border px-2 py-1 text-right text-sm ${
                           line.qty_received !== line.qty_shipped ? 'border-amber-400 bg-amber-50' : 'border-gray-300'
@@ -932,7 +932,7 @@ export default function ReceivingUpload({
                             <span className="ml-2 text-xs font-normal text-gray-500">opening…</span>
                           )}
                         </p>
-                        <p className="text-xs text-gray-400">{s.file_name}</p>
+                        <p className="text-xs text-gray-500">{s.file_name}</p>
                       </button>
                       {/* Where this container actually is. Every fact is a
                           projection of rows that already exist; the point is
@@ -968,7 +968,7 @@ export default function ReceivingUpload({
                         const blockers = blockersForDelete(s, s.id === shipment?.id ? lines : [])
                         if (blockers.length > 0) {
                           return (
-                            <span className="text-xs text-gray-400" title={blockers.join('; ')}>
+                            <span className="text-xs text-gray-500" title={blockers.join('; ')}>
                               kept as a receipt
                             </span>
                           )

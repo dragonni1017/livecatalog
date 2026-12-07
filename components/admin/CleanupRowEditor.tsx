@@ -60,7 +60,7 @@ export default function CleanupRowEditor({ id, mode, description, categories }: 
     <div className="flex min-w-[18rem] flex-col gap-2">
       {mode === 'category' ? (
         <select
-          value={categoryId}
+          aria-label="Category" value={categoryId}
           onChange={(e) => {
             setCategoryId(e.target.value)
             setSaved(false)
@@ -82,7 +82,7 @@ export default function CleanupRowEditor({ id, mode, description, categories }: 
             setSaved(false)
           }}
           rows={3}
-          placeholder="Write a description…"
+          aria-label="Description" placeholder="Write a description…"
           className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900"
         />
       )}

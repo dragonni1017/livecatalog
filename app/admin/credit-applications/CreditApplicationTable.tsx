@@ -223,13 +223,13 @@ export default function CreditApplicationTable({
                     <tr className="hover:bg-gray-50">
                       <td className="px-4 py-3">
                         <p className="font-medium text-gray-900">{app.company_name}</p>
-                        {app.address && <p className="text-xs text-gray-400">{app.address}</p>}
+                        {app.address && <p className="text-xs text-gray-500">{app.address}</p>}
                         {history[app.id] && <p className="mt-0.5 text-xs text-blue-700">{historyLine(history[app.id])}</p>}
                       </td>
                       <td className="px-4 py-3">
                         <p className="text-gray-900">{app.contact_name}</p>
                         <p className="text-xs text-gray-500">{app.email}</p>
-                        {app.phone && <p className="text-xs text-gray-400">{app.phone}</p>}
+                        {app.phone && <p className="text-xs text-gray-500">{app.phone}</p>}
                       </td>
                       <td className="px-4 py-3 text-gray-900">
                         <p className="font-medium">{termsLabel(app.requested_terms)}</p>
@@ -242,7 +242,7 @@ export default function CreditApplicationTable({
                           {STATUS_LABEL[app.status] ?? app.status}
                         </span>
                         {app.reviewed_at && (
-                          <p className="mt-0.5 text-xs text-gray-400">
+                          <p className="mt-0.5 text-xs text-gray-500">
                             {new Date(app.reviewed_at).toLocaleDateString()}
                             {app.reviewed_by ? ` · ${app.reviewed_by}` : ''}
                           </p>
