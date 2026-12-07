@@ -62,6 +62,7 @@ export default async function CatalogLayout({ children }: { children: React.Reac
                 <input
                   type="search"
                   disabled
+                  aria-label="Search products by name or SKU"
                   placeholder="Search products..."
                   className="block w-full rounded-md border border-gray-300 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-500"
                 />

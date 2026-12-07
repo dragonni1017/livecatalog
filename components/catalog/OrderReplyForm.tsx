@@ -48,6 +48,7 @@ export default function OrderReplyForm({ reference, token, customerName }: Props
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Type your message here…"
+            aria-label="Your message about this order"
             rows={4}
             maxLength={2000}
             required
