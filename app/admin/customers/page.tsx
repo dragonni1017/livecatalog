@@ -2,6 +2,7 @@ import { getAdminClient } from '@/lib/supabase'
 import CustomerTable from './CustomerTable'
 import BackfillProfilesPanel from './BackfillProfilesPanel'
 import { listActiveRepEmails } from '@/lib/reps'
+import type { AccountInfo } from './InviteCell'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +30,8 @@ export default async function CustomersPage() {
   let customers: Customer[] = []
   let tiers: TierOption[] = []
   let reps: string[] = []
+  const accounts: Record<string, AccountInfo> = {}
+  const invites: Record<string, string> = {}
   try {
     const db = getAdminClient()
     const [{ data: rows }, { data: orderRows }, { data: tierRows }] = await Promise.all([
@@ -49,6 +52,20 @@ export default async function CustomersPage() {
     }))
     tiers = tierRows ?? []
     reps = await listActiveRepEmails(db).catch(() => [])
+
+    // Website accounts by email, for the "Website account" column / Send invite.
+    for (let page = 1; page <= 50; page++) {
+      const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 })
+      if (error) break
+      const users = data?.users ?? []
+      for (const u of users) {
+        const role = u.app_metadata?.role
+        if (u.email) accounts[u.email.toLowerCase()] = { lastSignInAt: u.last_sign_in_at ?? null, staff: role === 'admin' || role === 'rep' }
+      }
+      if (users.length < 1000) break
+    }
+    const { data: inviteRows } = await db.from('email_log').select('recipient, sent_at').eq('kind', 'customer_invite').neq('status', 'failed').order('sent_at')
+    for (const r of inviteRows ?? []) invites[r.recipient.toLowerCase()] = r.sent_at
   } catch {
     customers = []
   }
@@ -58,6 +75,8 @@ export default async function CustomersPage() {
       initialCustomers={customers}
       tiers={tiers}
       reps={reps}
+      accounts={accounts}
+      invites={invites}
       topPanel={<BackfillProfilesPanel tierLabels={Object.fromEntries(tiers.map((t) => [t.code, t.label]))} />}
     />
   )
