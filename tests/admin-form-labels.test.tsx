@@ -16,6 +16,7 @@ const { default: SkuBarcodeEditor } = await import('../components/admin/SkuBarco
 const { default: CustomerTable } = await import('../app/admin/customers/CustomerTable')
 const { default: AccountsTable } = await import('../components/admin/AccountsTable')
 const { default: UsersTable } = await import('../components/admin/UsersTable')
+const { default: SynonymManager } = await import('../app/admin/zero-results/SynonymManager')
 
 const categories = [{ id: 'c1', name: 'Toys', slug: 'toys' }, { id: 'c2', name: 'Party', slug: 'party' }]
 const now = '2026-12-04T00:00:00Z'
@@ -47,6 +48,12 @@ const cases: [string, ComponentType<never>, Record<string, unknown>, RegExp?][] 
       { id: 'u2', email: 'buyer@example.com', role: 'customer', name: null, company: 'Shop', emailConfirmed: true, createdAt: now, lastSignInAt: null, bannedUntil: null },
     ],
     loadError: false, currentUserId: 'u1',
+  }],
+  // Zero-result searches + synonym form; Edit opens an inline input.
+  ['SynonymManager', SynonymManager as ComponentType<never>, {
+    terms: [{ query: 'balloon', count: 12, lastSeen: 'Dec 1, 2026' }, { query: 'pipe cleaner', count: 3, lastSeen: 'Dec 2, 2026' }],
+    initialSynonyms: [{ id: 's1', term: 'capybara', expands_to: ['bear'], note: null, created_by: null }],
+    loadError: false,
   }],
 ]
 
