@@ -14,6 +14,7 @@ import LogoutButton from './LogoutButton'
 import ResaleCertificateCard, { type CustomerCertificate } from './ResaleCertificateCard'
 import AddressBookCard from './AddressBookCard'
 import { ADDRESS_FIELDS, type CustomerAddress } from '@/lib/customer-addresses'
+import { guidesAvailable } from '@/lib/order-guide-db'
 
 function statusBadge(status: OrderStatus) {
   switch (status) {
@@ -69,6 +70,7 @@ export default async function AccountPage() {
     .limit(20)
 
   const orderList = orders ?? []
+  const hasOrderGuides = await guidesAvailable(db)
 
   // Same fields and scoping as GET /api/account/resale-certificate.
   const { data: certificate } = await db
@@ -115,6 +117,20 @@ export default async function AccountPage() {
       {/* Heading */}
       <h1 className="mb-1 text-2xl font-bold text-gray-900">My Account</h1>
       <p className="mb-6 text-sm text-gray-500">{user.email}</p>
+
+      {/* Order guide (migration 0100): only once the tables exist. */}
+      {hasOrderGuides && (
+        <Link
+          href="/account/order-guide"
+          className="mb-6 flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:border-red-300"
+        >
+          <span>
+            <span className="block text-sm font-semibold text-gray-900">My order guide</span>
+            <span className="block text-sm text-gray-600">Your usual items, ready to add to the cart in one click.</span>
+          </span>
+          <span aria-hidden="true" className="text-gray-500">→</span>
+        </Link>
+      )}
 
       {/* Profile card */}
       <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">

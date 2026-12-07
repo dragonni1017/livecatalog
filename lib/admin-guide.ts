@@ -32,6 +32,7 @@ export const WORKFLOWS: Workflow[] = [
       { text: 'To give them their prices, go to', link: 'Customer Profiles', href: '/admin/customers' },
       { text: 'Click Add customer. Enter the exact email they sign in with, their name and company, pick the Price Tier, and click Save. For someone already listed, click Edit on their row and change Price Tier.' },
       { text: 'Tell them to sign in with that email. The top of the website then shows “<Tier> pricing” and every price is theirs, in the catalog, the cart and the order. Nothing emails them about it, so let them know yourself.' },
+      { text: 'Their usual items: customers save them with “Save to my order guide” on a product page or a past order, then add the whole list to the cart in one click from My account. To check or adjust it for them, click Order guide on their row in', link: 'Customer Profiles', href: '/admin/customers' },
     ],
     careful: [
       'Tiers: Retail = the normal website price, what everyone sees without a tier. Exclusive = 38% off it. Wholesale = 50% off (half price). Distribution Chain = 54% off.',
@@ -253,6 +254,26 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
           'When the dashboard shows “Server errors”, open it and send the message and route to whoever maintains the site.',
           'Once it’s fixed, click Mark resolved. If it happens again it reopens by itself.',
         ],
+      },
+      {
+        screen: 'Backups',
+        href: '/admin/backups',
+        what: 'A copy of orders, customers, returns, products, prices, settings and review queues, saved every night. Kept 30 days, plus the 1st of each month for a year.',
+        steps: [
+          'Nothing to do day to day: the dashboard’s Background jobs panel warns if a night was missed or failed.',
+          'Before a big change, click Run backup now.',
+          'To undo a bad change to one table, follow “Restoring a table” at the bottom of the page (a dry run first; it never deletes rows).',
+        ],
+      },
+      {
+        screen: 'Zero-result searches',
+        href: '/admin/zero-results',
+        what: 'What customers searched for and found nothing. A search synonym makes such a word also find products the catalog calls something else (“balloon” → balloons, a misspelling → the right word).',
+        steps: [
+          'Click Add synonym on a search, then click the suggested catalog words (or type your own, one word each) and Add synonym.',
+          'Edit or Remove a synonym in the list below the form.',
+        ],
+        after: 'Searches pick up a change within about 5 minutes. A synonym only ever adds results; it never hides any.',
       },
     ],
   },

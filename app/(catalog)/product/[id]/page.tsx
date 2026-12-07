@@ -6,7 +6,8 @@ import { getAdminClient } from '@/lib/supabase'
 import { Product } from '@/lib/types'
 import { resolveCdnImage } from '@/lib/image'
 import { extractPackSpec, extractUnitsPerCase, stripCsSuffix } from '@/lib/pack'
-import { unitSizes } from '@/lib/order-units'
+import { defaultUnit, piecesPer, unitSizes } from '@/lib/order-units'
+import SaveToGuideButton from '@/components/catalog/SaveToGuideButton'
 import { meaningfulDescription } from '@/lib/product-description'
 import { rankRelated } from '@/lib/related-products'
 import RecentlyViewed, { RememberViewed } from '@/components/catalog/RecentlyViewed'
@@ -280,6 +281,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
               unitSizes={unitSizes(product.name)}
               tiers={tiers}
               gated={gated}
+            />
+            {/* Order guide (migration 0100): one of the default unit. */}
+            <SaveToGuideButton
+              items={[{ product_id: product.id, qty: piecesPer(defaultUnit(unitSizes(product.name)), unitSizes(product.name)), unit: defaultUnit(unitSizes(product.name)) }]}
             />
 
             <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm text-blue-800">

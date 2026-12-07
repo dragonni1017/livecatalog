@@ -266,6 +266,7 @@ export default async function AdminDashboard() {
         { href: '/admin/customer-tiers', title: 'Customer tiers', note: 'Which price each customer gets (Erply groups)' },
         { href: '/admin/emails', title: 'Emails', note: 'What the site sent, what failed, send a test' },
         { href: '/admin/errors', title: 'Server errors', note: 'Errors from the live site, kept 90 days' },
+        { href: '/admin/backups', title: 'Backups', note: 'Nightly copy of orders, customers, products and settings' },
         { href: '/admin/import', title: 'Import from Excel', note: 'Update the catalog from an .xlsx file' },
         { href: '/admin/imports', title: 'Import history', note: 'What each Excel import changed' },
       ],

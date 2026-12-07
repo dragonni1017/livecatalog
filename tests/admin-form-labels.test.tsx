@@ -29,6 +29,7 @@ const { default: OrderOwnerControl } = await import('../components/admin/OrderOw
 const { default: OrderDismissControls } = await import('../components/admin/OrderDismissControls')
 const { default: CleanupRowEditor } = await import('../components/admin/CleanupRowEditor')
 const { default: CleanupNameFix } = await import('../components/admin/CleanupNameFix')
+const { default: SynonymManager } = await import('../app/admin/zero-results/SynonymManager')
 
 const categories = [{ id: 'c1', name: 'Toys', slug: 'toys' }, { id: 'c2', name: 'Party', slug: 'party' }]
 const now = '2026-12-04T00:00:00Z'
@@ -93,6 +94,12 @@ const cases: [string, ComponentType<never>, Record<string, unknown>, RegExp?][] 
   ['CleanupRowEditor (category)', CleanupRowEditor as ComponentType<never>, { id: 'p1', mode: 'category', description: '', categories }],
   ['CleanupRowEditor (description)', CleanupRowEditor as ComponentType<never>, { id: 'p1', mode: 'description', description: 'd', categories }],
   ['CleanupNameFix', CleanupNameFix as ComponentType<never>, { sku: 'SKU1', currentName: 'Turlte', suggestion: 'Turtle' }],
+  // Zero-result searches + synonym form; Edit opens an inline input.
+  ['SynonymManager', SynonymManager as ComponentType<never>, {
+    terms: [{ query: 'balloon', count: 12, lastSeen: 'Dec 1, 2026' }, { query: 'pipe cleaner', count: 3, lastSeen: 'Dec 2, 2026' }],
+    initialSynonyms: [{ id: 's1', term: 'capybara', expands_to: ['bear'], note: null, created_by: null }],
+    loadError: false,
+  }],
 ]
 
 beforeEach(() => {
