@@ -26,7 +26,10 @@ export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNa
     const json = res ? await res.json().catch(() => ({})) : {}
     setNamesMsg(res?.ok ? 'Requested: names update the next time Web Connector runs (up to 15 minutes).' : json.error ?? 'Could not request it.')
   }
-  const pending = summary.filter((s) => !s.repEmail && suggestions[s.initials])
+  // "Use all" leaves out suggestions with a caution (QuickBooks names a
+  // different person for the same login): those need a person to choose.
+  const pending = summary.filter((s) => !s.repEmail && suggestions[s.initials] && !suggestions[s.initials].caution)
+  const cautioned = summary.filter((s) => !s.repEmail && suggestions[s.initials]?.caution).length
   const pendingCustomers = pending.reduce((n, s) => n + s.customers, 0)
 
   async function post(initials: string, repEmail: string) {
@@ -91,6 +94,7 @@ export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNa
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900">
           <span>
             {pending.length} suggestion{pending.length === 1 ? '' : 's'} below, covering {pendingCustomers.toLocaleString()} customer{pendingCustomers === 1 ? '' : 's'}. Check each one, then use them one by one or all at once.
+            {cautioned > 0 && ` ${cautioned} more need a look first (marked in amber) and aren't included.`}
           </span>
           <button
             type="button"
@@ -143,6 +147,7 @@ export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNa
                     <span>
                       Suggested: <span className="font-semibold">{loginName(sug.repEmail)}</span> ({sug.why})
                     </span>
+                    {sug.caution && <span className="basis-full font-medium text-amber-800">{sug.caution}</span>}
                     <button
                       type="button"
                       onClick={() => save(s.initials, sug.repEmail)}

@@ -54,7 +54,7 @@ vi.mock('../lib/supabase', () => {
 
 const { buildSalesRepQueryRq, parseSalesRepQueryRs } = await import('../lib/qbxml')
 const { storeSalesReps, requestSalesRepPull, autoRequestSalesRepPull, loadQbRepNames } = await import('../lib/qb-sales-reps')
-const { nameFitsLogin, suggestReps } = await import('../lib/rep-code-suggestions')
+const { nameFitsLogin, samePerson, suggestReps } = await import('../lib/rep-code-suggestions')
 const { missingInfo } = await import('../lib/customer-reps')
 const { POST } = await import('../app/api/qbwc/route')
 const { getAdminClient } = await import('../lib/supabase')
@@ -135,6 +135,35 @@ describe('name matching for suggestions', () => {
       R: 'ruby: initials fit the login name', // no QuickBooks name: the old rules
       // LA: a name with no login -> no suggestion; JACKY: "Jacky" isn't a login either
     })
+  })
+})
+
+describe('name matching, real-world shapes (invented names)', () => {
+  it('a middle name, a reversed name, and a "show" account', () => {
+    expect(nameFitsLogin('Ana Beth Cruz', 'anabeth')).toBe(true) // first + middle
+    expect(nameFitsLogin('LIM ANA', 'analim')).toBe(true) // reversed
+    expect(nameFitsLogin('ana show', 'ana')).toBe(true)
+    expect(nameFitsLogin('Ana Beth Cruz', 'anacruzbeth')).toBe(false)
+  })
+  it('same person or not', () => {
+    expect(samePerson('Ana', 'ANA CRUZ')).toBe(true)
+    expect(samePerson('ana show', 'Ana Beth Cruz')).toBe(true)
+    expect(samePerson('Ana Cruz', 'Ana M Lopez')).toBe(false)
+    expect(samePerson('Ana Cruz', 'Bo Cruz')).toBe(false)
+    expect(samePerson('Ana Lim', 'LIM ANA')).toBe(true) // reversed
+  })
+  it('a one-word name fits a login that starts with it', () => {
+    expect(nameFitsLogin('anab show', 'anabeth')).toBe(true)
+    expect(nameFitsLogin('Bo', 'bobby')).toBe(false) // too short to be sure
+  })
+  it('two different people fitting one login: both shown with a caution, so "Use all" skips them', () => {
+    const qbNames = new Map<string, string | null>([['AC', 'Ana Cruz'], ['ALSHO', 'Ana Lopez'], ['BX', 'Bo Xu'], ['BXSHO', 'BO XU SHOW']])
+    const r = suggestReps({ codes: ['AC', 'ALSHO', 'BX', 'BXSHO'], mapped: new Map(), reps: ['ana@x.com', 'bo@x.com'], evidence: new Map(), qbNames })
+    expect(r.get('AC')).toMatchObject({ repEmail: 'ana@x.com', caution: 'QuickBooks also has Ana Lopez (ALSHO) for this login. Check which person ana is.' })
+    expect(r.get('ALSHO')?.caution).toContain('Ana Cruz (AC)')
+    // The same person on a show account is no reason for caution.
+    expect(r.get('BX')).toEqual({ repEmail: 'bo@x.com', why: 'QuickBooks says this is Bo Xu' })
+    expect(r.get('BXSHO')?.caution).toBeUndefined()
   })
 })
 
