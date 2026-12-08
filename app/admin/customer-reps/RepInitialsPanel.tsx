@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { RepSuggestion } from '@/lib/rep-code-suggestions'
+import type { RepCodeAnswer } from '@/lib/rep-code-questions'
 
 export interface InitialsRow { initials: string; customers: number; repEmail: string | null }
 
@@ -11,8 +12,10 @@ const loginName = (email: string) => email.split('@')[0]
 // QuickBooks' Rep field holds initials; this maps each one to a rep account
 // (qb_rep_map, migration 0101). Saved on change. Unmapped codes may carry a
 // suggestion (lib/rep-code-suggestions.ts) with its reason; nothing is saved
-// until Use (or Use all) is clicked.
-export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNames = {}, qbNamesPulledAt = null }: { summary: InitialsRow[]; reps: string[]; suggestions?: Record<string, RepSuggestion>; qbNames?: Record<string, { name: string | null; isActive: boolean | null }>; qbNamesPulledAt?: string | null }) {
+// until Use (or Use all) is clicked. Reps can also say which code is theirs
+// (/rep, migration 0109): a yes shows here with Approve / Decline, and that
+// code is left out of Use all.
+export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNames = {}, qbNamesPulledAt = null, answers = {} }: { summary: InitialsRow[]; reps: string[]; suggestions?: Record<string, RepSuggestion>; qbNames?: Record<string, { name: string | null; isActive: boolean | null }>; qbNamesPulledAt?: string | null; answers?: Record<string, RepCodeAnswer[]> }) {
   const router = useRouter()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -28,7 +31,9 @@ export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNa
   }
   // "Use all" leaves out suggestions with a caution (QuickBooks names a
   // different person for the same login): those need a person to choose.
-  const pending = summary.filter((s) => !s.repEmail && suggestions[s.initials] && !suggestions[s.initials].caution)
+  const claimed = (code: string) => (answers[code] ?? []).some((a) => a.answer === 'yes')
+  const pending = summary.filter((s) => !s.repEmail && suggestions[s.initials] && !suggestions[s.initials].caution && !claimed(s.initials))
+  const claims = summary.filter((s) => !s.repEmail && claimed(s.initials)).length
   const cautioned = summary.filter((s) => !s.repEmail && suggestions[s.initials]?.caution).length
   const pendingCustomers = pending.reduce((n, s) => n + s.customers, 0)
 
@@ -47,6 +52,25 @@ export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNa
     try {
       await post(initials, repEmail)
       setSaved(repEmail ? `QuickBooks rep ${initials} is now ${repEmail}.` : `QuickBooks rep ${initials} is no longer mapped.`)
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function decide(initials: string, repEmail: string, decision: 'approve' | 'decline') {
+    setBusy(initials); setError(null); setSaved(null)
+    try {
+      const res = await fetch('/admin/api/customer-reps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'answer', initials, repEmail, decision }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.error || 'Could not save.')
+      setSaved(decision === 'approve' ? `QuickBooks rep ${initials} is now ${repEmail}.` : `Declined ${loginName(repEmail)} for ${initials}.`)
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save.')
@@ -90,6 +114,11 @@ export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNa
         <button type="button" onClick={refreshNames} className="font-medium text-red-700 underline hover:text-red-800">Refresh names from QuickBooks</button>
         {namesMsg && <span role="status">{namesMsg}</span>}
       </p>
+      {claims > 0 && (
+        <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-900">
+          Reps say {claims} code{claims === 1 ? ' is' : 's are'} theirs. Approve or decline each below (marked in green).
+        </p>
+      )}
       {pending.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900">
           <span>
@@ -142,6 +171,19 @@ export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNa
                     {reps.map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
                 </div>
+                {!s.repEmail && (answers[s.initials] ?? []).map((a) => (
+                  <p key={a.repEmail} className={`mt-1 flex flex-wrap items-center gap-x-2 pl-[7.5rem] text-xs ${a.answer === 'yes' ? 'text-green-900' : 'text-gray-600'}`}>
+                    {a.answer === 'yes' ? (
+                      <>
+                        <span><span className="font-semibold">{loginName(a.repEmail)}</span> says this is them</span>
+                        <button type="button" onClick={() => decide(s.initials, a.repEmail, 'approve')} disabled={busy !== null} aria-label={`Approve ${loginName(a.repEmail)} for ${s.initials}`} className="font-semibold text-green-800 underline hover:text-green-900 disabled:opacity-50">Approve</button>
+                        <button type="button" onClick={() => decide(s.initials, a.repEmail, 'decline')} disabled={busy !== null} aria-label={`Decline ${loginName(a.repEmail)} for ${s.initials}`} className="font-medium text-gray-700 underline hover:text-gray-900 disabled:opacity-50">Decline</button>
+                      </>
+                    ) : (
+                      <span>{loginName(a.repEmail)} says this isn&apos;t them</span>
+                    )}
+                  </p>
+                ))}
                 {sug && (
                   <p id={`sug-${s.initials}`} className="mt-1 flex flex-wrap items-center gap-x-2 pl-[7.5rem] text-xs text-blue-900">
                     <span>

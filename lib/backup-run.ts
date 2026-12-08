@@ -30,7 +30,7 @@ export async function runAndRecordBackup(db: Db, source: string): Promise<Backup
   try {
     const manifest = await runBackup(db)
     const message = `${manifest.tables.length} tables, ${manifest.totalRows.toLocaleString('en-US')} rows, ${(manifest.totalBytes / 1_048_576).toFixed(1)} MB${manifest.skipped.length ? `; ${manifest.skipped.length} skipped` : ''}${manifest.pruned.length ? `; pruned ${manifest.pruned.length} old` : ''}`
-    await recordJobRun(db, { job: BACKUP_JOB, status: 'ok', startedAt, message, details: { source, date: manifest.date, totalRows: manifest.totalRows, totalBytes: manifest.totalBytes, skipped: manifest.skipped.map((s) => s.table) } })
+    await recordJobRun(db, { job: BACKUP_JOB, status: 'ok', startedAt, message, details: { source, date: manifest.date, tables: manifest.tables.length, totalRows: manifest.totalRows, totalBytes: manifest.totalBytes, skipped: manifest.skipped.map((s) => s.table) } })
     return { status: 'ok', manifest }
   } catch (err) {
     const message = err instanceof BackupBucketMissing ? err.message : `Backup failed: ${err instanceof Error ? err.message : String(err)}`

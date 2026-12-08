@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase'
 import { formatTierRule } from '@/lib/order-rules'
 import { caseMultiplierOf } from '@/lib/customer-pricing'
 import SignOutButton from '@/components/rep/SignOutButton'
+import RepCodeQuestions from '@/components/rep/RepCodeQuestions'
 import { loadRepSummary, type RepSummary } from '@/lib/rep-summary'
 import { money, shortDate } from '@/lib/customer-activity'
 
@@ -88,12 +89,14 @@ export default async function RepHomePage() {
           </div>
         </div>
 
+        {summary?.codes && <RepCodeQuestions questions={summary.codes.questions} waiting={summary.codes.waiting} />}
+
         {summary && (
           <section aria-labelledby="week-h" className="mb-8">
             <h2 id="week-h" className="mb-3 text-base font-semibold text-gray-900">Your customers</h2>
             {summary.customers === 0 ? (
               <p className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-700">
-                No customers are assigned to you yet. Ask the office to match your QuickBooks Rep code to your account on Customer sales reps.
+                No customers are assigned to you yet. {summary.codes?.questions.length ? 'Answer which QuickBooks Rep code is yours above, and the office will confirm it.' : summary.codes?.waiting.length ? 'The office will confirm your Rep code soon.' : 'Ask the office to match your QuickBooks Rep code to your account on Customer sales reps.'}
               </p>
             ) : (
               <>

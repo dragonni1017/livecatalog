@@ -50,6 +50,7 @@ export default async function AdminDashboard() {
   let emailFailed = 0
   let emailFallback = 0
   let dbUsage: DbUsage | null = null
+  let repCodeClaims = 0
   const nowIso = new Date().toISOString()
   try {
     const db = getAdminClient()
@@ -169,6 +170,10 @@ export default async function AdminDashboard() {
     // "prices only for approved customers" is on (lib/account-approvals.ts).
     accountsWaiting = await countWaitingAccounts(db).catch(() => 0)
 
+    // Reps saying a QuickBooks Rep code is theirs, waiting on the office (migration 0109). Missing table = 0.
+    const { data: claimRows } = await db.from('rep_code_answers').select('code').eq('answer', 'yes').is('decision', null).limit(500)
+    repCodeClaims = new Set((claimRows ?? []).map((r: { code: string }) => r.code)).size
+
     // Background jobs: when each last ran and whether it worked (lib/job-health.ts).
     jobs = jobHealth(await loadJobHealthInputs(db))
 
@@ -207,6 +212,7 @@ export default async function AdminDashboard() {
       : []),
     ...(qbPending > 0 ? [{ href: '/admin/orders', title: 'Orders not in QuickBooks', tone: 'amber' as const, note: `${plural(qbPending, 'order')} not yet entered in QB` }] : []),
     ...(accountsWaiting > 0 ? [{ href: '/admin/approvals', title: 'New accounts waiting for approval', tone: 'amber' as const, note: `${plural(accountsWaiting, 'sign-up')} with no price tier yet` }] : []),
+    ...(repCodeClaims > 0 ? [{ href: '/admin/customer-reps', title: 'Reps named their Rep codes', tone: 'amber' as const, note: `${plural(repCodeClaims, 'code')} to approve or decline; their customers follow` }] : []),
     ...(returnsWaiting > 0 ? [{ href: '/admin/returns', title: 'Return requests', tone: 'amber' as const, note: `${plural(returnsWaiting, 'return')} waiting for a decision` }] : []),
     ...(returnsNeedCredit > 0 ? [{ href: '/admin/returns', title: 'Returns to credit', tone: 'amber' as const, note: `${plural(returnsNeedCredit, 'approved return')} without a QuickBooks credit yet` }] : []),
     ...(creditPending > 0 ? [{ href: '/admin/credit-applications', title: 'Net-terms applications', tone: 'amber' as const, note: `${plural(creditPending, 'application')} awaiting review` }] : []),

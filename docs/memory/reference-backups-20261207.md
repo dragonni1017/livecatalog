@@ -13,7 +13,10 @@ bucket `backups`; there is no table. Each night writes
 - **When:** Vercel cron `/api/cron/backup` daily 11:00 UTC (CRON_SECRET, fails
   closed), or "Run backup now" on /admin/backups. One run at a time
   (job lock 'backup'); each run is a job_runs row, shown on the dashboard's
-  Background jobs panel ("Nightly backup", warns after 26 h without one).
+  Background jobs panel ("Nightly backup", warns after 26 h without one,
+  and since 2026-12-08 when it saved fewer tables than BACKUP_TABLES lists,
+  naming the ones the database doesn't have yet). "Nightly clean-up" and
+  the QuickBooks pulls have their own rows there too.
 - **What:** 35 tables in BACKUP_TABLES (orders, customers, returns, products,
   categories, prices, settings, review queues, link tables, warehouse) plus
   audit_log for the last 30 days. Left out on purpose: logs, analytics,

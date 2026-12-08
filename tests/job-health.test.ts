@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { jobHealth, type JobHealthInputs } from '@/lib/job-health'
+import { jobHealth, pullHealth, type JobHealthInputs, type PullState } from '@/lib/job-health'
 
 const NOW = Date.parse('2026-12-03T20:00:00Z')
 const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString()
@@ -58,5 +58,43 @@ describe('jobHealth: Erply readiness', () => {
     expect(level({ ...healthy, readinessRun: { started_at: hoursAgo(30), status: 'error', message: '1 integration problem(s): Retail (list 8) ...' } }, 'erply_readiness').level).toBe('warning')
     expect(level({ ...healthy, readinessRun: { ...healthy.readinessRun!, started_at: hoursAgo(9 * 24) } }, 'erply_readiness').level).toBe('warning')
     expect(level(healthy, 'erply_readiness').level).toBe('ok')
+  })
+})
+
+describe('jobHealth: backup completeness, clean-up, QuickBooks pulls', () => {
+  const backup = (over: Partial<NonNullable<JobHealthInputs['backupRun']>> = {}) => ({ started_at: hoursAgo(9), status: 'ok', message: '47 tables, 120,000 rows, 9.1 MB', details: { tables: 47, skipped: [] }, ...over })
+
+  it('a backup missing tables is red and names them', () => {
+    expect(level({ ...healthy, backupRun: backup(), backupExpected: 47 }, 'backup').level).toBe('ok')
+    const short = level({ ...healthy, backupRun: backup({ details: { tables: 46, skipped: ['rep_code_answers'] } }), backupExpected: 47 }, 'backup')
+    expect(short.level).toBe('warning')
+    expect(short.message).toBe('Saved 46 of 47 tables; not in the database: rep_code_answers (a migration not run?).')
+    // Older rows have no details: the count comes from the message.
+    expect(level({ ...healthy, backupRun: backup({ details: null, message: '35 tables, 90,000 rows, 7.0 MB' }), backupExpected: 47 }, 'backup').message).toMatch(/^Saved 35 of 47 tables\.$/)
+  })
+
+  it('clean-up: OK with what it removed, red when it failed or stopped, Off when turned off', () => {
+    const c = (at: number, summary: string) => ({ at: hoursAgo(at), summary })
+    expect(level({ ...healthy, cleanup: c(9, 'qb_sessions 6,412; analytics_events 0; audit_log 0') }, 'cleanup')).toMatchObject({ level: 'ok', message: 'Removed old rows: qb_sessions 6,412; analytics_events 0; audit_log 0.' })
+    expect(level({ ...healthy, cleanup: c(9, 'qb_sessions 10; audit_log failed (timeout)') }, 'cleanup').level).toBe('warning')
+    expect(level({ ...healthy, cleanup: c(40, 'qb_sessions 10') }, 'cleanup').level).toBe('warning')
+    expect(level({ ...healthy, cleanup: null }, 'cleanup').level).toBe('unknown')
+    expect(level({ ...healthy, cleanup: null, cleanupOff: true }, 'cleanup').level).toBe('off')
+    // Not checked (older callers): no row at all.
+    expect(jobHealth(healthy, NOW).some((j) => j.key === 'cleanup')).toBe(false)
+  })
+
+  it('pulls: weekly ones overdue after 8 days, the on-request customer pull after a month, stuck or failed ones red', () => {
+    const p = (over: Partial<PullState> = {}): PullState => ({ status: 'done', completed_at: hoursAgo(24), requested_at: hoursAgo(25), error_message: null, ...over })
+    const pulls = (over: Partial<NonNullable<JobHealthInputs['qbPulls']>> = {}) => ({ ...healthy, qbPulls: { invoices: p(), repNames: p(), customers: p(), ...over } })
+    expect(['qb_invoice_pull', 'qb_rep_names', 'qb_customer_pull'].map((k) => level(pulls(), k).level)).toEqual(['ok', 'ok', 'ok'])
+    expect(level(pulls({ invoices: p({ completed_at: hoursAgo(9 * 24) }) }), 'qb_invoice_pull').level).toBe('warning')
+    expect(level(pulls({ customers: p({ completed_at: hoursAgo(20 * 24) }) }), 'qb_customer_pull').level).toBe('ok')
+    expect(level(pulls({ customers: p({ completed_at: hoursAgo(40 * 24) }) }), 'qb_customer_pull').message).toMatch(/pull again/)
+    expect(level(pulls({ repNames: p({ status: 'error', error_message: 'statusCode 1000' }) }), 'qb_rep_names').message).toBe('Last pull failed: statusCode 1000.')
+    expect(level(pulls({ invoices: p({ status: 'requested', requested_at: hoursAgo(2) }) }), 'qb_invoice_pull').level).toBe('ok')
+    expect(level(pulls({ invoices: p({ status: 'in_progress', requested_at: hoursAgo(30) }) }), 'qb_invoice_pull').message).toMatch(/Is Web Connector running/)
+    expect(level(pulls({ customers: null }), 'qb_customer_pull').level).toBe('unknown')
+    expect(pullHealth(p({ completed_at: null, status: 'idle' }), 168, 'weekly', NOW).level).toBe('unknown')
   })
 })
