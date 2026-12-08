@@ -25,11 +25,11 @@ export async function GET(request: NextRequest) {
     let retention: string | null = null
     if (process.env.DATA_RETENTION !== 'off') {
       try {
-        const { runRetention, retentionSummary } = await import('@/lib/data-retention')
+        const { runRetention, retentionSummary, DATA_RETENTION_ACTION } = await import('@/lib/data-retention')
         const results = await runRetention(db)
         retention = retentionSummary(results)
         const { logAudit } = await import('@/lib/audit')
-        await logAudit({ action: 'data_retention', entity_type: 'database', entity_label: 'nightly clean-up', new_value: retention, performed_by: 'cron /api/cron/backup' })
+        await logAudit({ action: DATA_RETENTION_ACTION, entity_type: 'database', entity_label: 'nightly clean-up', new_value: retention, performed_by: 'cron /api/cron/backup' })
         if (results.some((x) => x.error)) console.error('[cron/backup] clean-up partly failed:', retention)
       } catch (err) {
         console.error('[cron/backup] clean-up failed (backup is fine):', err instanceof Error ? err.message : err)

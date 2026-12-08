@@ -4,6 +4,7 @@ import { listActiveRepEmails } from '@/lib/reps'
 import { emailsOf, filterCustomers, initialsSummary, loadCodeEvidence, loadCustomerReps, REP_SOURCE_LABEL, type CustomerWithRep, type RepSource } from '@/lib/customer-reps'
 import { suggestReps } from '@/lib/rep-code-suggestions'
 import { loadQbRepNames } from '@/lib/qb-sales-reps'
+import { answersForAdmin, loadRepCodeAnswers } from '@/lib/rep-code-questions'
 import RepInitialsPanel from './RepInitialsPanel'
 import CustomerRepTable, { type RepRow } from './CustomerRepTable'
 
@@ -32,6 +33,8 @@ export default async function CustomerRepsPage({ searchParams }: { searchParams:
   const qbReps = await loadQbRepNames(db)
   const qbNames = new Map([...qbReps.byCode].map(([k, v]) => [k, v.name]))
   const suggestions = Object.fromEntries(suggestReps({ codes: summary.map((s) => s.initials), mapped: data?.ctx.initialsMap ?? new Map(), reps, evidence, qbNames }))
+  // Reps' own answers to "is this code you?" (migration 0109).
+  const repAnswers = data ? answersForAdmin((await loadRepCodeAnswers(db)).answers, data.ctx.initialsMap) : {}
   const repNames = Object.fromEntries([...qbReps.byCode].map(([k, v]) => [k, v]))
   const filter = { rep: sp.rep ?? '', source: sp.source ?? '', q: sp.q ?? '' }
   const filtered = filterCustomers(all, filter)
@@ -100,7 +103,7 @@ export default async function CustomerRepsPage({ searchParams }: { searchParams:
             ))}
           </div>
 
-          {!data?.migrationMissing && data && <RepInitialsPanel summary={summary} reps={reps} suggestions={suggestions} qbNames={repNames} qbNamesPulledAt={qbReps.pulledAt} />}
+          {!data?.migrationMissing && data && <RepInitialsPanel summary={summary} reps={reps} suggestions={suggestions} qbNames={repNames} qbNamesPulledAt={qbReps.pulledAt} answers={repAnswers} />}
 
           <form method="get" className="mt-6 flex flex-wrap items-end gap-3 text-sm" aria-label="Filter customers">
             <div>

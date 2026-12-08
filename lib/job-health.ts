@@ -1,5 +1,9 @@
 import type { getAdminClient } from '@/lib/supabase'
 import { syncHealth, type SyncRunRow } from '@/lib/sync-runs'
+import { BACKUP_TABLES } from '@/lib/backup'
+import { DATA_RETENTION_ACTION } from '@/lib/data-retention'
+import { INVOICE_PULL_EVERY_HOURS } from '@/lib/qb-invoice-pull'
+import { SALES_REP_PULL_EVERY_HOURS } from '@/lib/qb-sales-reps'
 
 // Job health panel on /admin: for each background job, when it last ran and
 // whether that worked. Written 2026-12-03 after three jobs had been quietly
@@ -28,11 +32,21 @@ export interface JobHealthInputs {
   customerRun: { started_at: string; status: string; message: string | null } | null
   readinessRun: { started_at: string; status: string; message: string | null } | null
   /** Nightly backup (job_runs 'backup', lib/backup-run.ts). Optional: older callers/tests omit it. */
-  backupRun?: { started_at: string; status: string; message: string | null } | null
+  backupRun?: { started_at: string; status: string; message: string | null; details?: { tables?: number; skipped?: string[] } | null } | null
+  /** How many tables the backup should hold (lib/backup.ts BACKUP_TABLES). */
+  backupExpected?: number
+  /** Latest nightly clean-up (audit_log, lib/data-retention.ts); undefined = not checked. */
+  cleanup?: { at: string; summary: string | null } | null
+  /** DATA_RETENTION=off. */
+  cleanupOff?: boolean
+  /** QuickBooks pulls other than items (each a *_pull_state row); undefined = not checked. */
+  qbPulls?: { invoices: PullState | null; repNames: PullState | null; customers: PullState | null }
   qbSessionAt: string | null
   itemPull: { status: string | null; completed_at: string | null; requested_at: string | null; error_message: string | null } | null
   emails: { failed: number; fallback: number; sent: number; lastAt: string | null }
 }
+
+export interface PullState { status: string | null; completed_at: string | null; requested_at: string | null; error_message: string | null }
 
 const HOUR = 3_600_000
 const ago = (iso: string, now: number) => {
@@ -95,8 +109,30 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
     if (!r) { level = 'unknown'; message = 'No backup yet (nightly at 11:00 UTC, or Run backup now).' }
     else if ((now - Date.parse(r.started_at)) / HOUR > 26) { level = 'warning'; message = `No backup for ${ago(r.started_at, now).replace(' ago', '')}; it should run nightly.` }
     else if (r.status !== 'ok') { level = 'warning'; message = r.message ?? `Latest backup: ${r.status}.` }
-    else { level = 'ok'; message = r.message ?? 'Backed up in the last day.' }
+    else {
+      // Every table on the list saved? A table the database doesn't have yet
+      // (a migration not run) is skipped by the backup, not an error.
+      const saved = r.details?.tables ?? (Number(r.message?.match(/^(\d+) tables/)?.[1]) || null)
+      const skipped = r.details?.skipped ?? []
+      const expected = i.backupExpected
+      if (expected && saved !== null && saved < expected) {
+        level = 'warning'
+        message = `Saved ${saved} of ${expected} tables${skipped.length ? `; not in the database: ${skipped.join(', ')} (a migration not run?)` : ''}.`
+      } else { level = 'ok'; message = r.message ?? 'Backed up in the last day.' }
+    }
     out.push({ key: 'backup', label: 'Nightly backup', href: '/admin/backups', level, message, lastRun: r?.started_at ?? null })
+  }
+
+  // Nightly clean-up, right after a good backup (lib/data-retention.ts).
+  if (i.cleanup !== undefined) {
+    const c = i.cleanup
+    let level: HealthLevel, message: string
+    if (i.cleanupOff) { level = 'off'; message = 'Turned off (DATA_RETENTION=off).' }
+    else if (!c) { level = 'unknown'; message = 'No clean-up yet: it runs after the nightly backup.' }
+    else if ((now - Date.parse(c.at)) / HOUR > 26) { level = 'warning'; message = `No clean-up for ${ago(c.at, now).replace(' ago', '')}; it runs after each good backup.` }
+    else if (/failed/.test(c.summary ?? '')) { level = 'warning'; message = `Partly failed: ${c.summary}.` }
+    else { level = 'ok'; message = `Removed old rows: ${c.summary ?? 'nothing'}.` }
+    out.push({ key: 'cleanup', label: 'Nightly clean-up', href: '/admin/database', level, message, lastRun: c?.at ?? null })
   }
 
   // QuickBooks Web Connector: calls in every 15 minutes.
@@ -120,6 +156,14 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
     out.push({ key: 'qb_item_pull', label: 'QuickBooks item pull', href: '/admin/quickbooks-changes', level, message, lastRun: p?.completed_at ?? null })
   }
 
+  // QuickBooks invoice history and rep names (weekly), and the customer list (on request).
+  if (i.qbPulls) {
+    const p = i.qbPulls
+    out.push({ key: 'qb_invoice_pull', label: 'QuickBooks invoice pull', href: '/admin/quickbooks/customers', ...pullHealth(p.invoices, INVOICE_PULL_EVERY_HOURS, 'weekly', now), lastRun: p.invoices?.completed_at ?? null })
+    out.push({ key: 'qb_rep_names', label: 'QuickBooks rep names', href: '/admin/customer-reps', ...pullHealth(p.repNames, SALES_REP_PULL_EVERY_HOURS, 'weekly', now), lastRun: p.repNames?.completed_at ?? null })
+    out.push({ key: 'qb_customer_pull', label: 'QuickBooks customer pull', href: '/admin/quickbooks/customers', ...pullHealth(p.customers, CUSTOMER_PULL_STALE_HOURS, 'on request', now), lastRun: p.customers?.completed_at ?? null })
+  }
+
   // Emails, last 7 days (email_log).
   {
     const e = i.emails
@@ -134,10 +178,29 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
   return out
 }
 
+/** The customer pull only runs on request; after a month, new customers and Rep changes are missing. */
+export const CUSTOMER_PULL_STALE_HOURS = 30 * 24
+
+/** One QuickBooks pull's state: running, failed, overdue (a day's grace past its schedule), or fine. */
+export function pullHealth(p: PullState | null, everyHours: number, schedule: string, now: number = Date.now()): { level: HealthLevel; message: string } {
+  if (!p) return { level: 'unknown', message: 'Not set up yet.' }
+  if (p.status === 'requested' || p.status === 'in_progress') {
+    if (p.requested_at && (now - Date.parse(p.requested_at)) / HOUR > 24) return { level: 'warning', message: `Requested ${ago(p.requested_at, now)} and not finished. Is Web Connector running?` }
+    return { level: 'ok', message: p.status === 'in_progress' ? 'Running now.' : 'Waiting for the next Web Connector run.' }
+  }
+  if (p.status === 'error') return { level: 'warning', message: `Last pull failed: ${p.error_message ?? 'unknown error'}.` }
+  if (!p.completed_at) return { level: 'unknown', message: 'No pull has finished yet.' }
+  if ((now - Date.parse(p.completed_at)) / HOUR > everyHours + 24) {
+    return { level: 'warning', message: `Last finished ${ago(p.completed_at, now)}; it runs ${schedule}${schedule === 'on request' ? ': pull again to bring in new customers and Rep changes' : ''}.` }
+  }
+  return { level: 'ok', message: `Finished ${ago(p.completed_at, now)}.` }
+}
+
 /** Reads each job's latest state. A table that can't be read counts as no data, not a crash. */
 export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>, now: number = Date.now()): Promise<JobHealthInputs> {
   const weekAgo = new Date(now - 7 * 24 * HOUR).toISOString()
-  const [sync, woo, cust, ready, qb, pull, mail, backup] = await Promise.all([
+  const pullSel = 'status, completed_at, requested_at, error_message'
+  const [sync, woo, cust, ready, qb, pull, mail, backup, cleanup, invPull, repPull, custPull] = await Promise.all([
     db.from('sync_runs').select('source, status, started_at').order('started_at', { ascending: false }).limit(10),
     db.from('woo_visibility_runs').select('started_at, mode, status, message').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('job_runs').select('started_at, status, message').eq('job', 'customer_sync').order('started_at', { ascending: false }).limit(1).maybeSingle(),
@@ -145,8 +208,13 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     db.from('qb_sessions').select('opened_at').order('opened_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('qb_item_pull_state').select('status, completed_at, requested_at, error_message').eq('id', 1).maybeSingle(),
     db.from('email_log').select('status, sent_at').gte('sent_at', weekAgo).order('sent_at', { ascending: false }).limit(1000),
-    db.from('job_runs').select('started_at, status, message').eq('job', 'backup').order('started_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('job_runs').select('started_at, status, message, details').eq('job', 'backup').order('started_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('audit_log').select('created_at, new_value').eq('action', DATA_RETENTION_ACTION).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('qb_invoice_pull_state').select(pullSel).eq('id', 1).maybeSingle(),
+    db.from('qb_sales_rep_pull_state').select(pullSel).eq('id', 1).maybeSingle(),
+    db.from('qb_customer_pull_state').select(pullSel).eq('id', 1).maybeSingle(),
   ])
+  const cleanupRow = cleanup.data as { created_at: string; new_value: string | null } | null
   const mails = (mail.data ?? []) as { status: string; sent_at: string }[]
   return {
     syncRuns: (sync.data ?? []) as JobHealthInputs['syncRuns'],
@@ -154,6 +222,14 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     customerRun: (cust.data as JobHealthInputs['customerRun']) ?? null,
     readinessRun: (ready.data as JobHealthInputs['readinessRun']) ?? null,
     backupRun: (backup.data as JobHealthInputs['backupRun']) ?? null,
+    backupExpected: BACKUP_TABLES.length,
+    cleanup: cleanupRow ? { at: cleanupRow.created_at, summary: cleanupRow.new_value } : null,
+    cleanupOff: process.env.DATA_RETENTION === 'off',
+    qbPulls: {
+      invoices: (invPull.data as PullState | null) ?? null,
+      repNames: (repPull.data as PullState | null) ?? null,
+      customers: (custPull.data as PullState | null) ?? null,
+    },
     qbSessionAt: (qb.data as { opened_at: string } | null)?.opened_at ?? null,
     itemPull: (pull.data as JobHealthInputs['itemPull']) ?? null,
     emails: {

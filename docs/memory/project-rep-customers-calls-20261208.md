@@ -23,6 +23,11 @@ all. Open questions for the owner:
 - LA (62 buyers) and ML (45) are people with no login.
 - **0 of 43 codes were matched** at the end of 2026-12-08, so every rep page
   still said "no customers".
+- **Reps answer for themselves** (0109, `lib/rep-code-questions.ts`): the rep
+  home page asks "is this code you?" for codes whose QuickBooks name (or
+  letters) fit their login. A yes only waits; the office approves it on
+  `/admin/customer-reps`, which maps the code and declines every other yes.
+  Mapping a code by hand settles its answers the same way.
 
 **History.** Wholesale sales live only in QuickBooks: Erply had 10 sales in a
 year, and the website had 49 orders. The invoice pull (0105, weekly,

@@ -12,6 +12,9 @@ import { HIDE_ACTION, SHOW_REVIEW_KEEP, SHOW_REVIEW_REOPEN, VISIBILITY_ACTION } 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { from: (t: string) => any }
 
+/** audit_log action the cron writes after each clean-up (read back by lib/job-health.ts). */
+export const DATA_RETENTION_ACTION = 'data_retention'
+
 export interface RetentionRule {
   table: string
   /** Timestamp column the age is measured on. */

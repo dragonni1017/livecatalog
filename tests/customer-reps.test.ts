@@ -235,9 +235,12 @@ describe('/admin/api/customer-reps', () => {
 
   it('maps and unmaps QuickBooks initials', async () => {
     expect((await post({ action: 'map', initials: ' an ', repEmail: ANN })).status).toBe(200)
-    expect(state.writes[0]).toMatchObject({ table: 'qb_rep_map', op: 'upsert', payload: { initials: 'AN', rep_email: ANN } })
+    const mapWrites = () => state.writes.filter((w) => w.table === 'qb_rep_map')
+    expect(mapWrites()[0]).toMatchObject({ table: 'qb_rep_map', op: 'upsert', payload: { initials: 'AN', rep_email: ANN } })
+    // Reps' answers for the code are settled too (migration 0109, tests/rep-code-questions.test.ts).
+    expect(state.writes.filter((w) => w.table === 'rep_code_answers').map((w) => w.op)).toEqual(['update', 'update'])
     expect((await post({ action: 'map', initials: 'AN', repEmail: null })).status).toBe(200)
-    expect(state.writes[1]).toMatchObject({ table: 'qb_rep_map', op: 'delete', filters: [['eq', 'initials', 'AN']] })
+    expect(mapWrites()[1]).toMatchObject({ table: 'qb_rep_map', op: 'delete', filters: [['eq', 'initials', 'AN']] })
     expect(state.audits.map((a) => a.action)).toEqual(['qb_rep_mapped', 'qb_rep_mapped'])
   })
 

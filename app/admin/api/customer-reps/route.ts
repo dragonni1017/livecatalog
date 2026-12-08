@@ -4,6 +4,7 @@ import { getActorEmail } from '@/lib/auth-server'
 import { logAudit } from '@/lib/audit'
 import { listActiveRepEmails } from '@/lib/reps'
 import { emailsOf, initialsKey } from '@/lib/customer-reps'
+import { declineRepCodeAnswer, settleAnswersForCode } from '@/lib/rep-code-questions'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,12 @@ export const dynamic = 'force-dynamic'
 //   any website profile with the same email, so order auto-assignment agrees).
 //   repEmail = null: remove the site assignment (falls back to QuickBooks).
 // POST { action: 'map', initials: string, repEmail: string | null }
-//   QuickBooks Rep initials -> rep account (null removes the mapping).
+//   QuickBooks Rep initials -> rep account (null removes the mapping). Mapping
+//   a code also settles reps' answers for it (migration 0109): that rep's yes
+//   is approved, anyone else's is declined.
+// POST { action: 'answer', initials, repEmail, decision: 'approve' | 'decline' }
+//   A rep said a code is theirs (/rep, lib/rep-code-questions.ts). Approve maps
+//   the code to that rep, exactly like 'map'; decline just records it.
 
 const MAX_IDS = 500
 const missing = (e: { code?: string } | null | undefined) => !!e && (e.code === 'PGRST205' || e.code === '42P01')
@@ -34,6 +40,20 @@ export async function POST(request: NextRequest) {
       if (!reps.includes(repEmail)) return NextResponse.json({ error: 'That is not an active rep account.' }, { status: 400 })
     }
 
+    if (body.action === 'answer') {
+      const initials = initialsKey(typeof body.initials === 'string' ? body.initials : '')
+      if (!initials || initials.length > 41 || !repEmail) return NextResponse.json({ error: 'Missing code or rep.' }, { status: 400 })
+      if (body.decision === 'decline') {
+        const r = await declineRepCodeAnswer(db, initials, repEmail, actor)
+        if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status })
+        await logAudit({ action: 'rep_code_answer_declined', entity_type: 'qb_rep_map', entity_id: initials, entity_label: `QuickBooks rep ${initials}`, new_value: `not ${repEmail}`, performed_by: actor })
+        return NextResponse.json({ ok: true })
+      }
+      if (body.decision !== 'approve') return NextResponse.json({ error: 'Approve or decline.' }, { status: 400 })
+      // Fall through to the mapping below, which settles the answers.
+      body.action = 'map'
+    }
+
     if (body.action === 'map') {
       const initials = initialsKey(typeof body.initials === 'string' ? body.initials : '')
       if (!initials || initials.length > 41) return NextResponse.json({ error: 'Missing QuickBooks rep initials.' }, { status: 400 })
@@ -42,6 +62,7 @@ export async function POST(request: NextRequest) {
         : await db.from('qb_rep_map').delete().eq('initials', initials)
       if (missing(error)) return NextResponse.json({ error: MIGRATION }, { status: 503 })
       if (error) throw new Error(error.message)
+      if (repEmail) await settleAnswersForCode(db, initials, repEmail, actor)
       await logAudit({ action: 'qb_rep_mapped', entity_type: 'qb_rep_map', entity_id: initials, entity_label: `QuickBooks rep ${initials}`, new_value: repEmail ?? 'unmapped', performed_by: actor })
       return NextResponse.json({ ok: true })
     }
