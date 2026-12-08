@@ -230,8 +230,8 @@ describe('RepCodeQuestions (rep home)', () => {
     expect(html).toContain('Theo Park')
     expect(html).toContain('40 customers')
     expect(html).toContain('For example: Alpha Mart, Zed Shop')
-    expect(html).toContain('aria-label="Yes, T is me"')
-    expect(html).toContain('aria-label="No, T is not me"')
+    expect(html).toContain('aria-label="Yes, that&#x27;s me: T"')
+    expect(html).toContain('aria-label="Not me: T"')
     expect(html).toContain('aria-label="Take back your answer for TLSHO"')
   })
   it('renders nothing when there is nothing to ask', () => {

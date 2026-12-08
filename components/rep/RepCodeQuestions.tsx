@@ -46,10 +46,10 @@ export default function RepCodeQuestions({ questions, waiting }: { questions: Re
                   <span className="text-gray-600"> · {q.customers.toLocaleString()} customer{q.customers === 1 ? '' : 's'}</span>
                 </p>
                 <span className="flex gap-2">
-                  <button type="button" onClick={() => send(q.code, 'yes')} disabled={busy !== null} aria-label={`Yes, ${q.code} is me`} className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
+                  <button type="button" onClick={() => send(q.code, 'yes')} disabled={busy !== null} aria-label={`Yes, that's me: ${q.code}`} className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
                     Yes, that&apos;s me
                   </button>
-                  <button type="button" onClick={() => send(q.code, 'no')} disabled={busy !== null} aria-label={`No, ${q.code} is not me`} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50">
+                  <button type="button" onClick={() => send(q.code, 'no')} disabled={busy !== null} aria-label={`Not me: ${q.code}`} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50">
                     Not me
                   </button>
                 </span>
