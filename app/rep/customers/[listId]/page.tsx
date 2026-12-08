@@ -9,6 +9,7 @@ import { listSaved } from '@/lib/saved-orders-db'
 import StartOrderForCustomer from '@/components/rep/StartOrderForCustomer'
 import SuggestCustomerInfo from '@/components/rep/SuggestCustomerInfo'
 import { FIELD_LABEL, STATUS_LABEL, type SuggestionRow } from '@/lib/customer-info-suggestions'
+import { daysSince, loadActivity, money, shortDate, type CustomerActivity } from '@/lib/customer-activity'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,6 +60,9 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
     rep: me,
   })
   const startTier = profiles.find((p) => p.price_tier_code)?.price_tier_code ?? null
+  // QuickBooks invoice history (migration 0105); hidden until the first pull.
+  const activity = await loadActivity(db, [c.listId]).catch(() => ({ ready: false, byId: new Map<string, CustomerActivity>(), pulledAt: null }))
+  const act = activity.byId.get(c.listId)
   // This rep's open saved orders for the customer (by email, or by company
   // when QuickBooks has no email for them).
   const mySaved = (await listSaved(db, user.id).catch(() => [])).filter((o) =>
@@ -94,6 +98,16 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
               ))}
             </dd>
           </div>
+          {activity.ready && (
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-gray-600">QuickBooks invoices (last 12 months)</dt>
+              <dd className="text-gray-900">
+                {act
+                  ? `${act.count} invoice${act.count === 1 ? '' : 's'}, ${money(act.totalCents)} · last on ${shortDate(act.last)} (${daysSince(act.last).toLocaleString()} days ago)`
+                  : 'None'}
+              </dd>
+            </div>
+          )}
         </dl>
         <StartOrderForCustomer customerLabel={customerLabel} start={start} tierCode={startTier} />
         {guideEmail && (

@@ -12,6 +12,14 @@ import { maybeRunWooVisibility } from '@/lib/woo-visibility-run'
 import { runPendingLiveStockSync } from '@/lib/erply-stock-live'
 import { upsertCustomerDirectoryPage } from '@/lib/qb-customer-directory-write'
 import {
+  autoRequestInvoicePull,
+  buildInvoicePullRequest,
+  dropInvoicesNotSeen,
+  getInvoicePullState,
+  storeInvoicePage,
+  updateInvoicePullState,
+} from '@/lib/qb-invoice-pull'
+import {
   buildCustomerAddRq,
   buildCustomerFullQueryRq,
   buildCustomerQueryRq,
@@ -25,6 +33,7 @@ import {
   parseCustomerFullQueryRs,
   parseCustomerQueryRs,
   parseItemAddRs,
+  parseInvoicePullRs,
   parseItemFullQueryRs,
   parseItemQueryRs,
   parseSalesOrderAddRs,
@@ -152,6 +161,8 @@ type PendingRequestKind =
   // Same arrangement for the item list — continuation state lives in
   // qb_item_pull_state (migration 0050).
   | 'item_full_query'
+  // And for invoice history (lib/qb-invoice-pull.ts, migration 0105).
+  | 'invoice_query'
 
 interface QbSession {
   ticket: string
@@ -428,6 +439,12 @@ async function handleSendRequestXML(db: Db, params: any): Promise<string> {
       return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildItemPullRequest(pull)))
     }
     await clearPending(db, ticket)
+  } else if (session.pending_request_kind === 'invoice_query') {
+    const pull = await getInvoicePullState(db)
+    if (pull && pull.status === 'in_progress') {
+      return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildInvoicePullRequest(pull)))
+    }
+    await clearPending(db, ticket)
   } else if (!session.pending_request_kind) {
     // Not mid any other flow — check whether admin has requested a pull.
     // Customers first, then items: if both are requested they run in
@@ -438,6 +455,15 @@ async function handleSendRequestXML(db: Db, params: any): Promise<string> {
       if (pull.status === 'requested') await updateCustomerPullState(db, { status: 'in_progress' })
       await setPending(db, ticket, 'customer_full_query', null, null)
       return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildCustomerPullRequest(pull)))
+    }
+    // Invoice history ("customers gone quiet"): requested from
+    // /admin/quickbooks/customers, or by itself once a week.
+    await autoRequestInvoicePull(db)
+    const invoicePull = await getInvoicePullState(db)
+    if (invoicePull && (invoicePull.status === 'requested' || invoicePull.status === 'in_progress')) {
+      if (invoicePull.status === 'requested') await updateInvoicePullState(db, { status: 'in_progress' })
+      await setPending(db, ticket, 'invoice_query', null, null)
+      return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildInvoicePullRequest(invoicePull)))
     }
     // Once a day the item pull requests itself (lib/qb-change-capture.ts), so
     // QuickBooks price/description changes reach /admin/quickbooks-changes
@@ -797,6 +823,25 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
           pulled_count: pulledSoFar,
           completed_at: new Date().toISOString(),
         })
+      }
+    }
+  } else if (session?.pending_request_kind === 'invoice_query') {
+    const result = parseInvoicePullRs(responseXml)
+    const pull = await getInvoicePullState(db)
+    const pulledSoFar = (pull?.pulled_count ?? 0) + result.invoices.length
+    if (!result.status.ok) {
+      await updateInvoicePullState(db, { status: 'error', iterator_id: null, error_message: result.status.message || 'Invoice pull failed' })
+    } else {
+      // Never let a failed write look like a successful pull (same rule as the item pull).
+      const storeFailed = await storeInvoicePage(db, result.invoices)
+      if (storeFailed) {
+        await updateInvoicePullState(db, { status: 'error', iterator_id: null, error_message: storeFailed })
+      } else if (result.iteratorId && (result.remainingCount ?? 0) > 0) {
+        await updateInvoicePullState(db, { status: 'in_progress', iterator_id: result.iteratorId, pulled_count: pulledSoFar })
+        shouldClearPending = false
+      } else {
+        await updateInvoicePullState(db, { status: 'done', iterator_id: null, pulled_count: pulledSoFar, completed_at: new Date().toISOString() })
+        await dropInvoicesNotSeen(db, pull?.requested_at ?? null)
       }
     }
   }

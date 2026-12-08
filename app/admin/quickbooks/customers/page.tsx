@@ -1,5 +1,6 @@
 import { getAdminClient } from '@/lib/supabase'
 import QbCustomerMatcher from '@/components/admin/QbCustomerMatcher'
+import QbInvoicePullPanel, { type InvoicePull } from '@/components/admin/QbInvoicePullPanel'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,6 +19,14 @@ export default async function QbCustomersPage() {
   const { count: directoryCount } = await db
     .from('qb_customer_directory')
     .select('qb_customer_list_id', { count: 'exact', head: true })
+
+  // Invoice history (migration 0105); missing before it's applied.
+  const invoicePull = await db
+    .from('qb_invoice_pull_state')
+    .select('status, pulled_count, error_message, requested_at, completed_at')
+    .eq('id', 1)
+    .maybeSingle()
+  const { count: invoiceCount } = invoicePull.error ? { count: 0 } : await db.from('qb_invoices').select('txn_id', { count: 'exact' }).limit(1)
 
   const { data: orders } = await db
     .from('order_requests')
@@ -59,6 +68,7 @@ export default async function QbCustomersPage() {
       initialPull={pull ?? { status: 'idle', pulled_count: 0, error_message: null, requested_at: null, completed_at: null }}
       initialDirectoryCount={directoryCount ?? 0}
       initialBuyers={buyers}
+      extra={<QbInvoicePullPanel initialPull={(invoicePull.data as InvoicePull | null) ?? null} initialCount={invoiceCount ?? 0} unavailable={!!invoicePull.error} />}
     />
   )
 }
