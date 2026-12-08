@@ -2,8 +2,13 @@
 // using the installed Chrome — no browser download) driven with real
 // sessions. Covers what the fetch-based scripts/e2e-live.mjs can't see:
 // client-side header state, the cart's saved addresses, sign-out, the rep
-// tier switcher, and axe accessibility scans of states a plain page load
-// misses (a cart WITH items, the /rep pages).
+// tier switcher, saved orders (units, custom prices, the whole form, resumed
+// in a fresh browser), a rep's customers (QuickBooks Rep code, Start an
+// order, Suggest missing info), and axe accessibility scans of states a
+// plain page load misses (a cart WITH items, the /rep pages).
+//
+// Not covered here: submitting an order (it emails the office) and the admin
+// pages (they need the admin two-factor code).
 //
 // RUNS AGAINST THE REAL SUPABASE PROJECT in .env.local, same as
 // e2e-live.mjs: creates throwaway confirmed e2etest-*@example.com users,
@@ -50,14 +55,27 @@ const check = (name, ok, extra = '') => {
   console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}${!ok && extra ? '  -> ' + extra : ''}`)
 }
 
-async function cleanupUser(id) {
+async function cleanupUser(id, email) {
   await admin.from('customer_addresses').delete().eq('user_id', id)
+  await admin.from('saved_orders').delete().eq('owner_user_id', id) // items cascade
+  if (email) {
+    await admin.from('customer_info_suggestions').delete().eq('suggested_by', email)
+    await admin.from('cart_sessions').delete().eq('email', email)
+  }
   await admin.auth.admin.deleteUser(id)
+}
+// Test QuickBooks customers (E2E-<stamp>) and Rep codes (E2E<digits>).
+async function cleanupQuickBooksRows() {
+  await admin.from('customer_info_suggestions').delete().like('qb_customer_list_id', 'E2E-%')
+  await admin.from('customer_rep_assignments').delete().like('qb_customer_list_id', 'E2E-%')
+  await admin.from('qb_customer_directory').delete().like('qb_customer_list_id', 'E2E-%')
+  await admin.from('qb_rep_map').delete().like('initials', 'E2E%')
 }
 async function sweepLeftovers() {
   const { data } = await admin.auth.admin.listUsers({ perPage: 1000 })
   const stale = (data?.users ?? []).filter((u) => u.email?.startsWith(PREFIX) && u.email.endsWith('@example.com'))
-  for (const u of stale) await cleanupUser(u.id)
+  for (const u of stale) await cleanupUser(u.id, u.email)
+  await cleanupQuickBooksRows()
   return stale.length
 }
 
@@ -67,7 +85,7 @@ async function signIn(label, appMeta = {}) {
   const email = `${PREFIX}${label}-${stamp}@example.com`
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: appMeta })
   if (error) throw error
-  users.push(data.user.id)
+  users.push({ id: data.user.id, email })
   const jar = new Map()
   const ssr = createServerClient(URL_, ANON, {
     cookies: {
@@ -103,6 +121,22 @@ async function addFirstProductToCart(page) {
   await page.getByRole('button', { name: /^(Add|Backorder):/ }).first().click(); await settle(page, 500)
   await page.goto(HOST + '/cart', { waitUntil: 'load' }); await settle(page, 2500)
 }
+
+// Visible, priced products whose name gives pack and case sizes, by the same
+// rule as lib/order-units.ts unitSizes (pack spec "N/pk Mbx/cs", optional
+// matching "cs.N"), plus any visible priced one for a pieces line.
+async function unitProducts() {
+  const { data } = await admin.from('products').select('id, sku, name, image_url').eq('is_active', true).eq('manually_hidden', false).gt('price_cents', 0).ilike('name', '%/pk%bx/cs%').order('sku').limit(200)
+  const ok = (data ?? []).map((p) => {
+    const perPack = Number(p.name.match(/(\d+)\s*\/\s*pk/i)?.[1] ?? 0), boxes = Number(p.name.match(/(\d+)\s*bx\s*\/\s*cs/i)?.[1] ?? 0)
+    const cs = p.name.match(/cs\.(\d+)([a-z]*)/i)
+    return perPack > 1 && boxes > 1 && (!cs || (cs[2] === '' && Number(cs[1]) === perPack * boxes)) ? { ...p, pack: perPack, case: perPack * boxes } : null
+  }).filter(Boolean)
+  const { data: plain } = await admin.from('products').select('id, sku, name, image_url').eq('is_active', true).eq('manually_hidden', false).gt('price_cents', 0).not('name', 'ilike', '%/pk%').order('sku').limit(1)
+  return { caseP: ok[0], packP: ok[1], pcP: plain?.[0] }
+}
+const cartLine = (p, qty, extra = {}) => ({ productId: p.id, sku: p.sku, name: p.name, priceCents: 0, imageUrl: p.image_url, qty, ...extra })
+const cartItems = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('livecatalog_cart_v1') || '[]'))
 
 let browser
 try {
@@ -187,9 +221,139 @@ try {
     check(`no page errors (${view})`, errors.length === 0, errors.join(' | '))
     await ctx.close()
   }
+
+  // ── Saved orders ───────────────────────────────────────────────────────
+  section('Saved orders')
+  {
+    const { caseP, packP, pcP } = await unitProducts()
+    if (!caseP || !packP || !pcP) {
+      check('found visible products with pack and case sizes to test with', false, 'none found')
+    } else {
+      const so = await signIn('browser-saver', { role: 'rep' })
+      const buyer = `${PREFIX}buyer-${stamp}@example.com`
+      const ctx = await browser.newContext(desktop)
+      await ctx.addCookies(so.cookies)
+      const page = await ctx.newPage()
+      const errors = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      await page.goto(HOST + '/', { waitUntil: 'load' })
+      await page.evaluate((items) => localStorage.setItem('livecatalog_cart_v1', JSON.stringify(items)), [
+        cartLine(caseP, caseP.case * 2, { unit: 'case', unitSize: caseP.case }),
+        cartLine(packP, packP.pack * 3, { unit: 'pack', unitSize: packP.pack, isCustomPrice: true, priceCents: 199 }),
+        cartLine(pcP, 5),
+      ])
+      await page.goto(HOST + '/cart', { waitUntil: 'load' }); await settle(page, 3500)
+      await page.getByLabel('Name *').fill('Pat Buyer')
+      await page.getByLabel('Email *').fill(buyer)
+      await page.getByLabel('Company').fill('E2E Saved Co')
+      await page.getByLabel('PO number').fill('PO-778')
+      await page.getByLabel('Ship to — address *').fill('9 Test Ave')
+      await page.getByLabel('City *').fill('Fresno')
+      await page.locator('#shipState').selectOption('CA')
+      await page.getByLabel('ZIP *').fill('93701')
+      await page.getByLabel('Notes').fill('Call before delivery.')
+      await page.locator('#requiredShipDate').fill('2026-12-30')
+      await page.getByRole('button', { name: /^Save order/ }).click()
+      check('"Customer email" defaults to the form email', (await page.getByLabel(/Customer email/).inputValue()) === buyer)
+      await page.getByLabel('Name this order').fill('E2E saved order')
+      await page.getByRole('button', { name: 'Save', exact: true }).click(); await settle(page, 2500)
+      check('saved: cart shows "Working on"', await page.getByText(/Working on:/).count() > 0)
+      await scan(page, 'cart working on a saved order')
+      await ctx.close()
+
+      // Resume in a fresh browser (another device).
+      const ctx2 = await browser.newContext(desktop)
+      await ctx2.addCookies(so.cookies)
+      const p2 = await ctx2.newPage()
+      p2.on('pageerror', (e) => errors.push(e.message))
+      await p2.goto(HOST + '/saved-orders', { waitUntil: 'load' }); await settle(p2)
+      await scan(p2, '/saved-orders')
+      await p2.getByRole('button', { name: 'Resume E2E saved order' }).click()
+      await p2.waitForURL(/\/cart/, { timeout: 30000 }); await settle(p2, 4000)
+      const back = Object.fromEntries((await cartItems(p2)).map((i) => [i.productId, i]))
+      check('resume: case line back as 2 cases', back[caseP.id]?.unit === 'case' && back[caseP.id]?.qty === caseP.case * 2, JSON.stringify(back[caseP.id]))
+      check('resume: pack line back as 3 packs with the custom $1.99', back[packP.id]?.unit === 'pack' && back[packP.id]?.qty === packP.pack * 3 && back[packP.id]?.isCustomPrice === true && back[packP.id]?.priceCents === 199, JSON.stringify(back[packP.id]))
+      check("resume: pieces line back, at today's price", !back[pcP.id]?.unit && back[pcP.id]?.qty === 5 && back[pcP.id]?.priceCents > 0, JSON.stringify(back[pcP.id]))
+      check('resume: notes, PO and ship-by back', (await p2.getByLabel('Notes').inputValue()) === 'Call before delivery.' && (await p2.getByLabel('PO number').inputValue()) === 'PO-778' && (await p2.locator('#requiredShipDate').inputValue()) === '2026-12-30')
+      check('resume: contact and ship-to back', (await p2.getByLabel('Company').inputValue()) === 'E2E Saved Co' && (await p2.getByLabel('City *').inputValue()) === 'Fresno' && (await p2.locator('#shipState').inputValue()) === 'CA')
+      await ctx2.close()
+
+      const other = await signIn('browser-other')
+      const theirs = await other.call('GET', '/api/saved-orders')
+      check("another user doesn't see this saved order", theirs.status === 200 && !(theirs.json?.orders ?? []).some((o) => o.label === 'E2E saved order'), JSON.stringify(theirs.json))
+      const anon = await fetch(HOST + '/api/saved-orders')
+      check('saved-orders API refuses without a login (401)', anon.status === 401, `got ${anon.status}`)
+      check('no page errors (saved orders)', errors.length === 0, errors.join(' | '))
+    }
+  }
+
+  // ── Rep customers ──────────────────────────────────────────────────────
+  section('Rep customers')
+  {
+    const repA = await signIn('browser-repa', { role: 'rep' })
+    const repB = await signIn('browser-repb', { role: 'rep' })
+    const listId = `E2E-${stamp}`, code = `E2E${String(stamp).slice(-5)}`, company = `E2E Rep Co ${String(stamp).slice(-5)}`
+    const custEmail = `${PREFIX}qbcust-${stamp}@example.com`
+    const ins = await Promise.all([
+      admin.from('qb_customer_directory').insert({ qb_customer_list_id: listId, full_name: company, company_name: company, email: custEmail, phone: null, sales_rep: code, pulled_at: new Date().toISOString() }),
+      admin.from('qb_rep_map').insert({ initials: code, rep_email: repA.email, updated_by: 'e2e' }),
+    ])
+    check('test QuickBooks customer + Rep code created', ins.every((r) => !r.error), ins.map((r) => r.error?.message).join(' '))
+    const custPath = `/rep/customers/${encodeURIComponent(listId)}`
+    const ctx = await browser.newContext(desktop)
+    await ctx.addCookies(repA.cookies)
+    const page = await ctx.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto(HOST + `/rep/customers?q=${encodeURIComponent(company)}`, { waitUntil: 'load' }); await settle(page)
+    check('rep sees the customer (rep from the QuickBooks code)', await page.getByRole('link', { name: new RegExp(company) }).count() > 0)
+    await scan(page, '/rep/customers')
+    await page.goto(HOST + custPath, { waitUntil: 'load' }); await settle(page)
+    check('customer page opens with the QuickBooks code', (await page.locator('body').innerText()).includes(code))
+    await scan(page, 'rep customer page')
+
+    // Suggest missing info: the phone is missing in QuickBooks.
+    check('suggest box says the phone is missing', await page.getByText('QuickBooks is missing one detail for this customer.').count() > 0)
+    await page.getByLabel('Phone').fill('559-010-0142')
+    await page.getByRole('button', { name: 'Send to the office' }).click()
+    await page.getByText(/Sent to the office/).waitFor({ timeout: 15000 }).catch(() => {}); await settle(page, 1500)
+    check('suggestion listed as waiting for the office', await page.getByRole('list', { name: 'Your suggestions for this customer' }).getByText(/Waiting for the office/).count() === 1)
+
+    // Start an order for them, save it, start again with a full cart.
+    await page.getByRole('button', { name: `Start an order for ${company}` }).click()
+    await page.waitForURL((u) => u.pathname === '/', { timeout: 30000 }).catch(() => {})
+    await addFirstProductToCart(page)
+    check('checkout starts with the customer', (await page.getByLabel('Company').inputValue()) === company && (await page.getByLabel('Email *').inputValue()) === custEmail)
+    await page.getByRole('button', { name: /^Save order/ }).click()
+    const label = await page.getByLabel('Name this order').inputValue()
+    check('"Save order" is named after the customer', label.startsWith(company), label)
+    await page.getByRole('button', { name: 'Save', exact: true }).click(); await settle(page, 2500)
+    await page.goto(HOST + custPath, { waitUntil: 'load' }); await settle(page)
+    check('customer page lists the saved order', await page.getByText(label, { exact: true }).count() > 0)
+    await page.getByRole('button', { name: `Start an order for ${company}` }).click()
+    check('with a full cart, asks to save it first', await page.getByRole('alertdialog').count() === 1)
+    await scan(page, 'rep customer page: save-first prompt')
+    await page.getByRole('button', { name: 'Save current cart, then start' }).click()
+    await page.waitForURL((u) => u.pathname === '/', { timeout: 30000 }).catch(() => {})
+    check('the cart is empty for the new order', (await cartItems(page)).length === 0)
+    const { data: savedRows } = await admin.from('saved_orders').select('id').eq('owner_user_id', repA.id)
+    check('the first order was updated, not duplicated', savedRows?.length === 1, `${savedRows?.length} saved`)
+    check('no page errors (rep customers)', errors.length === 0, errors.join(' | '))
+    await ctx.close()
+
+    const ctxB = await browser.newContext(desktop)
+    await ctxB.addCookies(repB.cookies)
+    const pb = await ctxB.newPage()
+    const r404 = await pb.goto(HOST + custPath, { waitUntil: 'load' })
+    check("another rep gets 'not found' for this customer", r404?.status() === 404, `got ${r404?.status()}`)
+    const apiB = await repB.call('POST', '/rep/api/customer-info', { listId, phone: '559-010-0199' })
+    check("another rep can't suggest info for this customer (404)", apiB.status === 404, `got ${apiB.status}`)
+    await ctxB.close()
+  }
 } finally {
   await browser?.close()
-  for (const id of users) await cleanupUser(id)
+  for (const u of users) await cleanupUser(u.id, u.email)
+  await cleanupQuickBooksRows()
   const left = await sweepLeftovers()
   console.log(`\ncleanup: deleted ${users.length} test user(s)${left ? `, swept ${left} more` : ''}`)
 }
