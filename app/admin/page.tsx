@@ -2,6 +2,7 @@ import Link from 'next/link'
 import BulkVisibilityActions from '@/components/admin/BulkVisibilityActions'
 import { countWaitingAccounts } from '@/lib/account-approvals-load'
 import { getAdminClient } from '@/lib/supabase'
+import { loadDbUsage, mb, type DbUsage } from '@/lib/db-usage'
 import { summarizeWaiting, type WaitingSummary } from '@/lib/order-age'
 import { loadHiddenSearchDemand } from '@/lib/hidden-search-demand-load'
 import { lastSeen, queueAge, type QueueAge } from '@/lib/queue-age'
@@ -48,9 +49,12 @@ export default async function AdminDashboard() {
   let steps: SetupStep[] = []
   let emailFailed = 0
   let emailFallback = 0
+  let dbUsage: DbUsage | null = null
   const nowIso = new Date().toISOString()
   try {
     const db = getAdminClient()
+    // Database size vs the Supabase plan (migration 0106); null before it's applied.
+    dbUsage = await loadDbUsage(db)
 
     // Held prices (0068) still waiting to be typed into Erply; each clears itself once Erply matches.
     const { data: heldRows, error: heldError } = await db
@@ -211,6 +215,9 @@ export default async function AdminDashboard() {
       : emailFallback > 0
         ? [{ href: '/admin/emails', title: 'Email sender refused', tone: 'amber' as const, note: `${plural(emailFallback, 'email')} sent from the mailbox instead: fix SALES_ALERT_FROM` }]
         : []),
+    ...(dbUsage && dbUsage.level !== 'ok'
+      ? [{ href: '/admin/database', title: 'Database nearly full', tone: (dbUsage.level === 'full' ? 'red' : 'amber') as 'red' | 'amber', note: `${mb(dbUsage.databaseBytes)} of ${mb(dbUsage.limitBytes)} (${dbUsage.percent}%) on the Supabase plan` }]
+      : []),
     ...(serverErrors > 0 ? [{ href: '/admin/errors', title: 'Server errors', tone: 'red' as const, note: `${plural(serverErrors, 'unresolved error')} in the last 24 hours` }] : []),
     ...(certPending > 0 ? [{ href: '/admin/resale-certificates', title: 'Resale certificates', tone: 'amber' as const, note: `${plural(certPending, 'certificate')} awaiting review` }] : []),
     ...(qbChangesToReview > 0 ? [{ href: '/admin/quickbooks-changes', title: 'QuickBooks changes', tone: 'amber' as const, note: `${plural(qbChangesToReview, 'change')} from QuickBooks to review`, age: qbChangesAge }] : []),
@@ -278,6 +285,7 @@ export default async function AdminDashboard() {
         { href: '/admin/emails', title: 'Emails', note: 'What the site sent, what failed, send a test' },
         { href: '/admin/errors', title: 'Server errors', note: 'Errors from the live site, kept 90 days' },
         { href: '/admin/backups', title: 'Backups', note: 'Nightly copy of orders, customers, products and settings' },
+        { href: '/admin/database', title: 'Database size', note: dbUsage ? `${mb(dbUsage.databaseBytes)} of ${mb(dbUsage.limitBytes)} (${dbUsage.percent}%)` : 'How full the database is (Supabase plan)' },
         { href: '/admin/import', title: 'Import from Excel', note: 'Update the catalog from an .xlsx file' },
         { href: '/admin/imports', title: 'Import history', note: 'What each Excel import changed' },
       ],
@@ -287,6 +295,7 @@ export default async function AdminDashboard() {
       tiles: [
         { href: '/admin/catalog-health', title: 'Catalog health', note: 'Prices, photos, sync and email checks' },
         { href: '/admin/analytics', title: 'Analytics', note: 'Most-viewed products, top searches' },
+        { href: '/admin/gone-quiet', title: 'Customers gone quiet', note: 'Bought this year, no QuickBooks invoice for 60+ days' },
         { href: '/admin/zero-results', title: 'Zero-result searches', note: 'Searches that found nothing' },
         { href: '/admin/audit-log', title: 'Audit log', note: 'History of admin and script changes' },
       ],
