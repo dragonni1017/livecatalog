@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
 import ShowAfterPhoto, { type HiddenAfterPhoto } from './ShowAfterPhoto'
+import { uploadToCloudinaryDirect, type CloudinarySigned } from '@/lib/cloudinary-browser'
 import { IMAGE_RE, matchFilesToProducts, stemOf, toPhotoFile, type PhotoFile, type PhotoMatch } from '@/lib/photo-matching'
 
 // Folder / drag-drop photo upload for /admin/cleanup.
@@ -32,12 +33,7 @@ interface Product {
 type DropFile = PhotoFile & { file: File; key: string }
 type Entry = PhotoMatch<DropFile, Product>
 
-interface Signed {
-  cloudName: string
-  apiKey: string
-  timestamp: number
-  signatures: Record<string, string>
-}
+type Signed = CloudinarySigned
 
 interface Outcome {
   updated: number
@@ -89,28 +85,7 @@ async function filesFromEntry(entry: FileSystemEntry, path: string): Promise<{ f
   return []
 }
 
-async function uploadOne(signed: Signed, publicId: string, file: File): Promise<string> {
-  const form = new FormData()
-  form.append('file', file)
-  form.append('api_key', signed.apiKey)
-  form.append('timestamp', String(signed.timestamp))
-  form.append('public_id', publicId)
-  form.append('signature', signed.signatures[publicId])
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, {
-    method: 'POST',
-    body: form,
-  })
-  let json: { secure_url?: string; error?: { message?: string } } | null = null
-  try {
-    json = await res.json()
-  } catch {
-    // fall through to the status below
-  }
-  if (!res.ok || !json?.secure_url) {
-    throw new Error(json?.error?.message || `Cloudinary returned ${res.status}`)
-  }
-  return json.secure_url
-}
+const uploadOne = uploadToCloudinaryDirect
 
 /** Runs `tasks` with at most `limit` in flight, preserving result order. */
 async function pool<T>(tasks: (() => Promise<T>)[], limit: number): Promise<PromiseSettledResult<T>[]> {

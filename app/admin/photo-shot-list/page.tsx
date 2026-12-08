@@ -4,12 +4,15 @@ import { hiddenSearchDemand } from '@/lib/hidden-search-demand'
 import { loadNoResultEvents } from '@/lib/hidden-search-demand-load'
 import { rankShotList, shotReasons, type ShotListInput } from '@/lib/photo-shot-list'
 import PrintButton from '@/components/admin/PrintButton'
+import ShotRowPhoto from '@/components/admin/ShotRowPhoto'
 
 export const dynamic = 'force-dynamic'
 
 // Printable list of products to photograph, most worth shooting first
-// (lib/photo-shot-list.ts). A product drops off by itself once its photo is
-// uploaded on Cleanup -> Needs photo.
+// (lib/photo-shot-list.ts), with an Add photo button on each row (works from a
+// phone: pick or take the photo). A product drops off by itself once its photo
+// is in, here or on Cleanup -> Needs photo; one hidden only for want of a
+// photo goes on the storefront as soon as it's saved (lib/photo-release.ts).
 
 const SIZES = [25, 50, 100] as const
 const COLUMNS = 'id, sku, name, barcode, image_url, needs_photo, is_active, manually_hidden, stock_qty, price_cents, arrived_at, category_id'
@@ -112,9 +115,10 @@ export default async function PhotoShotListPage({
           <p className="mt-1 text-sm text-gray-500">
             {ranked.length} in-stock product{ranked.length === 1 ? '' : 's'} still need a photo ({priced} priced, so
             ready to sell once photographed). Most worth shooting first: holiday coming up, then SKUs customers
-            searched for, then newest arrivals. Name each photo by its SKU (SKU, SKU-2, …) and drop them on{' '}
-            <Link href="/admin/cleanup" className="text-red-600 underline hover:text-red-700">Cleanup → Needs photo</Link>; each
-            product leaves this list once its photo is in.
+            searched for, then newest arrivals. Use <span className="font-medium">Add photo</span> on a row (on a phone it can
+            open the camera; pick several for extra views), or name photos by SKU (SKU, SKU-2, …) and drop a whole folder on{' '}
+            <Link href="/admin/cleanup" className="text-red-600 underline hover:text-red-700">Cleanup → Needs photo</Link>. A
+            priced product hidden only for want of a photo goes on the storefront as soon as its photo is saved.
           </p>
         </div>
 
@@ -181,6 +185,7 @@ export default async function PhotoShotListPage({
                   <th className="px-3 py-2">Category</th>
                   <th className="px-3 py-2 text-right">Stock</th>
                   <th className="px-3 py-2">Why</th>
+                  <th className="px-3 py-2 print:hidden">Photo</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -209,6 +214,9 @@ export default async function PhotoShotListPage({
                           </span>
                         ))}
                       </div>
+                    </td>
+                    <td className="px-3 py-2 print:hidden">
+                      {r.product.sku && <ShotRowPhoto sku={r.product.sku} reshoot={r.reshoot} />}
                     </td>
                   </tr>
                 ))}
