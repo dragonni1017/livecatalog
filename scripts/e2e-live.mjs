@@ -202,32 +202,56 @@ try {
   // ── Priced line cards and customer pricing ───────────────────────────────
   section('Pricing (line card, price list, cart)')
   // The exact function an order uses (Node runs the .ts directly).
-  const { applyTierDiscount } = await import('../lib/order-rules.ts')
+  // The exact function an order charges with: since 2026-12-02 a tier with a
+  // case_multiplier prices from the case price (never above the catalog
+  // price), else it's a percent off.
+  const { tierUnitPriceCents } = await import('../lib/order-rules.ts')
   const prices = (html) => [...html.matchAll(/class="text-sm font-bold">\$([0-9.]+)</g)].map((m) => Math.round(Number(m[1]) * 100))
-  const { data: tier } = await admin.from('price_tiers').select('code, label, discount_percent').eq('active', true).gt('discount_percent', 0).order('display_order').limit(1).single()
-  const catalogPrices = prices((await rep.call('GET', `/rep/line-card?cat=${cat.slug}`)).text)
-  x = await rep.call('GET', `/rep/line-card?cat=${cat.slug}&price=tier:${tier.code}`)
-  const tierPrices = prices(x.text)
+  const { data: tier } = await admin.from('price_tiers').select('code, label, discount_percent, case_multiplier').eq('active', true).gt('discount_percent', 0).order('display_order').limit(1).single()
+  const rule = { discountPct: Number(tier.discount_percent), caseMultiplier: Number(tier.case_multiplier) > 0 ? Number(tier.case_multiplier) : null }
+  const sellable = () => admin.from('products').select('id, sku, price_cents, case_price_cents').eq('is_active', true).eq('manually_hidden', false).gt('price_cents', 0).is('volume_tiers', null).order('sku')
+  const { data: withCase } = await sellable().gt('case_price_cents', 0).limit(2)
+  const { data: noCase } = await sellable().is('case_price_cents', null).limit(1)
+  const samples = [...(withCase ?? []), ...(noCase ?? [])]
+  const cardPrice = async (sku, price) => prices((await rep.call('GET', `/rep/line-card?skus=${encodeURIComponent(sku)}${price ? `&price=${price}` : ''}`)).text)[0]
+  const seen = []
+  for (const p of samples) seen.push({ sku: p.sku, catalog: await cardPrice(p.sku), tier: await cardPrice(p.sku, `tier:${tier.code}`), want: tierUnitPriceCents(p.price_cents, p.case_price_cents, rule), price: p.price_cents })
   check(
-    `${tier.label} tier card = applyTierDiscount(catalog, ${Number(tier.discount_percent)}) on every product`,
-    tierPrices.length === catalogPrices.length && tierPrices.length > 0 && tierPrices.every((p, i) => p === applyTierDiscount(catalogPrices[i], Number(tier.discount_percent))),
-    `${tierPrices.length} vs ${catalogPrices.length}`,
+    `${tier.label} tier card = the order's own tier price, with and without a case price (${samples.length} products)`,
+    seen.length >= 2 && seen.every((s) => s.catalog === s.price && s.tier === s.want),
+    JSON.stringify(seen),
   )
+  x = await rep.call('GET', `/rep/line-card?cat=${cat.slug}&price=tier:${tier.code}`)
   check('the header says what it is priced at', x.text.includes(`Prices for ${tier.label} tier`))
+  const catalogPrices = prices((await rep.call('GET', `/rep/line-card?cat=${cat.slug}`)).text)
   x = await rep.call('GET', `/rep/line-card?cat=${cat.slug}&price=tier:not_a_tier`)
-  check('an unknown tier falls back to catalog price', JSON.stringify(prices(x.text)) === JSON.stringify(catalogPrices))
+  check('an unknown tier falls back to catalog price', catalogPrices.length > 0 && JSON.stringify(prices(x.text)) === JSON.stringify(catalogPrices))
 
-  // A customer profile with a FLAT discount: the cart preview, the priced line
-  // card and the order rule must all agree (the cart used to ignore it).
-  const { data: prof, error: profErr } = await admin.from('customers').insert({ email: a.email, name: 'E2E Flat', discount_percent: 15 }).select('id').single()
+  // A customer with a tier: the cart preview, the priced line card and the
+  // order rule must all agree. Since 2026-12-07 (prices_require_tier) a
+  // signed-in customer WITHOUT a tier gets no prices at all, flat discount or not.
+  const product = samples[0]
+  const want = tierUnitPriceCents(product.price_cents, product.case_price_cents, rule)
+  const { data: gate } = await admin.from('display_settings').select('prices_require_tier').eq('id', 1).single()
+  const { data: prof, error: profErr } = await admin.from('customers').insert({ email: a.email, name: 'E2E Tier', discount_percent: 15, price_tier_code: tier.code }).select('id').single()
   if (profErr) throw profErr
-  const { data: product } = await admin.from('products').select('id, price_cents').eq('category_id', cat.id).eq('is_active', true).eq('manually_hidden', false).gt('price_cents', 0).is('volume_tiers', null).limit(1).single()
-  x = await a.call('POST', '/api/cart/reprice', { items: [{ productId: product.id, qty: 1 }] })
-  check('cart shows a flat-discount customer their price', x.json?.prices?.[product.id] === applyTierDiscount(product.price_cents, 15), `${x.json?.prices?.[product.id]} vs ${applyTierDiscount(product.price_cents, 15)}`)
-  x = await b.call('POST', '/api/cart/reprice', { items: [{ productId: product.id, qty: 1 }] })
-  check("another customer doesn't get that discount", x.json?.prices?.[product.id] === product.price_cents)
-  x = await rep.call('GET', `/rep/line-card?skus=${encodeURIComponent((await admin.from('products').select('sku').eq('id', product.id).single()).data.sku)}&price=customer:${prof.id}`)
-  check('a customer-priced line card matches the cart', prices(x.text)[0] === applyTierDiscount(product.price_cents, 15) && x.text.includes('E2E Flat (15% off)'))
+  const reprice = (who) => who.call('POST', '/api/cart/reprice', { items: [{ productId: product.id, qty: 1 }] })
+  x = await reprice(a)
+  check(`cart shows a ${tier.label} customer their tier price`, x.json?.prices?.[product.id] === want, `${x.json?.prices?.[product.id]} vs ${want}`)
+  x = await reprice(b)
+  check(
+    gate?.prices_require_tier ? 'a customer without a tier gets no prices' : "another customer doesn't get that tier",
+    gate?.prices_require_tier ? x.json?.pricesHidden === true && Object.keys(x.json?.prices ?? {}).length === 0 : x.json?.prices?.[product.id] === product.price_cents,
+    JSON.stringify(x.json?.prices),
+  )
+  if (gate?.prices_require_tier) {
+    await admin.from('customers').update({ price_tier_code: null }).eq('id', prof.id)
+    x = await reprice(a)
+    check('a flat discount without a tier shows no prices either', x.json?.pricesHidden === true, JSON.stringify(x.json?.prices))
+    await admin.from('customers').update({ price_tier_code: tier.code }).eq('id', prof.id)
+  }
+  x = await rep.call('GET', `/rep/line-card?skus=${encodeURIComponent(product.sku)}&price=customer:${prof.id}`)
+  check('a customer-priced line card matches the cart', prices(x.text)[0] === want && x.text.includes(`E2E Tier (${tier.label} tier`), `${prices(x.text)[0]} vs ${want}`)
 
   // ── Collections ──────────────────────────────────────────────────────────
   section('Collections')
