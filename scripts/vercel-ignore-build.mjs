@@ -6,7 +6,8 @@
 // merge. Nobody uses the preview URLs; their only job was catching build
 // errors, which GitHub CI (.github/workflows/ci.yml, free for this public
 // repo) now does with `next build` on every PR. So:
-//   - preview deployments are skipped, unless the commit message has [preview];
+//   - preview deployments are skipped, unless the commit's first line has
+//     [preview] (only the first line: a body that mentions the tag doesn't count);
 //   - production builds unless the change since the last production
 //     deployment touched only files that can't affect the site (tests, docs,
 //     scripts, migrations, CI config).
@@ -26,7 +27,9 @@ export function productionNeedsBuild(changedFiles) {
 /** 'skip' or 'build', from Vercel's environment and the git diff. */
 export function decide(env, diff) {
   if (env.VERCEL_ENV === 'preview') {
-    return /\[preview\]/i.test(env.VERCEL_GIT_COMMIT_MESSAGE ?? '') ? 'build' : 'skip'
+    // First line only: a commit body that merely mentions the tag must not count.
+    const subject = String(env.VERCEL_GIT_COMMIT_MESSAGE ?? '').split('\n')[0]
+    return /\[preview\]/i.test(subject) ? 'build' : 'skip'
   }
   if (env.VERCEL_ENV !== 'production') return 'build'
   let files

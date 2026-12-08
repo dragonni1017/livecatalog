@@ -7,8 +7,8 @@
 #
 # `next build` runs here too (with placeholder Supabase values), so Vercel only
 # builds production deployments (vercel.json ignoreCommand,
-# scripts/vercel-ignore-build.mjs). Add [preview] to a commit message to get a
-# Vercel preview for that push anyway.
+# scripts/vercel-ignore-build.mjs). Put [preview] in a commit's first line to
+# get a Vercel preview for that push anyway.
 name: CI
 
 on:

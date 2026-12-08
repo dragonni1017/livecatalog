@@ -26,6 +26,8 @@ describe('decide', () => {
   it('skips previews unless the commit asks for one', () => {
     expect(decide({ VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_MESSAGE: 'Fix cart' }, diffOf(['app/a.tsx']))).toBe('skip')
     expect(decide({ VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_MESSAGE: 'Try layout [preview]' }, diffOf(['app/a.tsx']))).toBe('build')
+    // Only the first line counts (this PR's own body mentioned the tag and built a preview).
+    expect(decide({ VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_MESSAGE: 'Vercel builds production only\n\nunless the message has [preview]' }, diffOf(['app/a.tsx']))).toBe('skip')
   })
   it('production: diff since the last production deploy decides', () => {
     expect(decide({ VERCEL_ENV: 'production', VERCEL_GIT_PREVIOUS_SHA: 'abc' }, diffOf(['tests/x.test.ts']))).toBe('skip')
