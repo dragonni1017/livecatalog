@@ -215,8 +215,15 @@ describe('parseCustomerQueryRs', () => {
 describe('buildCustomerFullQueryRq', () => {
   it('builds an unfiltered CustomerQueryRq with iterator="Start" and MaxReturned', () => {
     const xml = buildCustomerFullQueryRq({ iterator: 'Start', maxReturned: 100 })
-    expect(xml).toContain('<CustomerQueryRq requestID="1" iterator="Start"><MaxReturned>100</MaxReturned></CustomerQueryRq>')
+    expect(xml).toContain('<CustomerQueryRq requestID="1" iterator="Start"><MaxReturned>100</MaxReturned><IncludeRetElement>')
     expect(xml).not.toContain('<FullName>')
+  })
+
+  it('asks only for the fields the parser reads, after MaxReturned (qbXML element order)', () => {
+    const xml = buildCustomerFullQueryRq({ iterator: 'Start', maxReturned: 100 })
+    const asked = [...xml.matchAll(/<IncludeRetElement>(\w+)<\/IncludeRetElement>/g)].map((m) => m[1])
+    expect(asked).toEqual(['ListID', 'FullName', 'CompanyName', 'Email', 'Phone', 'SalesRepRef'])
+    expect(xml.indexOf('</MaxReturned>')).toBeLessThan(xml.indexOf('<IncludeRetElement>'))
   })
 
   it('builds a CustomerQueryRq with iterator="Continue" and iteratorID when resuming', () => {
