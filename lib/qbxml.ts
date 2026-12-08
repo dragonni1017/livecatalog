@@ -69,8 +69,15 @@ export function buildCustomerFullQueryRq(args: {
       ? ` iterator="Continue" iteratorID="${xmlEscape(args.iteratorID)}"`
       : ` iterator="Start"`
   const maxReturnedXml = args.maxReturned ? `<MaxReturned>${args.maxReturned}</MaxReturned>` : ''
-  return wrapQbxml(`<CustomerQueryRq requestID="1"${iterAttr}>${maxReturnedXml}</CustomerQueryRq>`)
+  const includeXml = CUSTOMER_PULL_FIELDS.map((f) => `<IncludeRetElement>${f}</IncludeRetElement>`).join('')
+  return wrapQbxml(`<CustomerQueryRq requestID="1"${iterAttr}>${maxReturnedXml}${includeXml}</CustomerQueryRq>`)
 }
+
+// Only the fields parseCustomerFullQueryRs reads. Asking for every field, a
+// pull failed on its first page with QuickBooks' generic "There has been an
+// internal error when processing the request" (2026-12-08); one customer's
+// unused field QuickBooks can't serialize is enough to fail a whole page.
+export const CUSTOMER_PULL_FIELDS = ['ListID', 'FullName', 'CompanyName', 'Email', 'Phone', 'SalesRepRef'] as const
 
 // Unfiltered ItemQueryRq — the item-list counterpart of
 // buildCustomerFullQueryRq, using the identical iterator protocol. Used to
