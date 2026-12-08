@@ -4,11 +4,14 @@
 // client-side header state, the cart's saved addresses, sign-out, the rep
 // tier switcher, saved orders (units, custom prices, the whole form, resumed
 // in a fresh browser), a rep's customers (QuickBooks Rep code, Start an
-// order, Suggest missing info), and axe accessibility scans of states a
-// plain page load misses (a cart WITH items, the /rep pages).
+// order, Suggest missing info), Rep codes (a rep says a code is theirs, the
+// office approves or declines) and logging calls, and axe accessibility scans
+// of states a plain page load misses (a cart WITH items, the /rep pages).
 //
-// Not covered here: submitting an order (it emails the office) and the admin
-// pages (they need the admin two-factor code).
+// Not covered here: submitting an order (it emails the office). Admin pages
+// only with E2E_ADMIN_TOTP set to the server's ADMIN_TOTP_SECRET (local dev
+// server with a throwaway secret): the dashboard tile, approving / declining
+// Rep code answers, and Calls that worked.
 //
 // RUNS AGAINST THE REAL SUPABASE PROJECT in .env.local, same as
 // e2e-live.mjs: creates throwaway confirmed e2etest-*@example.com users,
@@ -17,10 +20,12 @@
 //   1. npx next dev -p 3456   (or a production build; or point at the live site)
 //   2. E2E_LIVE=1 npm run test:e2e:browser
 //      E2E_BASE_URL=https://lyusa.app E2E_LIVE=1 npm run test:e2e:browser
+//      E2E_ADMIN_TOTP=<dev server's ADMIN_TOTP_SECRET> E2E_LIVE=1 npm run test:e2e:browser
 //
 // Exits 1 on any failure (accessibility violations included).
 
 import { readFileSync } from 'node:fs'
+import { createHmac } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { createClient } from '@supabase/supabase-js'
 import { createServerClient } from '@supabase/ssr'
@@ -64,8 +69,13 @@ async function cleanupUser(id, email) {
   }
   await admin.auth.admin.deleteUser(id)
 }
-// Test QuickBooks customers (E2E-<stamp>) and Rep codes (E2E<digits>).
+// Test QuickBooks customers (E2E-<stamp>), Rep codes (E2E<digits>), and the
+// calls, invoices and Rep code answers made for them.
 async function cleanupQuickBooksRows() {
+  await admin.from('customer_followups').delete().like('qb_customer_list_id', 'E2E-%')
+  await admin.from('qb_invoices').delete().like('txn_id', 'E2E-%')
+  await admin.from('rep_code_answers').delete().like('code', 'E2E%')
+  await admin.from('qb_sales_reps').delete().like('initial', 'E2E%')
   await admin.from('customer_info_suggestions').delete().like('qb_customer_list_id', 'E2E-%')
   await admin.from('customer_rep_assignments').delete().like('qb_customer_list_id', 'E2E-%')
   await admin.from('qb_customer_directory').delete().like('qb_customer_list_id', 'E2E-%')
@@ -349,6 +359,118 @@ try {
     const apiB = await repB.call('POST', '/rep/api/customer-info', { listId, phone: '559-010-0199' })
     check("another rep can't suggest info for this customer (404)", apiB.status === 404, `got ${apiB.status}`)
     await ctxB.close()
+  }
+
+  // ── Rep codes and calls ────────────────────────────────────────────────
+  // Two test-only Rep codes (E2E…) whose QuickBooks name fits only this test
+  // rep's login, so no real rep is ever asked about them. The rep says yes to
+  // both, takes one back and says it again; the office approves one (it's a
+  // test code) and declines the other; the rep then logs a call. The office
+  // half needs the admin two-factor cookie: with E2E_ADMIN_TOTP (the dev
+  // server's ADMIN_TOTP_SECRET) it runs in the browser, without it the
+  // approval is written directly and the admin pages are skipped.
+  section('Rep codes and calls')
+  {
+    const coder = await signIn('browser-coder', { role: 'rep' })
+    const login = coder.email.split('@')[0]
+    const personName = login.replace(/[^a-z]/g, '') // one word that fits only this login
+    const n = String(stamp).slice(-5)
+    const codeA = `E2EA${n}`, codeB = `E2EB${n}`, listId = `E2E-C${stamp}`, company = `E2E Call Co ${n}`, txn = `E2E-TXN-${stamp}`
+    const now = new Date().toISOString()
+    const ins = await Promise.all([
+      admin.from('qb_sales_reps').insert([codeA, codeB].map((initial) => ({ initial, name: personName, is_active: true, qb_list_id: null, pulled_at: now }))),
+      admin.from('qb_customer_directory').insert([
+        { qb_customer_list_id: listId, full_name: company, company_name: company, email: null, phone: '559-010-0150', sales_rep: codeA, pulled_at: now },
+        { qb_customer_list_id: `${listId}-B`, full_name: `${company} B`, company_name: `${company} B`, email: null, phone: null, sales_rep: codeB, pulled_at: now },
+      ]),
+    ])
+    check('test Rep codes + customers created', ins.every((r) => !r.error), ins.map((r) => r.error?.message).join(' '))
+    const ctx = await browser.newContext(desktop)
+    await ctx.addCookies(coder.cookies)
+    const page = await ctx.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    const answers = async () => (await admin.from('rep_code_answers').select('code, answer, decision').eq('rep_email', coder.email).order('code')).data ?? []
+
+    await page.goto(HOST + '/rep', { waitUntil: 'load' }); await settle(page)
+    const asked = await page.getByRole('list', { name: 'Rep codes to answer' }).innerText().catch(() => '')
+    check('rep home asks about both test codes, with the QuickBooks name', asked.includes(codeA) && asked.includes(codeB) && asked.includes(personName), JSON.stringify(asked.slice(0, 200)))
+    await scan(page, '/rep: Rep code questions')
+    for (const code of [codeA, codeB]) {
+      await page.getByRole('button', { name: `Yes, that's me: ${code}` }).click()
+      await page.getByText(`Thanks. The office will confirm ${code} is you.`).waitFor({ timeout: 15000 }).catch(() => {}); await settle(page, 1500)
+    }
+    check('both yes answers saved, no decision yet', JSON.stringify(await answers()) === JSON.stringify([{ code: codeA, answer: 'yes', decision: null }, { code: codeB, answer: 'yes', decision: null }]), JSON.stringify(await answers()))
+    await page.getByRole('button', { name: `Take back your answer for ${codeB}` }).click(); await settle(page, 2500)
+    check('take back removes the answer and asks again', (await answers()).length === 1 && await page.getByRole('button', { name: `Yes, that's me: ${codeB}` }).count() === 1)
+    await page.getByRole('button', { name: `Yes, that's me: ${codeB}` }).click(); await settle(page, 2500)
+    check('waiting list shows both codes', ((await page.getByRole('list', { name: 'Your answers waiting on the office' }).innerText().catch(() => '')).match(/E2E[AB]/g) ?? []).length === 2)
+    await scan(page, '/rep: answers waiting')
+
+    const ADMIN_TOTP = process.env.E2E_ADMIN_TOTP
+    let adminCtx = null
+    if (ADMIN_TOTP) {
+      const boss = await signIn('browser-admin', { role: 'admin' })
+      const exp = Math.floor(Date.now() / 1000) + 3600
+      const sig = createHmac('sha256', ADMIN_TOTP).update(`lyusa-2fa-v1|admin|${boss.id}|${exp}`).digest('base64url')
+      adminCtx = await browser.newContext(desktop)
+      await adminCtx.addCookies([...boss.cookies, { name: 'lc_admin_2fa', value: `${exp}.${sig}`, url: HOST }])
+      const ap = await adminCtx.newPage()
+      ap.on('pageerror', (e) => errors.push(`admin: ${e.message}`))
+      await ap.goto(HOST + '/admin', { waitUntil: 'load' }); await settle(ap)
+      check('dashboard tile: Reps named their Rep codes', await ap.getByRole('link', { name: /Reps named their Rep codes/ }).count() === 1)
+      await ap.goto(HOST + '/admin/customer-reps', { waitUntil: 'load' }); await settle(ap)
+      check('/admin/customer-reps shows both answers', await ap.getByText(`${login} says this is them`).count() === 2)
+      await scan(ap, '/admin/customer-reps: answers waiting')
+      await ap.getByRole('button', { name: `Decline ${login} for ${codeB}` }).click()
+      await ap.getByText(`Declined ${login} for ${codeB}.`).waitFor({ timeout: 15000 }).catch(() => {}); await settle(ap, 1500)
+      await ap.getByRole('button', { name: `Approve ${login} for ${codeA}` }).click()
+      await ap.getByText(`QuickBooks rep ${codeA} is now ${coder.email}.`).waitFor({ timeout: 15000 }).catch(() => {}); await settle(ap, 1500)
+      await ap.close()
+    } else {
+      console.log('  (office half skipped: set E2E_ADMIN_TOTP to the dev server\'s ADMIN_TOTP_SECRET to run it; approving directly)')
+      await admin.from('qb_rep_map').insert({ initials: codeA, rep_email: coder.email, updated_by: 'e2e' })
+      await admin.from('rep_code_answers').update({ decision: 'approved', decided_by: 'e2e' }).eq('code', codeA).eq('rep_email', coder.email)
+      await admin.from('rep_code_answers').update({ decision: 'declined', decided_by: 'e2e' }).eq('code', codeB).eq('rep_email', coder.email)
+    }
+    const { data: mapped } = await admin.from('qb_rep_map').select('initials, rep_email').in('initials', [codeA, codeB])
+    check('approved code is mapped to the rep, declined one is not', JSON.stringify(mapped) === JSON.stringify([{ initials: codeA, rep_email: coder.email }]), JSON.stringify(mapped))
+    check('answers settled: approved and declined', JSON.stringify(await answers()) === JSON.stringify([{ code: codeA, answer: 'yes', decision: 'approved' }, { code: codeB, answer: 'yes', decision: 'declined' }]), JSON.stringify(await answers()))
+    const again = await coder.call('POST', '/rep/api/code-answers', { code: codeB, answer: 'yes' })
+    check("rep can't change a decided answer (409)", again.status === 409, `got ${again.status}`)
+
+    // The approved code's customer is now the rep's: log a call to them.
+    await page.goto(HOST + '/rep', { waitUntil: 'load' }); await settle(page)
+    check('rep home: no more questions about the test codes', await page.getByRole('button', { name: new RegExp(`that's me: E2E[AB]${n}`) }).count() === 0)
+    await page.goto(HOST + `/rep/customers/${encodeURIComponent(listId)}`, { waitUntil: 'load' }); await settle(page)
+    await page.getByRole('button', { name: `Log a call to ${company}` }).click()
+    await page.getByLabel('How did it go?').selectOption('will_order')
+    await page.getByLabel('Note (optional)').fill('e2e: call back Friday')
+    await page.getByRole('form', { name: `Log a call to ${company}` }).getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('list', { name: 'Calls to this customer' }).getByText('Will order', { exact: true }).waitFor({ timeout: 15000 }).catch(() => {})
+    const callList = page.getByRole('list', { name: 'Calls to this customer' })
+    check('call listed on the customer page, with its note', await callList.getByText('Will order', { exact: true }).count() === 1 && await callList.getByText('e2e: call back Friday').count() === 1)
+    await scan(page, 'rep customer page: call logged')
+    await page.goto(HOST + `/rep/customers?q=${encodeURIComponent(company)}`, { waitUntil: 'load' }); await settle(page, 4000)
+    check('My customers shows the last call', /Last call .*Will order/.test(await page.locator('body').innerText()))
+
+    if (adminCtx) {
+      // An older call followed by an invoice: counted as a call that worked.
+      const dayIso = (d) => new Date(Date.now() - d * 864e5).toISOString()
+      const seed = await Promise.all([
+        admin.from('customer_followups').insert({ qb_customer_list_id: listId, outcome: 'will_order', note: 'e2e', logged_by: coder.email, logged_at: dayIso(40) }),
+        admin.from('qb_invoices').insert({ txn_id: txn, customer_list_id: listId, customer_name: company, txn_date: dayIso(30).slice(0, 10), subtotal_cents: 123400, pulled_at: now }),
+      ])
+      check('older call + invoice seeded', seed.every((r) => !r.error), seed.map((r) => r.error?.message).join(' '))
+      const ap = await adminCtx.newPage()
+      await ap.goto(HOST + '/admin/call-results', { waitUntil: 'load' }); await settle(ap)
+      const row = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
+      check('Calls that worked: 2 calls, 1 ordered (100%), $1,234, 1 waiting', /\t2\t1\t1 \(100%\)\t\$1,234\t1$/.test(row), JSON.stringify(row))
+      await scan(ap, '/admin/call-results')
+      await adminCtx.close()
+    }
+    check('no page errors (rep codes and calls)', errors.length === 0, errors.join(' | '))
+    await ctx.close()
   }
 } finally {
   await browser?.close()

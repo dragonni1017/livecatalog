@@ -3,11 +3,14 @@
 Split out from `docs/ROADMAP.md` on 2026-07-02.
 Companion file: `docs/ROADMAP-COMPLETED.md` (everything already shipped).
 
-**Updated 2026-12-03.** No open code items in the backlog. 3 design items
-awaiting design input, 5 items blocked on a setting or an outside answer, 7
+**Updated 2026-12-08.** No open code items in the backlog. 3 design items
+awaiting design input, 5 items blocked on a setting or an outside answer, 9
 items on your side, and the unscoped brainstorm ideas below. The dashboard's
-**Background jobs** panel (lib/job-health.ts) now shows whether each scheduled
-job ran and worked. (The custom domain shipped as `lyusa.app`, so it moved
+**Background jobs** panel (lib/job-health.ts) shows whether each scheduled
+job ran and worked; since 2026-12-08 it also covers backup completeness, the
+nightly clean-up and the QuickBooks invoice, rep-name and customer pulls.
+This week's rep work (customers, saved orders, gone quiet, calls, Rep code
+answers) is in `docs/ROADMAP-COMPLETED.md` under 2026-12-07 → 12-08. (The custom domain shipped as `lyusa.app`, so it moved
 to `docs/ROADMAP-COMPLETED.md` on 2026-10-01.) (Volume pricing, cross-sell, credit
 applications, and packing slips — previously listed as "Recommended Next" —
 shipped 2026-07-02; see `docs/ROADMAP-COMPLETED.md`. The low-stock/webhook
@@ -62,6 +65,14 @@ Future Brainstorm below.
 
 **Ordering & quotes**
 - Manager approval step (rep → manager → admin)
+- "Usually buys" for reps: pull QuickBooks invoice line items (12 months,
+  ~50k rows, ~10 MB with the nightly clean-up) so a rep can start an order
+  with a customer's regular items. Worth it once reps use their lists.
+
+**Reps**
+- Rep activity for the office: per rep, customers, calls this week, quiet
+  customers called vs not, open saved orders. Data already exists; useful
+  once Rep codes are matched.
 
 **Inventory & fulfillment**
 - Multi-warehouse stock visibility
@@ -80,12 +91,26 @@ Future Brainstorm below.
 
 ## What Still Needs to Happen (your side)
 
+- [ ] **Match the QuickBooks Rep codes to rep logins** (0 of 43 matched on
+      2026-12-08). Until then every rep's customer list, Gone quiet, Call
+      next and calls are empty. Ask the reps to answer "Which QuickBooks Rep
+      code is yours?" on their home page, then Approve / Decline on
+      `/admin/customer-reps` (a dashboard tile shows when answers wait).
+      "Use all" there covers 12 codes at once. Two pairs of codes are two
+      different people sharing a first name; two codes are people with no
+      login.
+- [ ] **Apply the missing-info suggestions from Erply**: run
+      `node data/suggest-missing-info-from-erply-20261208.mjs --apply`
+      (preview found 71; it writes a log, an audit row and supports
+      `--undo`). They then wait on `/admin/customer-info`.
+
 - [ ] **Pick customer tiers** on `/admin/customer-tiers` (#329). 3,462 of 3,485
       Erply customers are Wholesale; Distribution-Chain has none. Press Refresh
       from Erply first. Who gets which price is the owner's call.
-- [ ] **Publish the 200 products shown from Cleanup on 2026-12-02**: Apply
+- [ ] **Publish the products shown from Cleanup on 2026-12-02**: Apply
       anyway on the refused run at `/admin/sync` (the show/hide job refuses
-      more than 100 publishes per run).
+      more than 100 publishes per run; it was still refusing 178 on
+      2026-12-08).
 - [ ] **QuickBooks changes and Show review** waiting for the owner:
       `/admin/quickbooks-changes` (20 as of 2026-12-03),
       `/admin/show-review` (47 ready).

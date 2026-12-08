@@ -250,6 +250,33 @@ Still blocked: the capacity calculation itself. Erply's bin records carry no
 dimension or weight-limit fields at all — only a bare `maximumAmount`, unset
 on all 518 bins — so bin sizes have nowhere to live in Erply.
 
+### Reps and their customers (2026-12-07 → 2026-12-08)
+
+- **Customer sales reps** (#384, migration 0101): each QuickBooks customer's
+  Rep code is read in; codes map to rep logins on `/admin/customer-reps`,
+  a rep set on the site wins; reps see My customers and each customer's
+  info and order history. Suggested login per code (#392, #401, #402) from
+  QuickBooks' own sales rep list (0108); reps can say which code is theirs
+  and the office approves (#405, 0109).
+- **Saved orders** (#385, 0102): save a cart with its whole form (units,
+  custom prices, notes, PO, tier) and resume it later, for customers, reps
+  and admin. Reps can start an order for a customer (#387).
+- **Reps suggest missing customer info** for the office (#388, 0103).
+- **QuickBooks invoice history** (#394, 0105, weekly, 12 months) behind
+  last invoice, Gone quiet 60/90 days (#397), the rep home summary and Call
+  next (#400), follow-up calls (#399, 0107) and Calls that worked (#403).
+- **Keeping the services small**: nightly clean-up (#395), database size vs
+  the Supabase free plan on `/admin/database` (#397, 0106), Vercel builds
+  production only with the build check in GitHub CI (#396).
+- **Background jobs panel** also checks backup completeness, the nightly
+  clean-up and the QuickBooks pulls (#405).
+- Photos: Add photo on every shot-list row (#393); a product hidden only for
+  a missing photo shows itself once it has one (#390, 0104).
+- Backups include this week's tables, with a test that fails when a new
+  table is on neither list (#389).
+- Browser e2e covers saved orders, rep customers (#391), Rep code answers
+  and calls (2026-12-08).
+
 ## Backlog items completed
 
 - ✅ **Admin auth hardening** — replaced `ADMIN_PASSWORD` cookie gate with Supabase role-based auth; per-staff email/password login, `app_metadata.role` gate in middleware
