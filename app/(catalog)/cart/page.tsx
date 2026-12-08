@@ -26,7 +26,7 @@ import { usePricesGated } from '@/lib/price-gate-context'
 import { usePriceAudience } from '@/lib/use-gated-prices'
 import type { CartItem, CheckoutContact } from '@/lib/types'
 import SavedOrderControls, { readWorkingOn, writeWorkingOn, type SavedMode, type WorkingOn } from '@/components/catalog/SavedOrderControls'
-import { LS_RESUME_KEY, type ResumePayload } from '@/lib/saved-orders'
+import { LS_NOTES_DRAFT_KEY, LS_RESUME_KEY, LS_START_FOR_KEY, type ResumePayload, type StartForPayload } from '@/lib/saved-orders'
 
 interface SavedContact {
   name: string
@@ -47,7 +47,7 @@ const LS_DRAFTS_KEY = 'lyu_drafts'
 // fields, written at submit time): this is a live draft of the order-specific
 // notes + ship-by date, saved on every keystroke so they survive the customer
 // navigating away to keep shopping and coming back before submitting.
-const LS_NOTES_DRAFT_KEY = 'lyu_order_notes_draft'
+// LS_NOTES_DRAFT_KEY lives in lib/saved-orders (a rep's "Start an order" clears it).
 
 export default function CartPage() {
   const { items, subtotalCents, count, setQty, setUnit, removeItem, clear, addItem, updatePrices, hydrated } = useCart()
@@ -82,10 +82,20 @@ export default function CartPage() {
   // Set when a saved order was just resumed, so the saved-address default
   // below doesn't overwrite the ship-to it brought back.
   const resumedRef = useRef(false)
+  // A rep started this order from one of their customers (LS_START_FOR_KEY).
+  const [startingFor, setStartingFor] = useState(false)
   const setWorkingOn = useCallback((w: WorkingOn | null) => {
     writeWorkingOn(w)
     setWorkingOnState(w)
-    if (!w) {
+    if (w) {
+      // Saved: from here the saved order carries the form (LS_RESUME_KEY).
+      try {
+        window.localStorage.removeItem(LS_START_FOR_KEY)
+      } catch {
+        /* localStorage unavailable */
+      }
+      setStartingFor(false)
+    } else {
       try {
         window.localStorage.removeItem(LS_RESUME_KEY)
       } catch {
@@ -495,8 +505,18 @@ export default function CartPage() {
               (r.skipped ? ` ${r.skipped} item${r.skipped === 1 ? ' is' : 's are'} no longer available and ${r.skipped === 1 ? 'was' : 'were'} left out.` : ''),
           )
         }
-      } else if (r) {
-        window.localStorage.removeItem(LS_RESUME_KEY)
+      } else {
+        if (r) window.localStorage.removeItem(LS_RESUME_KEY)
+        // A rep's "Start an order" for one of their customers: that
+        // customer's details replace the last-order prefill (and the rep's own
+        // saved address below).
+        const s = window.localStorage.getItem(LS_START_FOR_KEY)
+        const start = s ? (JSON.parse(s) as StartForPayload) : null
+        if (start?.contact) {
+          resumedRef.current = true
+          setStartingFor(true)
+          setContact((c) => ({ ...c, ...start.contact, name: start.contact.name ?? '', email: start.contact.email ?? '' }))
+        }
       }
     } catch {
       /* localStorage unavailable */
@@ -504,6 +524,15 @@ export default function CartPage() {
       setFormRestored(true)
     }
   }, [])
+  // Keep the started order's form as edited, until it's saved or placed.
+  useEffect(() => {
+    if (!formRestored || !startingFor || workingOn) return
+    try {
+      window.localStorage.setItem(LS_START_FOR_KEY, JSON.stringify({ contact } satisfies StartForPayload))
+    } catch {
+      /* localStorage unavailable */
+    }
+  }, [formRestored, startingFor, workingOn, contact])
   useEffect(() => {
     if (!formRestored || !workingOn) return
     try {
@@ -649,9 +678,11 @@ export default function CartPage() {
       }
       try {
         localStorage.removeItem(LS_NOTES_DRAFT_KEY)
+        localStorage.removeItem(LS_START_FOR_KEY)
       } catch {
         /* localStorage unavailable */
       }
+      setStartingFor(false)
       if (workingOn) {
         // The order is already in. This only stamps the saved order as
         // placed (hidden from the list); a failure is ignored and leaves it

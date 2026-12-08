@@ -215,6 +215,36 @@ export function payloadFromCart(
 export const LS_RESUME_KEY = 'lyu_resume_order'
 // Which saved order the cart is currently working on ({ id, label }).
 export const LS_WORKING_ON_KEY = 'lyu_working_on'
+// The cart's live notes / ship-by draft (app/(catalog)/cart/page.tsx).
+export const LS_NOTES_DRAFT_KEY = 'lyu_order_notes_draft'
+// A rep's "Start an order" on one of their customers (/rep/customers/[listId]):
+// the customer's contact details wait here until the cart's checkout form
+// takes them. Kept until the order is saved or placed, so leaving the cart to
+// keep shopping doesn't lose them.
+export const LS_START_FOR_KEY = 'lyu_start_order_for'
+export interface StartForPayload {
+  contact: Partial<CheckoutContact>
+}
+
+/** The checkout form a rep's new order for a customer starts with. */
+export function startForContact(c: { name: string; company: string; email: string; phone: string; rep: string }): StartForPayload {
+  return {
+    contact: {
+      name: c.name,
+      company: c.company,
+      email: c.email,
+      phone: c.phone,
+      placedByRep: c.rep,
+      shipAddress1: '',
+      shipAddress2: '',
+      shipCity: '',
+      shipState: '',
+      shipZip: '',
+      poNumber: '',
+      notes: '',
+    },
+  }
+}
 
 export interface ResumePayload {
   id: string
