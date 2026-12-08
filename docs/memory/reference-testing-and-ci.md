@@ -16,9 +16,13 @@ type: reference
 - **`E2E_LIVE=1 npm run test:e2e:browser`** (`scripts/e2e-browser.mjs`) is
   the real-Chrome live check: guest / customer / rep, saved orders (units,
   custom prices, resume in a fresh browser) and rep customers (Rep code,
-  Start an order, Suggest missing info), with axe scans. Point it at the
-  live site with `E2E_BASE_URL=https://lyusa.app`. It doesn't submit orders
-  (that emails the office) or visit admin pages (two-factor).
+  Start an order, Suggest missing info), Rep code answers (test-only E2E
+  codes, never a real one) and logging calls, with axe scans. Point it at
+  the live site with `E2E_BASE_URL=https://lyusa.app`. It doesn't submit
+  orders (that emails the office). Admin pages (dashboard tile, Approve /
+  Decline, Calls that worked) run only with `E2E_ADMIN_TOTP` set to the
+  dev server's `ADMIN_TOTP_SECRET`: start `next dev` with a throwaway one
+  (plus `TITAN_SMTP_HOST=127.0.0.1 TITAN_SMTP_PORT=9` so no email leaves).
 - **`scripts/e2e-live.mjs` (`E2E_LIVE=1 npm run test:e2e`)** runs against
   the **live** project. It needs `npx next dev -p 3456` running first. It
   creates `e2etest-*@example.com` users, exercises certificates, the address

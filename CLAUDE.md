@@ -13,8 +13,9 @@ quote-request ordering flow; admin keys approved orders into QuickBooks Desktop.
   typecheck + lint on every PR. `E2E_LIVE=1 npm run test:e2e` is the opt-in
   live check against the real Supabase project (needs a dev server on :3456).
   `E2E_LIVE=1 npm run test:e2e:browser` is its real-Chrome twin: signed-in
-  header/cart/sign-out, rep pages, saved orders, rep customers, and axe
-  scans of filled states.
+  header/cart/sign-out, rep pages, saved orders, rep customers, Rep code
+  answers and calls, and axe scans of filled states; admin pages too with
+  `E2E_ADMIN_TOTP` = the dev server's throwaway `ADMIN_TOTP_SECRET`.
   Add to these instead of writing throwaway check scripts.
 
 ## Never read these in full as text (generated/binary/large)
