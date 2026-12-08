@@ -10,6 +10,7 @@
 // One-way: nothing is written back to QuickBooks.
 
 import type { CodeEvidence } from '@/lib/rep-code-suggestions'
+import { readPages } from '@/lib/paged'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { from: (t: string) => any }
@@ -106,16 +107,9 @@ export function initialsSummary(customers: DirectoryCustomer[], initialsMap: Map
 
 const isMissing = (e: { code?: string } | null | undefined) => !!e && (e.code === 'PGRST205' || e.code === '42P01' || e.code === '42703' || e.code === 'PGRST204')
 
-async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { code?: string; message?: string } | null }>): Promise<{ rows: T[]; error: { code?: string; message?: string } | null }> {
-  const rows: T[] = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await page(from, from + 999)
-    if (error) return { rows, error }
-    rows.push(...(data ?? []))
-    if (!data || data.length < 1000) break
-  }
-  return { rows, error: null }
-}
+// Several 1,000-row pages per round trip (lib/paged.ts): the customer list is
+// ~5,000 rows, read on every My customers / gone-quiet / customer-reps view.
+const readAll = <T,>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { code?: string; message?: string } | null }>) => readPages<T>(page)
 
 type DirRow = { qb_customer_list_id: string; full_name: string; company_name: string | null; email: string | null; phone: string | null; sales_rep?: string | null }
 
@@ -129,17 +123,19 @@ export interface CustomerRepData {
 /** Every QuickBooks customer with its effective rep. Pages through the 1,000-row cap. */
 export async function loadCustomerReps(db: Db): Promise<CustomerRepData> {
   let migrationMissing = false
-  let dir = await readAll<DirRow>((a, b) => db.from('qb_customer_directory').select('qb_customer_list_id, full_name, company_name, email, phone, sales_rep').order('full_name').range(a, b))
+  let dir = await readAll<DirRow>((a, b) => db.from('qb_customer_directory').select('qb_customer_list_id, full_name, company_name, email, phone, sales_rep').order('full_name').order('qb_customer_list_id').range(a, b))
   if (dir.error && isMissing(dir.error)) {
     migrationMissing = true
-    dir = await readAll<DirRow>((a, b) => db.from('qb_customer_directory').select('qb_customer_list_id, full_name, company_name, email, phone').order('full_name').range(a, b))
+    dir = await readAll<DirRow>((a, b) => db.from('qb_customer_directory').select('qb_customer_list_id, full_name, company_name, email, phone').order('full_name').order('qb_customer_list_id').range(a, b))
   }
   if (dir.error) throw new Error(dir.error.message ?? 'could not read the QuickBooks customer list')
 
-  const map = await readAll<{ initials: string; rep_email: string }>((a, b) => db.from('qb_rep_map').select('initials, rep_email').range(a, b))
-  const asg = await readAll<{ qb_customer_list_id: string; rep_email: string }>((a, b) => db.from('customer_rep_assignments').select('qb_customer_list_id, rep_email').range(a, b))
+  const [map, asg, prof] = await Promise.all([
+    readAll<{ initials: string; rep_email: string }>((a, b) => db.from('qb_rep_map').select('initials, rep_email').order('initials').range(a, b)),
+    readAll<{ qb_customer_list_id: string; rep_email: string }>((a, b) => db.from('customer_rep_assignments').select('qb_customer_list_id, rep_email').order('qb_customer_list_id').range(a, b)),
+    readAll<{ email: string; assigned_rep_email?: string | null }>((a, b) => db.from('customers').select('email, assigned_rep_email').order('email').range(a, b)),
+  ])
   if (isMissing(map.error) || isMissing(asg.error)) migrationMissing = true
-  const prof = await readAll<{ email: string; assigned_rep_email?: string | null }>((a, b) => db.from('customers').select('email, assigned_rep_email').range(a, b))
 
   const ctx: RepContext = {
     assignments: new Map(asg.error ? [] : asg.rows.map((r) => [r.qb_customer_list_id, r.rep_email.toLowerCase()])),
