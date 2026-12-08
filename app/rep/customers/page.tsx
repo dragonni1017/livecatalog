@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase'
 import { filterCustomers, loadCustomerReps, REP_SOURCE_LABEL, type CustomerWithRep } from '@/lib/customer-reps'
 import { daysSince, loadActivity, matchesQuiet, money, parseQuiet, QUIET_FILTERS, shortDate, type CustomerActivity } from '@/lib/customer-activity'
 import { ago, loadLatestFollowups, OUTCOME_LABEL, type Followup } from '@/lib/followups'
+import { missingInfo } from '@/lib/customer-reps'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic'
 // With the invoice history (migration 0105, lib/customer-activity.ts) each
 // shows its last QuickBooks invoice, and "Gone quiet" lists who bought in the
 // last 12 months but not for 60/90+ days, biggest 12-month buyers first.
-export default async function RepCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; quiet?: string }> }) {
+export default async function RepCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; quiet?: string; missing?: string }> }) {
   const user = await getSessionUser()
   const me = (user?.email ?? '').trim().toLowerCase()
   const sp = await searchParams
@@ -37,14 +38,18 @@ export default async function RepCustomersPage({ searchParams }: { searchParams:
     }
   }
   const act = (c: CustomerWithRep): CustomerActivity | undefined => activity.byId.get(c.listId)
-  const shown = activity.ready && quiet ? mine.filter((c) => matchesQuiet(act(c), quiet)) : mine
+  // "Missing email or phone": where the Suggest missing info box is needed.
+  const onlyMissing = sp.missing === '1'
+  const missingCount = mine.filter((c) => missingInfo(c).length > 0).length
+  const shown = (activity.ready && quiet ? mine.filter((c) => matchesQuiet(act(c), quiet)) : mine).filter((c) => !onlyMissing || missingInfo(c).length > 0)
   if (activity.ready && (quiet === '60' || quiet === '90')) shown.sort((a, b) => (act(b)?.totalCents ?? 0) - (act(a)?.totalCents ?? 0))
-  const href = (over: { q?: string; quiet?: string }) => {
+  const href = (over: { q?: string; quiet?: string; missing?: boolean }) => {
     const p = new URLSearchParams()
     const qq = over.q ?? q
     const qt = over.quiet ?? quiet
     if (qq) p.set('q', qq)
     if (qt) p.set('quiet', qt)
+    if (over.missing ?? onlyMissing) p.set('missing', '1')
     const s = p.toString()
     return s ? `/rep/customers?${s}` : '/rep/customers'
   }
@@ -58,6 +63,7 @@ export default async function RepCustomersPage({ searchParams }: { searchParams:
 
         <form method="get" className="mt-5 flex items-end gap-2 text-sm" aria-label="Search my customers">
           {quiet && <input type="hidden" name="quiet" value={quiet} />}
+          {onlyMissing && <input type="hidden" name="missing" value="1" />}
           <div>
             <label htmlFor="rc-q" className="mb-1 block text-xs font-medium text-gray-700">Search</label>
             <input id="rc-q" name="q" defaultValue={q} placeholder="Name, email or phone" className="w-64 rounded-md border border-gray-300 bg-white px-3 py-1.5" />
@@ -81,12 +87,24 @@ export default async function RepCustomersPage({ searchParams }: { searchParams:
         ) : (
           <p className="mt-4 text-xs text-gray-600">Last-invoice dates and &quot;gone quiet&quot; appear once the office pulls invoice history from QuickBooks.</p>
         )}
+        {missingCount > 0 && (
+          <p className="mt-2 text-sm">
+            <Link
+              href={href({ missing: !onlyMissing })}
+              aria-current={onlyMissing ? 'true' : undefined}
+              className={`inline-block rounded-full border px-3 py-1 ${onlyMissing ? 'border-amber-700 bg-amber-700 text-white' : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'}`}
+            >
+              Missing email or phone ({missingCount.toLocaleString()})
+            </Link>
+            {onlyMissing && <span className="ml-2 text-xs text-gray-600">Open one and use Suggest missing info to send what you know to the office.</span>}
+          </p>
+        )}
 
         {failed ? (
           <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Couldn&apos;t load your customers. Please reload.</p>
         ) : shown.length === 0 ? (
           <p className="mt-4 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
-            {quiet && mine.length ? 'None of your customers match this filter.' : q ? 'No customers of yours match.' : 'No customers are assigned to you yet. Ask an admin to set you as the rep for your customers.'}
+            {(quiet || onlyMissing) && mine.length ? 'None of your customers match this filter.' : q ? 'No customers of yours match.' : 'No customers are assigned to you yet. Ask an admin to set you as the rep for your customers.'}
           </p>
         ) : (
           <>
@@ -102,6 +120,9 @@ export default async function RepCustomersPage({ searchParams }: { searchParams:
                     <Link href={`/rep/customers/${encodeURIComponent(c.listId)}`} className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3 hover:bg-gray-50">
                       <span className="min-w-0">
                         <span className="font-medium text-gray-900">{c.companyName || c.fullName}</span>
+                        {missingInfo(c).map((m) => (
+                          <span key={m} className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">No {m}</span>
+                        ))}
                         <span className="block text-xs text-gray-600">
                           {[c.email, c.phone].filter(Boolean).join(' · ') || 'No contact details'}
                           {c.source && ` · ${REP_SOURCE_LABEL[c.source]}`}

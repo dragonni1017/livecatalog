@@ -269,6 +269,20 @@ describe('rep pages', () => {
     const html = text(await RepCustomersPage({ searchParams: Promise.resolve({}) }))
     expect(html).toContain('Shop One Inc')
     expect(html).not.toContain('Bob Customer')
+    // Missing-info flags: '555-0101' has no area code.
+    expect(html).toContain('No phone')
+    expect(html).not.toContain('No email')
+    expect(html).toContain('Missing email or phone (1)')
+  })
+
+  it('"Missing email or phone" lists only customers lacking one', async () => {
+    state.user = { id: 'u-ann', email: ANN }
+    state.tables.qb_customer_directory.push(dir({ qb_customer_list_id: 'L5', full_name: 'Full Co', company_name: 'Full Co', email: 'full@example.com', phone: '(559) 010-0105', sales_rep: 'AN' }))
+    const all = text(await RepCustomersPage({ searchParams: Promise.resolve({}) }))
+    expect(all).toContain('Full Co')
+    const only = text(await RepCustomersPage({ searchParams: Promise.resolve({ missing: '1' }) }))
+    expect(only).toContain('Shop One Inc')
+    expect(only).not.toContain('Full Co')
   })
 
   it('with invoice history: last invoice per customer and the gone-quiet filters (migration 0105)', async () => {

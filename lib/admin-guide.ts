@@ -219,6 +219,7 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         what: 'Every QuickBooks customer and their sales rep, with counts of who has one and who doesn’t.',
         steps: [
           'Under “QuickBooks Rep field → rep account”, pick the rep account for each set of QuickBooks initials; their customers follow.',
+          'Each code shows who it is from QuickBooks’ sales rep list (refreshed weekly; Refresh names from QuickBooks to update now).',
           'Where the site has a good guess it shows “Suggested: … (why)” under the code: check it, then click Use (or Use all suggestions). Show-account codes (…SHO) get a suggestion once their main code is matched.',
           'To set a rep for particular customers, filter (No rep, a rep, or search), tick them, choose the rep and click Set rep.',
         ],

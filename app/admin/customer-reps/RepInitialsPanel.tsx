@@ -12,11 +12,20 @@ const loginName = (email: string) => email.split('@')[0]
 // (qb_rep_map, migration 0101). Saved on change. Unmapped codes may carry a
 // suggestion (lib/rep-code-suggestions.ts) with its reason; nothing is saved
 // until Use (or Use all) is clicked.
-export default function RepInitialsPanel({ summary, reps, suggestions = {} }: { summary: InitialsRow[]; reps: string[]; suggestions?: Record<string, RepSuggestion> }) {
+export default function RepInitialsPanel({ summary, reps, suggestions = {}, qbNames = {}, qbNamesPulledAt = null }: { summary: InitialsRow[]; reps: string[]; suggestions?: Record<string, RepSuggestion>; qbNames?: Record<string, { name: string | null; isActive: boolean | null }>; qbNamesPulledAt?: string | null }) {
   const router = useRouter()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
+  const [namesMsg, setNamesMsg] = useState<string | null>(null)
+
+  // QuickBooks' sales rep list (migration 0108): asks Web Connector to pull it now.
+  async function refreshNames() {
+    setNamesMsg(null)
+    const res = await fetch('/admin/api/qbwc/sales-rep-pull', { method: 'POST' }).catch(() => null)
+    const json = res ? await res.json().catch(() => ({})) : {}
+    setNamesMsg(res?.ok ? 'Requested: names update the next time Web Connector runs (up to 15 minutes).' : json.error ?? 'Could not request it.')
+  }
   const pending = summary.filter((s) => !s.repEmail && suggestions[s.initials])
   const pendingCustomers = pending.reduce((n, s) => n + s.customers, 0)
 
@@ -69,6 +78,15 @@ export default function RepInitialsPanel({ summary, reps, suggestions = {} }: { 
         QuickBooks stores each customer&apos;s rep as initials. Pick the rep account for each; their customers follow
         automatically (unless a rep is set for a customer below).
       </p>
+      <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-gray-600">
+        <span>
+          {qbNamesPulledAt
+            ? `Names come from QuickBooks' sales rep list (updated ${new Date(qbNamesPulledAt).toLocaleDateString('en-US')}, refreshed weekly).`
+            : "Names from QuickBooks' sales rep list appear after the next Web Connector run."}
+        </span>
+        <button type="button" onClick={refreshNames} className="font-medium text-red-700 underline hover:text-red-800">Refresh names from QuickBooks</button>
+        {namesMsg && <span role="status">{namesMsg}</span>}
+      </p>
       {pending.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900">
           <span>
@@ -98,6 +116,12 @@ export default function RepInitialsPanel({ summary, reps, suggestions = {} }: { 
                 <div className="flex items-center gap-2">
                   <label htmlFor={`map-${s.initials}`} className="w-28 shrink-0">
                     <span className="font-mono font-semibold text-gray-900">{s.initials}</span>
+                    {qbNames[s.initials]?.name && (
+                      <span className="block truncate text-xs text-gray-900" title={qbNames[s.initials]!.name!}>
+                        {qbNames[s.initials]!.name}
+                        {qbNames[s.initials]!.isActive === false && <span className="text-amber-800"> (inactive)</span>}
+                      </span>
+                    )}
                     <span className="block text-xs text-gray-600">{s.customers.toLocaleString()} customer{s.customers === 1 ? '' : 's'}</span>
                   </label>
                   <select

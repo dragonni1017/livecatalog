@@ -437,6 +437,48 @@ export function parseItemFullQueryRs(xml: string): ItemFullQueryResult {
   return { status, items, iteratorId, remainingCount }
 }
 
+// QuickBooks' sales rep list (migration 0108): every rep, active or not,
+// reading only the code, whether it's active, and the linked person's name.
+// One request, no iterator (a handful of reps). Element order is qbXML's:
+// ActiveStatus, then IncludeRetElement.
+export const SALES_REP_FIELDS = ['ListID', 'Initial', 'IsActive', 'SalesRepEntityRef'] as const
+export function buildSalesRepQueryRq(): string {
+  const include = SALES_REP_FIELDS.map((f) => `<IncludeRetElement>${f}</IncludeRetElement>`).join('')
+  return wrapQbxml(`<SalesRepQueryRq requestID="1"><ActiveStatus>All</ActiveStatus>${include}</SalesRepQueryRq>`)
+}
+
+export interface QbSalesRep {
+  listId?: string
+  /** The Rep code customers carry, as QuickBooks has it. */
+  initial: string
+  isActive?: boolean
+  /** Name of the person / employee the rep is linked to. */
+  name?: string
+}
+
+/** SalesRepQueryRs. statusCode 1 (none) is an empty success. Rows without a code are skipped. */
+export function parseSalesRepQueryRs(xml: string): { status: QbxmlStatus; reps: QbSalesRep[] } {
+  const rs = firstRsNode(xml, 'SalesRepQueryRs')
+  const raw = readStatus(rs)
+  const status = raw.code === 1 ? { ...raw, ok: true } : raw
+  if (!status.ok) return { status, reps: [] }
+  const rawRets = rs?.SalesRepRet
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rets: any[] = Array.isArray(rawRets) ? rawRets : rawRets ? [rawRets] : []
+  const reps: QbSalesRep[] = []
+  for (const r of rets) {
+    const initial = r?.Initial !== undefined && r?.Initial !== null ? String(r.Initial).trim() : ''
+    if (!initial) continue
+    reps.push({
+      listId: r.ListID ? String(r.ListID) : undefined,
+      initial,
+      isActive: r.IsActive === undefined ? undefined : String(r.IsActive) === 'true',
+      name: r.SalesRepEntityRef?.FullName ? String(r.SalesRepEntityRef.FullName).trim() || undefined : undefined,
+    })
+  }
+  return { status, reps }
+}
+
 export interface QbInvoiceHeader {
   txnId: string
   customerListId: string

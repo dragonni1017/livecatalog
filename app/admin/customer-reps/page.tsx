@@ -3,6 +3,7 @@ import { getAdminClient } from '@/lib/supabase'
 import { listActiveRepEmails } from '@/lib/reps'
 import { emailsOf, filterCustomers, initialsSummary, loadCodeEvidence, loadCustomerReps, REP_SOURCE_LABEL, type CustomerWithRep, type RepSource } from '@/lib/customer-reps'
 import { suggestReps } from '@/lib/rep-code-suggestions'
+import { loadQbRepNames } from '@/lib/qb-sales-reps'
 import RepInitialsPanel from './RepInitialsPanel'
 import CustomerRepTable, { type RepRow } from './CustomerRepTable'
 
@@ -27,7 +28,11 @@ export default async function CustomerRepsPage({ searchParams }: { searchParams:
   // Suggested rep for each unmapped QuickBooks Rep code (lib/rep-code-suggestions.ts).
   const summary = data ? initialsSummary(data.customers, data.ctx.initialsMap) : []
   const evidence = data ? await loadCodeEvidence(db, data.customers, data.ctx.profileRepByEmail, reps).catch(() => new Map()) : new Map()
-  const suggestions = Object.fromEntries(suggestReps({ codes: summary.map((s) => s.initials), mapped: data?.ctx.initialsMap ?? new Map(), reps, evidence }))
+  // Who each code is, from QuickBooks' sales rep list (migration 0108).
+  const qbReps = await loadQbRepNames(db)
+  const qbNames = new Map([...qbReps.byCode].map(([k, v]) => [k, v.name]))
+  const suggestions = Object.fromEntries(suggestReps({ codes: summary.map((s) => s.initials), mapped: data?.ctx.initialsMap ?? new Map(), reps, evidence, qbNames }))
+  const repNames = Object.fromEntries([...qbReps.byCode].map(([k, v]) => [k, v]))
   const filter = { rep: sp.rep ?? '', source: sp.source ?? '', q: sp.q ?? '' }
   const filtered = filterCustomers(all, filter)
   const page = Math.max(1, Number(sp.page) || 1)
@@ -95,7 +100,7 @@ export default async function CustomerRepsPage({ searchParams }: { searchParams:
             ))}
           </div>
 
-          {!data?.migrationMissing && data && <RepInitialsPanel summary={summary} reps={reps} suggestions={suggestions} />}
+          {!data?.migrationMissing && data && <RepInitialsPanel summary={summary} reps={reps} suggestions={suggestions} qbNames={repNames} qbNamesPulledAt={qbReps.pulledAt} />}
 
           <form method="get" className="mt-6 flex flex-wrap items-end gap-3 text-sm" aria-label="Filter customers">
             <div>
