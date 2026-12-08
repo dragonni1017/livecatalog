@@ -117,22 +117,22 @@ describe('storage and the weekly pull', () => {
 })
 
 describe('name matching for suggestions', () => {
-  const REPS = ['janetgarcia@ly-usa.com', 'johana@ly-usa.com', 'jackie@ly-usa.com', 'ruby@ly-usa.com', 'karina@ly-usa.com', 'claire@ly-usa.com', 'conglai@ly-usa.com']
+  const REPS = ['jamesgreer@example.com', 'jolene@example.com', 'jacqui@example.com', 'rosa@example.com', 'kendra@example.com', 'clara@example.com', 'colinlee@example.com']
   it('fits a person to a login', () => {
-    expect(nameFitsLogin('Janet Garcia', 'janetgarcia')).toBe(true)
-    expect(nameFitsLogin('Janet Garcia', 'jgarcia')).toBe(true)
-    expect(nameFitsLogin('Ruby Lee', 'ruby')).toBe(true)
-    expect(nameFitsLogin('Cong Lai', 'conglai')).toBe(true)
-    expect(nameFitsLogin('Laura Alvarez', 'karina')).toBe(false)
+    expect(nameFitsLogin('James Greer', 'jamesgreer')).toBe(true)
+    expect(nameFitsLogin('James Greer', 'jgreer')).toBe(true)
+    expect(nameFitsLogin('Rosa Lee', 'rosa')).toBe(true)
+    expect(nameFitsLogin('Colin Lee', 'colinlee')).toBe(true)
+    expect(nameFitsLogin('Laura Alvarez', 'kendra')).toBe(false)
     expect(nameFitsLogin('Jackie Chan', 'jackiechanson')).toBe(false)
   })
   it("QuickBooks' name decides: the one login it fits, or nothing", () => {
-    const qbNames = new Map<string, string | null>([['CL', 'Cong Lai'], ['KY', 'Karina Yu'], ['LA', 'Laura Alvarez'], ['JACKY', 'Jacky Wong']])
+    const qbNames = new Map<string, string | null>([['CL', 'Colin Lee'], ['KY', 'Kendra Young'], ['LA', 'Laura Alvarez'], ['JACKY', 'Jacky Wong']])
     const r = suggestReps({ codes: ['CL', 'KY', 'LA', 'JACKY', 'R'], mapped: new Map(), reps: REPS, evidence: new Map(), qbNames })
     expect(Object.fromEntries([...r].map(([k, v]) => [k, `${v.repEmail.split('@')[0]}: ${v.why}`]))).toEqual({
-      CL: 'conglai: QuickBooks says this is Cong Lai', // initials alone fit claire AND conglai
-      KY: 'karina: QuickBooks says this is Karina Yu', // initials alone fit nobody
-      R: 'ruby: initials fit the login name', // no QuickBooks name: the old rules
+      CL: 'colinlee: QuickBooks says this is Colin Lee', // initials alone fit clara AND colinlee
+      KY: 'kendra: QuickBooks says this is Kendra Young', // initials alone fit nobody
+      R: 'rosa: initials fit the login name', // no QuickBooks name: the old rules
       // LA: a name with no login -> no suggestion; JACKY: "Jacky" isn't a login either
     })
   })
@@ -179,7 +179,7 @@ describe('a Web Connector session pulls the rep list', () => {
   it('first poll asks for the list; the answer is stored and the pull is done', async () => {
     expect(unesc(await send())).toContain('<SalesRepQueryRq requestID="1">')
     expect(st.tables.qb_sessions[0].pending_request_kind).toBe('sales_rep_query')
-    await receive(rs(ret('LA', 'Laura Alvarez') + ret('KY', 'Karina Yu')))
+    await receive(rs(ret('LA', 'Laura Alvarez') + ret('KY', 'Kendra Young')))
     expect(st.tables.qb_sales_reps.map((r) => r.initial)).toEqual(['LA', 'KY'])
     expect(st.tables.qb_sales_rep_pull_state[0]).toMatchObject({ status: 'done' })
     expect(st.tables.qb_sessions[0].pending_request_kind).toBeNull()

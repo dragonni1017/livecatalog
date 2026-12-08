@@ -12,8 +12,8 @@
 //     there's a clear winner AND either the initials fit that rep or there's
 //     more than one record. If the initials fit a different rep: nothing.
 //  3. Initials: the code's letters fit exactly one rep's login name (first
-//     letter, then the rest in order: JG -> janetgarcia, JO -> johana; four or
-//     more letters read as a name: JACKY -> jackie). Two fits = no suggestion.
+//     letter, then the rest in order: JG -> jamesgreer, JO -> jolene; four or
+//     more letters read as a name: JACKY -> jacqui). Two fits = no suggestion.
 
 export interface RepSuggestion {
   repEmail: string
@@ -48,7 +48,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /**
  * Does a person's name (QuickBooks' sales rep list) fit this login name?
- * "Janet Garcia" fits janetgarcia, jgarcia, janet, janetg; "Ruby Lee" fits ruby.
+ * "James Greer" fits jamesgreer, jgreer, james, jamesg; "Rosa Lee" fits rosa.
  */
 const SHOW_WORDS = new Set(['show', 'shw'])
 const nameWords = (personName: string) => personName.toLowerCase().split(/[^a-z]+/).filter((w) => w && !SHOW_WORDS.has(w))
@@ -57,8 +57,8 @@ export function nameFitsLogin(personName: string, login: string): boolean {
   const words = nameWords(personName)
   if (!words.length || !login) return false
   const first = words[0]
-  // first name alone, any two of the words joined either way ("Janet Garcia
-  // Luna" -> janetgarcia, "LAI CONG" -> conglai), initial + another word, all of them.
+  // first name alone, any two of the words joined either way ("Ana Beth
+  // Cruz" -> anabeth, "LIM ANA" -> analim), initial + another word, all of them.
   const forms = new Set([first, words.join('')])
   for (let i = 0; i < words.length; i++) {
     for (let j = 0; j < words.length; j++) {
@@ -68,14 +68,14 @@ export function nameFitsLogin(personName: string, login: string): boolean {
       forms.add(words[i] + words[j][0])
     }
   }
-  // A one-word name ("janet show" -> janet) also fits a login that starts with it.
+  // A one-word name ("ana show" -> ana) also fits a login that starts with it.
   return forms.has(login) || (words.length === 1 && first.length >= 4 && login.startsWith(first))
 }
 
 /**
  * Same person? One name's words all appear in the other, in any order:
- * "Sibia" / "SIBIA SERVIN", "Cong Lai" / "LAI CONG", "janet show" / "Janet
- * Garcia Luna": yes. "Claire Lu" / "Claire M Martinsen": no.
+ * "Ana" / "ANA CRUZ", "Ana Lim" / "LIM ANA", "ana show" / "Ana Beth
+ * Cruz": yes. "Ana Cruz" / "Ana M Lopez": no.
  */
 export function samePerson(a: string, b: string): boolean {
   const x = new Set(nameWords(a)), y = new Set(nameWords(b))
@@ -114,7 +114,7 @@ export function suggestReps(input: {
       const byName = input.reps.filter((r) => nameFitsLogin(qbName, loginName(r)))
       if (byName.length === 1) {
         // Another QuickBooks rep with a different person's name fits the same
-        // login (two Claires, two Tonys): only one of them is that login.
+        // login (two people with the same first name): only one of them is that login.
         const others = [...(input.qbNames ?? [])]
           .filter(([c, n]) => c !== code && n && nameFitsLogin(n, loginName(byName[0])) && !samePerson(n, qbName))
           .map(([c, n]) => `${n} (${c})`)

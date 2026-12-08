@@ -9,8 +9,16 @@ type: reference
   per test. Nothing touches Supabase.
 - **`.github/workflows/ci.yml`** runs typecheck, `npm test` and `npm run lint`
   on every PR and on every push to `main`, with no secrets. Lint *errors*
-  fail it; warnings (unused vars in one-off `scripts/`) don't. `next build`
-  isn't run there, because Vercel previews build every PR.
+  fail it; warnings (unused vars in one-off `scripts/`) don't. Since #396
+  (2026-12-08) it also runs `next build` with placeholder Supabase values,
+  and Vercel no longer builds PR previews (see
+  [[reference-vercel-builds-usage-20261208]]).
+- **`E2E_LIVE=1 npm run test:e2e:browser`** (`scripts/e2e-browser.mjs`) is
+  the real-Chrome live check: guest / customer / rep, saved orders (units,
+  custom prices, resume in a fresh browser) and rep customers (Rep code,
+  Start an order, Suggest missing info), with axe scans. Point it at the
+  live site with `E2E_BASE_URL=https://lyusa.app`. It doesn't submit orders
+  (that emails the office) or visit admin pages (two-factor).
 - **`scripts/e2e-live.mjs` (`E2E_LIVE=1 npm run test:e2e`)** runs against
   the **live** project. It needs `npx next dev -p 3456` running first. It
   creates `e2etest-*@example.com` users, exercises certificates, the address
