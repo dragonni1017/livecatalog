@@ -246,6 +246,13 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         ],
         after: 'Reps see their own quiet customers under My customers, with the same Log a call on each customer page. Invoice history refreshes weekly from QuickBooks.',
       },
+      {
+        screen: 'Calls that worked',
+        href: '/admin/call-results',
+        what: 'For each follow-up call, whether the customer had a QuickBooks invoice within 30 days: totals, by who called, by how the call went, and the customers who ordered.',
+        steps: ['Pick the last 30 days, 90 days or year. Nothing else to do: it fills in as calls are logged and invoices are pulled.'],
+        after: 'A call younger than 30 days with no invoice yet counts as still waiting, not a miss. Invoices arrive with the weekly QuickBooks pull.',
+      },
     ],
   },
   {
