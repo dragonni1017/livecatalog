@@ -5,6 +5,8 @@
 // In order:
 //  1. A show-account code ("JGSHO", "ELSH") follows its base code ("JG", "EL")
 //     once that one is mapped.
+//  1b. QuickBooks' sales rep list names the person (migration 0108): the one
+//     login that fits the name. If it fits none or several, no suggestion.
 //  2. Evidence: website orders and profiles of customers with this code that
 //     a rep placed, owns or is assigned to. The rep with the most wins, if
 //     there's a clear winner AND either the initials fit that rep or there's
@@ -42,6 +44,18 @@ export function codeFitsName(code: string, name: string): boolean {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
+/**
+ * Does a person's name (QuickBooks' sales rep list) fit this login name?
+ * "Janet Garcia" fits janetgarcia, jgarcia, janet, janetg; "Ruby Lee" fits ruby.
+ */
+export function nameFitsLogin(personName: string, login: string): boolean {
+  const words = personName.toLowerCase().split(/[^a-z]+/).filter(Boolean)
+  if (!words.length || !login) return false
+  const first = words[0], last = words[words.length - 1]
+  const forms = new Set([first, first + last, first[0] + last, first + last[0], words.join('')])
+  return forms.has(login) || (first.length >= 3 && login.startsWith(first) && login.length <= first.length + last.length)
+}
+
 export function suggestReps(input: {
   codes: string[]
   /** Already mapped: code -> rep email. */
@@ -49,6 +63,8 @@ export function suggestReps(input: {
   /** Active rep logins (lowercased emails). */
   reps: string[]
   evidence: CodeEvidence
+  /** Code -> person's name from QuickBooks' sales rep list (migration 0108). */
+  qbNames?: Map<string, string | null>
 }): Map<string, RepSuggestion> {
   const out = new Map<string, RepSuggestion>()
   const active = new Set(input.reps)
@@ -59,6 +75,16 @@ export function suggestReps(input: {
     const baseRep = base !== code ? input.mapped.get(base) : undefined
     if (baseRep && active.has(baseRep)) {
       out.set(code, { repEmail: baseRep, why: `same rep as ${base}` })
+      continue
+    }
+
+    // QuickBooks says who the code is: that decides. A name that fits no
+    // login (someone who has left, or a house account) gets no suggestion;
+    // the name is on screen for a person to decide.
+    const qbName = input.qbNames?.get(code) ?? (base !== code ? input.qbNames?.get(base) : null) ?? null
+    if (qbName) {
+      const byName = input.reps.filter((r) => nameFitsLogin(qbName, loginName(r)))
+      if (byName.length === 1) out.set(code, { repEmail: byName[0], why: `QuickBooks says this is ${qbName}` })
       continue
     }
 

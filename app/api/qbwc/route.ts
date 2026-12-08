@@ -19,6 +19,7 @@ import {
   storeInvoicePage,
   updateInvoicePullState,
 } from '@/lib/qb-invoice-pull'
+import { autoRequestSalesRepPull, buildSalesRepPullRequest, getSalesRepPullState, storeSalesReps, updateSalesRepPullState } from '@/lib/qb-sales-reps'
 import {
   buildCustomerAddRq,
   buildCustomerFullQueryRq,
@@ -34,6 +35,7 @@ import {
   parseCustomerQueryRs,
   parseItemAddRs,
   parseInvoicePullRs,
+  parseSalesRepQueryRs,
   parseItemFullQueryRs,
   parseItemQueryRs,
   parseSalesOrderAddRs,
@@ -163,6 +165,8 @@ type PendingRequestKind =
   | 'item_full_query'
   // And for invoice history (lib/qb-invoice-pull.ts, migration 0105).
   | 'invoice_query'
+  // QuickBooks' sales rep list, one request (lib/qb-sales-reps.ts, migration 0108).
+  | 'sales_rep_query'
 
 interface QbSession {
   ticket: string
@@ -439,6 +443,8 @@ async function handleSendRequestXML(db: Db, params: any): Promise<string> {
       return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildItemPullRequest(pull)))
     }
     await clearPending(db, ticket)
+  } else if (session.pending_request_kind === 'sales_rep_query') {
+    await clearPending(db, ticket)
   } else if (session.pending_request_kind === 'invoice_query') {
     const pull = await getInvoicePullState(db)
     if (pull && pull.status === 'in_progress') {
@@ -455,6 +461,15 @@ async function handleSendRequestXML(db: Db, params: any): Promise<string> {
       if (pull.status === 'requested') await updateCustomerPullState(db, { status: 'in_progress' })
       await setPending(db, ticket, 'customer_full_query', null, null)
       return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildCustomerPullRequest(pull)))
+    }
+    // Who each Rep code is (QuickBooks' sales rep list): first time, then
+    // weekly, or from /admin/customer-reps. One request.
+    await autoRequestSalesRepPull(db)
+    const repPull = await getSalesRepPullState(db)
+    if (repPull && (repPull.status === 'requested' || repPull.status === 'in_progress')) {
+      await updateSalesRepPullState(db, { status: 'in_progress' })
+      await setPending(db, ticket, 'sales_rep_query', null, null)
+      return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildSalesRepPullRequest()))
     }
     // Invoice history ("customers gone quiet"): requested from
     // /admin/quickbooks/customers, or by itself once a week.
@@ -824,6 +839,14 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
           completed_at: new Date().toISOString(),
         })
       }
+    }
+  } else if (session?.pending_request_kind === 'sales_rep_query') {
+    const result = parseSalesRepQueryRs(responseXml)
+    if (!result.status.ok) {
+      await updateSalesRepPullState(db, { status: 'error', error_message: result.status.message || 'Sales rep pull failed' })
+    } else {
+      const storeFailed = await storeSalesReps(db, result.reps)
+      await updateSalesRepPullState(db, storeFailed ? { status: 'error', error_message: storeFailed } : { status: 'done', completed_at: new Date().toISOString() })
     }
   } else if (session?.pending_request_kind === 'invoice_query') {
     const result = parseInvoicePullRs(responseXml)

@@ -51,6 +51,14 @@ export function emailsOf(raw: string | null | undefined): string[] {
     .filter((e) => EMAIL_RE.test(e))
 }
 
+/** What QuickBooks lacks for a customer: no usable email, no phone with an area code. */
+export function missingInfo(c: Pick<DirectoryCustomer, 'email' | 'phone'>): ('email' | 'phone')[] {
+  const out: ('email' | 'phone')[] = []
+  if (emailsOf(c.email).length === 0) out.push('email')
+  if ((c.phone ?? '').replace(/\D/g, '').length < 10) out.push('phone')
+  return out
+}
+
 export const initialsKey = (s: string | null | undefined) => (s ?? '').trim().toUpperCase()
 
 export function effectiveRep(c: DirectoryCustomer, ctx: RepContext): { email: string; source: RepSource } | null {

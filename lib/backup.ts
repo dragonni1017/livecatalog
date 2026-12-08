@@ -88,6 +88,8 @@ export const NOT_BACKED_UP: Record<string, string> = {
   qb_item_directory: 'rebuilt by the QuickBooks item pull',
   qb_invoices: 'rebuilt by the QuickBooks invoice pull',
   qb_invoice_pull_state: 'pull progress',
+  qb_sales_reps: 'rebuilt by the QuickBooks sales rep pull',
+  qb_sales_rep_pull_state: 'pull progress',
   qb_customer_pull_state: 'pull progress',
   qb_item_pull_state: 'pull progress',
   qb_sessions: 'Web Connector sessions',
