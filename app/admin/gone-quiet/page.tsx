@@ -3,6 +3,8 @@ import { getAdminClient } from '@/lib/supabase'
 import { loadCustomerReps } from '@/lib/customer-reps'
 import { loadActivity, money, shortDate } from '@/lib/customer-activity'
 import { NO_CODE, parseDays, quietByCode, quietRows } from '@/lib/gone-quiet'
+import { ago, calledWithin, loadLatestFollowups, OUTCOME_LABEL, RECENT_DAYS } from '@/lib/followups'
+import LogCall from '@/components/LogCall'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +14,7 @@ const PAGE = 100
 // 12 months, no QuickBooks invoice for 60+ / 90+ days. By QuickBooks Rep code,
 // so it works before codes are matched to reps; each code shows who its
 // customers go to now. CSV download for follow-up calls.
-export default async function GoneQuietPage({ searchParams }: { searchParams: Promise<{ days?: string; code?: string; q?: string; page?: string }> }) {
+export default async function GoneQuietPage({ searchParams }: { searchParams: Promise<{ days?: string; code?: string; q?: string; page?: string; contacted?: string }> }) {
   const sp = await searchParams
   const days = parseDays(sp.days)
   const code = sp.code ?? ''
@@ -30,14 +32,19 @@ export default async function GoneQuietPage({ searchParams }: { searchParams: Pr
   }
   const customers = data?.customers ?? []
   const codes = activity.ready ? quietByCode(customers, activity.byId, days) : []
-  const rows = activity.ready ? quietRows(customers, activity.byId, { days, code: code || undefined, q }) : []
+  const allRows = activity.ready ? quietRows(customers, activity.byId, { days, code: code || undefined, q }) : []
+  // Follow-up calls (migration 0107): last contact per customer, and leave out
+  // anyone called in the last RECENT_DAYS when asked.
+  const hideCalled = sp.contacted === 'hide'
+  const calls = await loadLatestFollowups(db, allRows.map((r) => r.listId))
+  const rows = hideCalled ? allRows.filter((r) => !calledWithin(calls.byId.get(r.listId), RECENT_DAYS)) : allRows
   const page = Math.max(1, Number(sp.page) || 1)
   const pages = Math.max(1, Math.ceil(rows.length / PAGE))
   const shown = rows.slice((page - 1) * PAGE, page * PAGE)
   const totalQuiet = codes.reduce((s, c) => s + c.quiet, 0)
   const totalCents = codes.reduce((s, c) => s + c.quietCents, 0)
   const qs = (over: Record<string, string>) => {
-    const p = new URLSearchParams({ days: String(days), code, q, ...over })
+    const p = new URLSearchParams({ days: String(days), code, q, contacted: hideCalled ? 'hide' : '', ...over })
     for (const [k, v] of [...p]) if (!v || (k === 'days' && v === '60') || (k === 'page' && v === '1')) p.delete(k)
     const s = p.toString()
     return s ? `?${s}` : ''
@@ -65,6 +72,11 @@ export default async function GoneQuietPage({ searchParams }: { searchParams: Pr
             <nav aria-label="Days without an invoice" className="mt-5 flex flex-wrap items-center gap-2 text-sm">
               <Link href={`/admin/gone-quiet${qs({ days: '60', page: '1' })}`} aria-current={days === 60 ? 'page' : undefined} className={chip(days === 60)}>60+ days</Link>
               <Link href={`/admin/gone-quiet${qs({ days: '90', page: '1' })}`} aria-current={days === 90 ? 'page' : undefined} className={chip(days === 90)}>90+ days</Link>
+              {calls.available && (
+                <Link href={`/admin/gone-quiet${qs({ contacted: hideCalled ? '' : 'hide', page: '1' })}`} aria-current={hideCalled ? 'true' : undefined} className={chip(hideCalled)}>
+                  Not called in {RECENT_DAYS} days
+                </Link>
+              )}
               <span className="ml-2 text-gray-700">{totalQuiet.toLocaleString()} customers · bought {money(totalCents)} in 12 months</span>
             </nav>
 
@@ -132,6 +144,7 @@ export default async function GoneQuietPage({ searchParams }: { searchParams: Pr
                         <th className="px-3 py-2 text-right">Invoices</th>
                         <th className="px-3 py-2 text-right">Bought (12 mo)</th>
                         <th className="px-3 py-2">Contact</th>
+                        {calls.available && <th className="px-3 py-2">Last call</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
@@ -143,6 +156,17 @@ export default async function GoneQuietPage({ searchParams }: { searchParams: Pr
                           <td className="px-3 py-2 text-right tabular-nums text-gray-700">{r.count}</td>
                           <td className="px-3 py-2 text-right tabular-nums font-medium text-gray-900">{money(r.totalCents)}</td>
                           <td className="px-3 py-2 text-xs text-gray-700">{[r.phone, r.email].filter(Boolean).join(' · ') || <span className="text-amber-800">no contact details</span>}</td>
+                          {calls.available && (
+                            <td className="min-w-48 px-3 py-2 align-top text-xs text-gray-700">
+                              {(() => {
+                                const f = calls.byId.get(r.listId)
+                                return f ? (
+                                  <p className="mb-1"><span className="font-medium text-gray-900">{OUTCOME_LABEL[f.outcome]}</span> · {ago(f.logged_at)} · {f.logged_by.split('@')[0]}{f.note ? <span className="block text-gray-600">{f.note}</span> : null}</p>
+                                ) : null
+                              })()}
+                              <LogCall endpoint="/admin/api/followups" listId={r.listId} customerLabel={r.name} />
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>

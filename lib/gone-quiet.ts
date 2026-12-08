@@ -75,14 +75,18 @@ export function quietByCode(customers: CustomerWithRep[], activity: Map<string, 
     .sort((x, y) => y.quietCents - x.quietCents || y.quiet - x.quiet)
 }
 
-/** CSV for Excel: commas quoted, leading = + - @ defused. */
-export function quietCsv(rows: QuietRow[]): string {
+/** CSV for Excel: commas quoted, leading = + - @ defused. `lastCall` adds the latest follow-up call per customer. */
+export function quietCsv(rows: QuietRow[], lastCall?: (listId: string) => { date: string; outcome: string; by: string; note: string } | null): string {
   const esc = (v: unknown) => {
     const s = String(v ?? '')
     const safe = /^[=+\-@]/.test(s) ? `'${s}` : s
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
   }
-  const head = ['Customer', 'Rep code (QuickBooks)', 'Rep', 'Last invoice', 'Days since', 'Invoices (12 mo)', 'Bought (12 mo)', 'Email', 'Phone', 'QuickBooks ListID']
-  const lines = rows.map((r) => [r.name, r.code, r.rep ?? '', r.last, r.days, r.count, (r.totalCents / 100).toFixed(2), r.email ?? '', r.phone ?? '', r.listId].map(esc).join(','))
+  const head = ['Customer', 'Rep code (QuickBooks)', 'Rep', 'Last invoice', 'Days since', 'Invoices (12 mo)', 'Bought (12 mo)', 'Email', 'Phone', 'QuickBooks ListID', ...(lastCall ? ['Last call', 'Call outcome', 'Called by', 'Call note'] : [])]
+  const lines = rows.map((r) => {
+    const call = lastCall?.(r.listId)
+    const extra = lastCall ? [call?.date ?? '', call?.outcome ?? '', call?.by ?? '', call?.note ?? ''] : []
+    return [r.name, r.code, r.rep ?? '', r.last, r.days, r.count, (r.totalCents / 100).toFixed(2), r.email ?? '', r.phone ?? '', r.listId, ...extra].map(esc).join(',')
+  })
   return [head.join(','), ...lines].join('\r\n') + '\r\n'
 }

@@ -36,6 +36,7 @@ const { default: CustomerRepTable } = await import('../app/admin/customer-reps/C
 const { default: RepInitialsPanel } = await import('../app/admin/customer-reps/RepInitialsPanel')
 const { default: SuggestionsTable } = await import('../app/admin/customer-info/SuggestionsTable')
 const { default: SuggestCustomerInfo } = await import('../components/rep/SuggestCustomerInfo')
+const { default: LogCall } = await import('../components/LogCall')
 
 const categories = [{ id: 'c1', name: 'Toys', slug: 'toys' }, { id: 'c2', name: 'Party', slug: 'party' }]
 const now = '2026-12-04T00:00:00Z'
@@ -148,6 +149,8 @@ const cases: [string, ComponentType<never>, Record<string, unknown>, RegExp?][] 
     }],
   }],
   ['SuggestCustomerInfo', SuggestCustomerInfo as ComponentType<never>, { listId: '80000001-1', current: { email: null, phone: '555-0100', company: null } }],
+  // Follow-up calls (migration 0107), open so its fields are checked.
+  ['LogCall', LogCall as ComponentType<never>, { endpoint: '/admin/api/followups', listId: '80000001-1', customerLabel: 'Shop', startOpen: true }],
 ]
 
 beforeEach(() => {

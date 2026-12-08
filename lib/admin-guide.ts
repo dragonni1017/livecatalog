@@ -219,6 +219,7 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         what: 'Every QuickBooks customer and their sales rep, with counts of who has one and who doesn’t.',
         steps: [
           'Under “QuickBooks Rep field → rep account”, pick the rep account for each set of QuickBooks initials; their customers follow.',
+          'Where the site has a good guess it shows “Suggested: … (why)” under the code: check it, then click Use (or Use all suggestions). Show-account codes (…SHO) get a suggestion once their main code is matched.',
           'To set a rep for particular customers, filter (No rep, a rep, or search), tick them, choose the rep and click Set rep.',
         ],
         after: 'A rep set here wins over QuickBooks’ Rep field and isn’t written to QuickBooks. Reps see their customers under My customers on their rep page.',
@@ -233,6 +234,16 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
           'After the next customer pull, “Mark the … already in QuickBooks done” closes any you missed.',
         ],
         after: 'Nothing here changes QuickBooks by itself. Reps see “Added to QuickBooks” on their customer page.',
+      },
+      {
+        screen: 'Customers gone quiet',
+        href: '/admin/gone-quiet',
+        what: 'Customers who bought in the last 12 months but have had no QuickBooks invoice for 60+ (or 90+) days, biggest buyers first, by QuickBooks Rep code. Works before codes are matched to reps.',
+        steps: [
+          'Click a Rep code to see its customers, or search by name, email or phone. Download (CSV) gives the same list for a calling sheet.',
+          'After each call, click Log a call, pick how it went, add a note, and Save. “Not called in 14 days” then leaves out anyone called recently.',
+        ],
+        after: 'Reps see their own quiet customers under My customers, with the same Log a call on each customer page. Invoice history refreshes weekly from QuickBooks.',
       },
     ],
   },
@@ -309,6 +320,23 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         ],
       },
       {
+        screen: 'Invoice history',
+        href: '/admin/quickbooks/customers',
+        what: 'The last 12 months of QuickBooks invoices (date, customer and subtotal only), behind “last invoice” and Customers gone quiet.',
+        steps: [
+          'Nothing to do: it re-pulls itself weekly when Web Connector runs.',
+          'To refresh now, click Pull invoice history and let Web Connector run (it shows progress).',
+        ],
+        after: 'Invoices older than 12 months, or voided in QuickBooks, drop off at the next pull.',
+      },
+      {
+        screen: 'Database size',
+        href: '/admin/database',
+        what: 'How full the database is against the Supabase plan (500 MB on the free plan), its largest tables, and what is cleared every night.',
+        steps: ['Nothing to do day to day: the dashboard shows “Database nearly full” from 80%.'],
+        after: 'Each night, after a good backup, old Web Connector visits (30 days), page views and searches (6 months) and change history (1 year) are deleted; hide decisions are kept.',
+      },
+      {
         screen: 'Zero-result searches',
         href: '/admin/zero-results',
         what: 'What customers searched for and found nothing. A search synonym makes such a word also find products the catalog calls something else (“balloon” → balloons, a misspelling → the right word).',
@@ -335,10 +363,10 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         href: '/admin/photo-shot-list',
         what: 'In-stock products that need a photo, most worth shooting first (holiday items, then what customers search for).',
         steps: [
-          'Print the list (the top 50 by default), photograph the products, and name each photo by its SKU (SKU, SKU-2 …).',
-          'Drop the photos on Cleanup → Needs photo. Hidden products then get a Show button right there.',
+          'Print the list (the top 50 by default) and photograph the products.',
+          'Click Add photo on a product’s row (from a phone it can open the camera; pick several for extra views). Or name photos by SKU (SKU, SKU-2 …) and drop a whole folder on Cleanup → Needs photo.',
         ],
-        after: 'Each product leaves the shot list once its photo is in.',
+        after: 'A priced product that was hidden only for want of a photo goes on the storefront as soon as its photo is saved; the row says so. Anything hidden on purpose stays hidden, with a Show button.',
       },
     ],
   },
