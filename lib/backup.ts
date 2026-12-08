@@ -35,6 +35,15 @@ export const BACKUP_TABLES: BackupTable[] = [
   { table: 'back_in_stock_requests', key: ['id'] },
   { table: 'erply_customers', key: ['customer_id'] },
   { table: 'customer_sync_skips', key: ['email'] },
+  { table: 'order_guides', key: ['id'] },
+  { table: 'order_guide_items', key: ['id'] },
+  { table: 'saved_orders', key: ['id'] },
+  { table: 'saved_order_items', key: ['id'] },
+  { table: 'qb_sync_queue', key: ['id'] },
+  // Sales reps: who each customer belongs to, and what reps sent the office
+  { table: 'qb_rep_map', key: ['initials'] },
+  { table: 'customer_rep_assignments', key: ['qb_customer_list_id'] },
+  { table: 'customer_info_suggestions', key: ['id'] },
   // Catalog and pricing
   { table: 'products', key: ['id'] },
   { table: 'categories', key: ['id'] },
@@ -45,6 +54,9 @@ export const BACKUP_TABLES: BackupTable[] = [
   { table: 'promotions', key: ['id'] },
   { table: 'display_settings', key: ['id'] },
   { table: 'sales_tax_states', key: ['state'] },
+  { table: 'search_synonyms', key: ['id'] },
+  { table: 'alert_settings', key: ['id'] },
+  { table: 'lyusa_submissions', key: ['sku', 'batch'] },
   // Review queues (decisions in progress)
   { table: 'case_count_review_items', key: ['id'] },
   { table: 'name_review_items', key: ['id'] },
@@ -65,6 +77,30 @@ export const BACKUP_TABLES: BackupTable[] = [
   // History: the last 30 days is enough to see what a bad change did
   { table: 'audit_log', key: ['id'], days: 30 },
 ]
+
+// Tables deliberately NOT backed up: rebuilt from QuickBooks / Erply, run
+// logs, or short-lived. tests/backup.test.ts fails when a migration creates a
+// table that is in neither list, so a new table can't be missed silently
+// (8 were, 2026-12-08).
+export const NOT_BACKED_UP: Record<string, string> = {
+  qb_customer_directory: 'rebuilt by the QuickBooks customer pull',
+  qb_item_directory: 'rebuilt by the QuickBooks item pull',
+  qb_customer_pull_state: 'pull progress',
+  qb_item_pull_state: 'pull progress',
+  qb_sessions: 'Web Connector sessions',
+  erply_sync_state: 'sync cursor',
+  sync_runs: 'run log',
+  import_runs: 'run log',
+  job_runs: 'run log',
+  job_locks: 'locks',
+  woo_visibility_runs: 'run log',
+  waiting_snapshots: 'rebuilt daily',
+  email_log: 'log',
+  error_log: 'log',
+  analytics_events: 'page analytics, large',
+  cart_sessions: 'short-lived carts',
+  rate_limit_hits: 'short-lived counters',
+}
 
 export interface TableResult {
   table: string

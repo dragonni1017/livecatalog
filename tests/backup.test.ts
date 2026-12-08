@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gunzipSync } from 'zlib'
 import { NextRequest } from 'next/server'
-import { backupsToPrune, dateFolder, readAllRows, runBackup, BackupBucketMissing, type BackupTable } from '@/lib/backup'
+import fs from 'fs'
+import path from 'path'
+import { backupsToPrune, dateFolder, readAllRows, runBackup, BackupBucketMissing, BACKUP_TABLES, NOT_BACKED_UP, type BackupTable } from '@/lib/backup'
 import { planRestore } from '@/lib/backup-restore'
 
 // A fake Supabase client: tables are arrays served in pages; storage records
@@ -161,5 +163,45 @@ describe('planRestore', () => {
     const p = planRestore([{ product_id: 'p', category_id: 'c1' }], [{ product_id: 'p', category_id: 'c2' }], ['product_id', 'category_id'])
     expect(p.insert).toHaveLength(1)
     expect(p.liveOnly).toBe(1)
+  })
+})
+
+describe('every table is either backed up or deliberately not', () => {
+  // Tables the migrations create (comments stripped), minus ones they drop.
+  function migrationTables(): Set<string> {
+    const dir = path.join(process.cwd(), 'supabase', 'migrations')
+    const created = new Set<string>()
+    const dropped = new Set<string>()
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) {
+      const sql = fs.readFileSync(path.join(dir, f), 'utf8').split(/\r?\n/).map((l) => l.replace(/--.*$/, '')).join('\n')
+      for (const m of sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/gi)) { created.add(m[1].toLowerCase()); dropped.delete(m[1].toLowerCase()) }
+      for (const m of sql.matchAll(/drop\s+table\s+(?:if\s+exists\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/gi)) dropped.add(m[1].toLowerCase())
+    }
+    for (const t of dropped) created.delete(t)
+    return created
+  }
+
+  it('no table from supabase/migrations is missing from both lists', () => {
+    const listed = new Set([...BACKUP_TABLES.map((t) => t.table), ...Object.keys(NOT_BACKED_UP)])
+    const tables = migrationTables()
+    expect(tables.size).toBeGreaterThan(50) // the scan really found the migrations
+    expect([...tables].filter((t) => !listed.has(t)).sort()).toEqual([])
+    // ...and every name in the lists is a real table (catches typos). products
+    // and categories predate supabase/migrations, so no migration creates them.
+    const base = new Set(['products', 'categories'])
+    expect([...listed].filter((t) => !tables.has(t) && !base.has(t)).sort()).toEqual([])
+  })
+
+  it('no table is in both lists, and none is listed twice', () => {
+    const names = BACKUP_TABLES.map((t) => t.table)
+    expect(names.filter((t) => t in NOT_BACKED_UP)).toEqual([])
+    expect(names.length).toBe(new Set(names).size)
+  })
+
+  it('covers the tables people type into this week (2026-12-08 gap)', () => {
+    const names = new Set(BACKUP_TABLES.map((t) => t.table))
+    for (const t of ['saved_orders', 'saved_order_items', 'qb_rep_map', 'customer_rep_assignments', 'customer_info_suggestions', 'order_guides', 'order_guide_items', 'search_synonyms']) {
+      expect(names.has(t), t).toBe(true)
+    }
   })
 })
