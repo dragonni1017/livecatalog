@@ -2,8 +2,13 @@
 // (migration 0105, qb_invoices: the last 12 months of invoice headers). Used
 // by /rep/customers ("gone quiet") and the rep's customer page.
 
+import { readPages } from '@/lib/paged'
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { from: (t: string) => any }
+
+/** Above this many customers, read every invoice instead of querying by id. */
+export const BULK_IDS = 600
 
 export interface CustomerActivity {
   /** yyyy-mm-dd of the newest invoice in the window. */
@@ -59,20 +64,28 @@ export async function loadActivity(db: Db, listIds: string[]): Promise<{ ready: 
   const { data: state, error } = await db.from('qb_invoice_pull_state').select('completed_at').eq('id', 1).maybeSingle()
   const pulledAt: string | null = state?.completed_at ?? null
   if (error || !pulledAt) return { ready: false, byId: new Map(), pulledAt: null }
-  const rows: { customer_list_id: string; txn_date: string; subtotal_cents: number | null }[] = []
+  type Inv = { customer_list_id: string; txn_date: string; subtotal_cents: number | null }
   const ids = [...new Set(listIds)]
-  for (let i = 0; i < ids.length; i += 200) {
-    for (let from = 0; ; from += 1000) {
-      const { data, error: e } = await db
-        .from('qb_invoices')
-        .select('customer_list_id, txn_date, subtotal_cents')
-        .in('customer_list_id', ids.slice(i, i + 200))
-        .order('txn_id')
-        .range(from, from + 999)
-      if (e) throw new Error(e.message)
-      rows.push(...(data ?? []))
-      if ((data ?? []).length < 1000) break
-    }
+  const cols = 'customer_list_id, txn_date, subtotal_cents'
+  let rows: Inv[]
+  if (ids.length > BULK_IDS) {
+    // Most of the customer list (the office pages): every invoice in a few
+    // parallel pages is far quicker than dozens of id-list queries, then keep
+    // the ones asked for.
+    const r = await readPages<Inv>((a, b) => db.from('qb_invoices').select(cols).order('txn_id').range(a, b))
+    if (r.error) throw new Error(r.error.message)
+    const want = new Set(ids)
+    rows = r.rows.filter((x) => want.has(x.customer_list_id))
+  } else {
+    // A rep's own customers: id-list queries of 200, side by side.
+    const parts = await Promise.all(
+      Array.from({ length: Math.ceil(ids.length / 200) }, (_, i) =>
+        readPages<Inv>((a, b) => db.from('qb_invoices').select(cols).in('customer_list_id', ids.slice(i * 200, i * 200 + 200)).order('txn_id').range(a, b), 1),
+      ),
+    )
+    const failed = parts.find((p) => p.error)
+    if (failed?.error) throw new Error(failed.error.message)
+    rows = parts.flatMap((p) => p.rows)
   }
   return { ready: true, byId: foldInvoices(rows), pulledAt }
 }

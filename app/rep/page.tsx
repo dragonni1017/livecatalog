@@ -4,6 +4,8 @@ import { getAdminClient } from '@/lib/supabase'
 import { formatTierRule } from '@/lib/order-rules'
 import { caseMultiplierOf } from '@/lib/customer-pricing'
 import SignOutButton from '@/components/rep/SignOutButton'
+import { loadRepSummary, type RepSummary } from '@/lib/rep-summary'
+import { money, shortDate } from '@/lib/customer-activity'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +21,17 @@ export default async function RepHomePage() {
     .from('price_tiers')
     .select('code, label, discount_percent, case_multiplier, active')
     .order('display_order')
+  // The rep's own week at a glance (lib/rep-summary.ts). Left out if it can't load.
+  const me = (user?.email ?? '').trim().toLowerCase()
+  let summary: RepSummary | null = null
+  if (me && user?.id) {
+    try {
+      summary = await loadRepSummary(db, me, user.id)
+    } catch (err) {
+      console.error('[rep] summary:', err instanceof Error ? err.message : err)
+    }
+  }
+  const tile = 'block rounded-xl border border-gray-200 bg-white p-4 hover:border-red-300 hover:bg-red-50/40'
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -74,6 +87,49 @@ export default async function RepHomePage() {
             <SignOutButton />
           </div>
         </div>
+
+        {summary && (
+          <section aria-labelledby="week-h" className="mb-8">
+            <h2 id="week-h" className="mb-3 text-base font-semibold text-gray-900">Your customers</h2>
+            {summary.customers === 0 ? (
+              <p className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-700">
+                No customers are assigned to you yet. Ask the office to match your QuickBooks Rep code to your account on Customer sales reps.
+              </p>
+            ) : (
+              <>
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <li><Link href="/rep/customers" className={tile}><span className="block text-2xl font-bold text-gray-900">{summary.customers.toLocaleString()}</span><span className="text-sm text-gray-600">My customers</span></Link></li>
+                  {summary.quiet && (
+                    <li><Link href="/rep/customers?quiet=60" className={tile}><span className="block text-2xl font-bold text-gray-900">{summary.quiet.q60.toLocaleString()}</span><span className="text-sm text-gray-600">Gone quiet 60+ days ({summary.quiet.q90} for 90+) · bought {money(summary.quiet.cents60)}</span></Link></li>
+                  )}
+                  {summary.callsThisWeek !== null && (
+                    <li className="rounded-xl border border-gray-200 bg-white p-4"><span className="block text-2xl font-bold text-gray-900">{summary.callsThisWeek}</span><span className="text-sm text-gray-600">Calls logged this week</span></li>
+                  )}
+                  {summary.savedOrders !== null && (
+                    <li><Link href="/saved-orders" className={tile}><span className="block text-2xl font-bold text-gray-900">{summary.savedOrders}</span><span className="text-sm text-gray-600">Open saved orders</span></Link></li>
+                  )}
+                  {summary.suggestionsWaiting !== null && (
+                    <li className="rounded-xl border border-gray-200 bg-white p-4"><span className="block text-2xl font-bold text-gray-900">{summary.suggestionsWaiting}</span><span className="text-sm text-gray-600">Info suggestions waiting on the office</span></li>
+                  )}
+                </ul>
+                {summary.callNext.length > 0 && (
+                  <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
+                    <h3 className="text-sm font-semibold text-gray-900">Call next</h3>
+                    <p className="text-xs text-gray-600">Your biggest buyers gone quiet 60+ days, not called in the last 14 days.</p>
+                    <ul aria-label="Customers to call next" className="mt-2 divide-y divide-gray-100 text-sm">
+                      {summary.callNext.map((c) => (
+                        <li key={c.listId} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+                          <Link href={`/rep/customers/${encodeURIComponent(c.listId)}`} className="font-medium text-red-700 underline">{c.name}</Link>
+                          <span className="text-xs text-gray-600">last invoice {shortDate(c.last)} ({c.days} days) · {money(c.totalCents)} in 12 mo{c.phone ? ` · ${c.phone}` : ''}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )}
 
         <div className="rounded-xl bg-white border border-gray-200 shadow-sm p-6">
           <h2 className="text-base font-semibold text-gray-900 mb-1">Price tiers</h2>
