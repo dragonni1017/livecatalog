@@ -43,8 +43,10 @@ interface Outcome {
   updated: number
   skipped: string[]
   failures: string[]
-  /** Updated but still hidden (the route never unhides). */
+  /** Updated but still hidden: hidden by hand, or $0. */
   hiddenNow: HiddenAfterPhoto[]
+  /** Were hidden only for want of a photo; now on the storefront (migration 0104). */
+  shownNow: { id: string; sku: string; name: string }[]
 }
 
 // Products per signature + save round trip. Small so that a signature is
@@ -232,7 +234,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
     setBusy(true)
     setError(null)
     setOutcome(null)
-    const total: Outcome = { updated: 0, skipped: [], failures: [], hiddenNow: [] }
+    const total: Outcome = { updated: 0, skipped: [], failures: [], hiddenNow: [], shownNow: [] }
     setProgress({ done: 0, total: todo.length })
 
     try {
@@ -295,6 +297,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
             total.skipped.push(...json.skipped)
             total.failures.push(...json.failures)
             total.hiddenNow.push(...(json.hiddenNow ?? []))
+            total.shownNow.push(...(json.shownNow ?? []))
           }
         }
 
@@ -451,6 +454,12 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
           </p>
           {outcome.skipped.length > 0 && (
             <p className="mt-1 text-xs text-gray-500">Skipped: {outcome.skipped.join(', ')}</p>
+          )}
+          {outcome.shownNow.length > 0 && (
+            <p className="mt-2 text-green-800">
+              {outcome.shownNow.length} now on the storefront: they were hidden only until they had a photo.
+              <span className="block text-xs text-gray-600">{outcome.shownNow.map((p) => p.sku).join(', ')}</span>
+            </p>
           )}
           <ShowAfterPhoto products={outcome.hiddenNow} />
           {outcome.failures.length > 0 && (

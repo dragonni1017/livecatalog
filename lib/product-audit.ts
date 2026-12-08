@@ -6,7 +6,7 @@
 // entry so it's easy to find; every other changed field goes in one entry.
 
 /** Bookkeeping columns the route sets itself; never worth an audit line. */
-const NOT_AUDITED = new Set(['updated_at', 'awaiting_price', 'measurements_source', 'measurements_updated_at', 'measurements_updated_by'])
+const NOT_AUDITED = new Set(['updated_at', 'awaiting_price', 'awaiting_photo', 'measurements_source', 'measurements_updated_at', 'measurements_updated_by'])
 
 export interface ProductChange {
   /** "hidden" / "shown", only when manually_hidden actually changed. */

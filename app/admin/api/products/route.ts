@@ -8,6 +8,7 @@ import {
 } from '@/lib/measurements'
 import { touchesZeroPriceRule, zeroPriceBlock, ZERO_PRICE_BLOCK_TEXT } from '@/lib/visibility-guard'
 import { auditJson, productChange } from '@/lib/product-audit'
+import { isMissingAwaitingPhoto, releasePhotoHolds } from '@/lib/photo-release'
 
 function isMockMode(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
@@ -69,6 +70,8 @@ export async function PATCH(request: NextRequest) {
       // want of a price" (migration 0067): a product hidden here must never
       // come back under the cleanup tab's Ready to show.
       updates.awaiting_price = false
+      // Same for a photo (migration 0104): never shown by itself after this.
+      updates.awaiting_photo = false
     }
     if (typeof body.name === 'string') {
       const name = body.name.trim()
@@ -268,13 +271,21 @@ export async function PATCH(request: NextRequest) {
     if (beforeError) throw beforeError
 
     updates.updated_at = new Date().toISOString()
-    let write = db.from('products').update(updates).eq('id', id)
-    // The check above read the row; these filters make the UPDATE hold to it
-    // if the sync re-zeroed or someone unhid the product in between.
-    if (guarded && !(typeof updates.price_cents === 'number' && updates.price_cents > 0)) {
-      write = updates.manually_hidden === false ? write.gt('price_cents', 0) : write.eq('manually_hidden', true)
+    const runWrite = () => {
+      let write = db.from('products').update(updates).eq('id', id)
+      // The check above read the row; these filters make the UPDATE hold to it
+      // if the sync re-zeroed or someone unhid the product in between.
+      if (guarded && !(typeof updates.price_cents === 'number' && updates.price_cents > 0)) {
+        write = updates.manually_hidden === false ? write.gt('price_cents', 0) : write.eq('manually_hidden', true)
+      }
+      return write.select('id')
     }
-    const { data: written, error } = await write.select('id')
+    let { data: written, error } = await runWrite()
+    if (isMissingAwaitingPhoto(error) && 'awaiting_photo' in updates) {
+      // Migration 0104 not applied yet: save the edit without that flag.
+      delete updates.awaiting_photo
+      ;({ data: written, error } = await runWrite())
+    }
     if (error) throw error
     if (!written || written.length === 0) {
       if (!guarded) return NextResponse.json({ error: 'Product not found' }, { status: 404 })
@@ -329,7 +340,19 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true })
+    // A photo (or a price) added to a product hidden only for want of a photo
+    // puts it on the storefront (lib/photo-release.ts). Never fails the edit.
+    let shown = false
+    if ((typeof updates.image_url === 'string' && updates.image_url) || (typeof updates.price_cents === 'number' && updates.price_cents > 0)) {
+      try {
+        const by = (await getSessionUser())?.email ?? 'admin'
+        shown = (await releasePhotoHolds(db, { ids: [id], actor: by })).shown.length > 0
+      } catch (err) {
+        console.error('[admin/products PATCH] showing after photo failed (edit saved):', err instanceof Error ? err.message : err)
+      }
+    }
+
+    return NextResponse.json({ ok: true, ...(shown ? { shown: true } : {}) })
   } catch (err) {
     console.error('[admin/products PATCH] error:', err)
     return NextResponse.json({ error: 'Failed to update product' }, { status: 500 })

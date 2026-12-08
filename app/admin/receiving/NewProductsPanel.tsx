@@ -420,6 +420,7 @@ export default function NewProductsPanel({
         return
       }
       const notes: string[] = []
+      if (json.shownNow?.length) notes.push(`${json.shownNow.length} now on the storefront (they were waiting only for a photo).`)
       if (json.skippedHaveImage?.length) notes.push(`${json.skippedHaveImage.length} already had a photo.`)
       if (json.unmatchedCount) notes.push(`${json.unmatchedCount} matched no SKU on this shipment.`)
       setFlash([`Uploaded photos for ${json.uploaded} product(s).`, ...notes].join(' '))

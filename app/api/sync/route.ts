@@ -202,9 +202,21 @@ export async function GET(request: NextRequest) {
     }
     const certReminders = await runCertReminders(db)
 
+    // 5. Products hidden only for want of a photo that got one some other way
+    // (a script, a hand edit) go on the storefront (lib/photo-release.ts).
+    let photoRelease: unknown = { skipped: 'not run' }
+    try {
+      const { releasePhotoHolds } = await import('@/lib/photo-release')
+      const r = await releasePhotoHolds(db, { actor: 'cron /api/sync (photo added)' })
+      photoRelease = r.unavailable ? { skipped: 'migration 0104 not applied' } : { shown: r.shown.map((s) => s.sku) }
+    } catch (err) {
+      console.error('[sync] photo release failed (non-fatal):', err)
+      photoRelease = { error: err instanceof Error ? err.message : String(err) }
+    }
+
     const elapsed = Date.now() - startedAt
     console.log(`[sync] Done in ${elapsed}ms — inserted:${result.inserted} updated:${result.updated} deactivated:${result.deactivated} errors:${result.errors.length} stockSync:${JSON.stringify(stockSync)}`)
-    await recordSyncRun(db, { source: 'cron', startedAt, result, details: { stockSync, stockDrift, lowStock, abandonedCarts, certReminders } })
+    await recordSyncRun(db, { source: 'cron', startedAt, result, details: { stockSync, stockDrift, lowStock, abandonedCarts, certReminders, photoRelease } })
 
     return NextResponse.json({
       ok: true,

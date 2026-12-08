@@ -4,6 +4,7 @@ import { getActorEmail } from '@/lib/auth-server'
 import { logAudit } from '@/lib/audit'
 import { isCloudinaryConfigured, uploadToCloudinary } from '@/lib/cloudinary'
 import { IMAGE_RE, matchFilesToProducts, toPhotoFile } from '@/lib/photo-matching'
+import { releasePhotoHolds, type ShownForPhoto } from '@/lib/photo-release'
 
 export const dynamic = 'force-dynamic'
 
@@ -78,6 +79,7 @@ export async function POST(request: NextRequest) {
     const todo = replace ? entries : entries.filter((e) => !e.product.image_url)
 
     let uploaded = 0
+    const photographed: string[] = []
     const failures: string[] = []
     for (const e of todo) {
       const sku = e.product.sku
@@ -99,9 +101,19 @@ export async function POST(request: NextRequest) {
           .eq('id', e.product.id)
         if (error) throw new Error(error.message)
         uploaded++
+        photographed.push(e.product.id)
       } catch (err) {
         failures.push(`${sku}: ${(err as Error).message}`)
       }
+    }
+
+    // Products hidden only for want of a photo go on the storefront now
+    // (lib/photo-release.ts). Never undoes the photos just saved.
+    let shownNow: ShownForPhoto[] = []
+    try {
+      shownNow = (await releasePhotoHolds(db, { ids: photographed, actor: await getActorEmail() })).shown
+    } catch (err) {
+      console.error('[admin/shipments/photos] showing products failed (photos saved):', err instanceof Error ? err.message : err)
     }
 
     if (uploaded > 0) {
@@ -123,6 +135,7 @@ export async function POST(request: NextRequest) {
       unmatched: unmatched.map((f) => f.name).slice(0, 40),
       unmatchedCount: unmatched.length,
       failures,
+      shownNow: shownNow.map((x) => x.sku),
     })
   } catch (err) {
     console.error('[admin/shipments/photos] error:', err)
