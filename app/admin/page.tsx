@@ -296,6 +296,7 @@ export default async function AdminDashboard() {
         { href: '/admin/catalog-health', title: 'Catalog health', note: 'Prices, photos, sync and email checks' },
         { href: '/admin/analytics', title: 'Analytics', note: 'Most-viewed products, top searches' },
         { href: '/admin/gone-quiet', title: 'Customers gone quiet', note: 'Bought this year, no QuickBooks invoice for 60+ days' },
+        { href: '/admin/call-results', title: 'Calls that worked', note: 'Customers who ordered within 30 days of a follow-up call' },
         { href: '/admin/zero-results', title: 'Zero-result searches', note: 'Searches that found nothing' },
         { href: '/admin/audit-log', title: 'Audit log', note: 'History of admin and script changes' },
       ],
