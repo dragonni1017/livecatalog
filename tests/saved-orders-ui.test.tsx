@@ -13,7 +13,8 @@ vi.mock('../lib/auth-session', () => ({ hasAuthCookie: () => auth.cookie, getBro
 const { CartProvider, useCart } = await import('../lib/cart-context')
 const { default: SavedOrderControls } = await import('../components/catalog/SavedOrderControls')
 const { default: SavedOrdersList } = await import('../components/catalog/SavedOrdersList')
-const { LS_RESUME_KEY, LS_WORKING_ON_KEY } = await import('../lib/saved-orders')
+const { LS_NOTES_DRAFT_KEY, LS_RESUME_KEY, LS_START_FOR_KEY, LS_WORKING_ON_KEY, startForContact } = await import('../lib/saved-orders')
+const { default: StartOrderForCustomer } = await import('../components/rep/StartOrderForCustomer')
 import type { SavedMode, WorkingOn } from '../components/catalog/SavedOrderControls'
 import type { CartItem } from '../lib/types'
 
@@ -177,6 +178,62 @@ describe('SavedOrdersList (/saved-orders)', () => {
     expect(calls.filter((c) => c.url.startsWith('/api/saved-orders')).map((c) => `${c.method} ${c.url}`)).toEqual(['POST /api/saved-orders', 'GET /api/saved-orders/o1'])
     expect(cartSeen.map((i) => i.productId)).toEqual(['p1', 'p2'])
     expect(container.textContent).toMatch(/Saved order not found/)
+    expect(nav.pushed).toEqual([])
+  })
+})
+
+describe('StartOrderForCustomer (/rep/customers/[listId])', () => {
+  const start = startForContact({ name: 'Pat', company: 'Shop A', email: 'pat@shop.com', phone: '555-0100', rep: 'rep@ly-usa.com' })
+  function StartHarness() {
+    return createElement(CartProvider, null,
+      createElement(StartOrderForCustomer, { customerLabel: 'Shop A', start, tierCode: 'wholesale' }),
+      createElement(CartProbe))
+  }
+
+  it('empty cart: hands the customer to the checkout form, sets their tier and opens the catalog', async () => {
+    localStorage.setItem(LS_WORKING_ON_KEY, JSON.stringify({ id: 'old', label: 'Old' }))
+    localStorage.setItem(LS_NOTES_DRAFT_KEY, JSON.stringify({ notes: 'for someone else' }))
+    const { container } = await render(StartHarness, {})
+    await flush()
+    await click(button(container, /^Start an order for Shop A$/))
+    await flush()
+    expect(JSON.parse(localStorage.getItem(LS_START_FOR_KEY)!).contact).toMatchObject({
+      name: 'Pat', company: 'Shop A', email: 'pat@shop.com', phone: '555-0100', placedByRep: 'rep@ly-usa.com', shipAddress1: '', notes: '',
+    })
+    expect(localStorage.getItem(LS_WORKING_ON_KEY)).toBeNull()
+    expect(localStorage.getItem(LS_NOTES_DRAFT_KEY)).toBeNull()
+    expect(document.cookie).toMatch(/rep_tier=wholesale/)
+    expect(nav.pushed).toEqual(['/'])
+    expect(calls.filter((c) => c.url.startsWith('/api/saved-orders'))).toEqual([])
+  })
+
+  it('cart with items: asks first; "Save current cart, then start" saves it, then empties the cart', async () => {
+    localStorage.setItem('livecatalog_cart_v1', JSON.stringify(cartItems))
+    const { container } = await render(StartHarness, {})
+    await flush()
+    await click(button(container, /^Start an order for Shop A$/))
+    expect(container.querySelector('[role="alertdialog"]')?.textContent).toMatch(/Save the current cart first\?/)
+    expect(unlabeledControls(container)).toEqual([])
+    expect(nav.pushed).toEqual([])
+    await click(button(container, /^Save current cart, then start$/))
+    await flush()
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['POST /api/saved-orders'])
+    expect((calls[0].body as { items: unknown[] }).items).toHaveLength(2)
+    expect(cartSeen).toEqual([])
+    expect(nav.pushed).toEqual(['/'])
+  })
+
+  it('a failed save keeps the cart and stays put', async () => {
+    localStorage.setItem('livecatalog_cart_v1', JSON.stringify(cartItems))
+    responses['POST /api/saved-orders'] = { status: 500, body: { error: 'Could not save.' } }
+    const { container } = await render(StartHarness, {})
+    await flush()
+    await click(button(container, /^Start an order for Shop A$/))
+    await click(button(container, /^Save current cart, then start$/))
+    await flush()
+    expect(cartSeen.map((i) => i.productId)).toEqual(['p1', 'p2'])
+    expect(localStorage.getItem(LS_START_FOR_KEY)).toBeNull()
+    expect(container.textContent).toMatch(/Could not save\./)
     expect(nav.pushed).toEqual([])
   })
 })

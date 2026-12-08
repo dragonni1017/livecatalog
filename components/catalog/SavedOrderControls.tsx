@@ -4,7 +4,9 @@ import { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { hasAuthCookie } from '@/lib/auth-session'
 import { TIER_COOKIE } from '@/lib/rep-tier-shared'
-import { LS_WORKING_ON_KEY, payloadFromCart, SAVED_ORDER_LABEL_MAX, type SavedOrderRole } from '@/lib/saved-orders'
+import {
+  LS_RESUME_KEY, LS_WORKING_ON_KEY, payloadFromCart, SAVED_ORDER_LABEL_MAX, type ResumePayload, type SavedOrderRole,
+} from '@/lib/saved-orders'
 import type { CartItem, CheckoutContact } from '@/lib/types'
 
 // "Save order" on the cart (migration 0102, lib/saved-orders.ts): parks the
@@ -44,6 +46,39 @@ export function writeWorkingOn(w: WorkingOn | null) {
   } catch {
     /* localStorage unavailable */
   }
+}
+
+/**
+ * Saves the cart as it stands before something replaces it (Resume on
+ * /saved-orders, a rep's "Start an order"): updates the saved order being
+ * worked on, or saves a new one named after the time.
+ */
+export async function saveCartForLater(items: CartItem[], role: SavedOrderRole): Promise<{ ok: true } | { ok: false; error: string }> {
+  let stored: ResumePayload | null = null
+  try {
+    const raw = window.localStorage.getItem(LS_RESUME_KEY)
+    stored = raw ? (JSON.parse(raw) as ResumePayload) : null
+  } catch {
+    /* localStorage unavailable */
+  }
+  const workingOn = readWorkingOn()
+  const current = workingOn && stored?.id === workingOn.id ? stored : null
+  const body = payloadFromCart(items, {
+    label: current?.label ?? `Cart saved ${new Date().toLocaleString()}`,
+    customerEmail: current?.customerEmail ?? '',
+    contact: current ? { ...current.contact, notes: current.notes ?? '', poNumber: current.poNumber ?? '' } : {},
+    requiredShipDate: current?.requiredShipDate ?? '',
+    promoCode: current?.promoCode ?? null,
+    tierCode: role === 'rep' ? readTierCookie() : null,
+  })
+  const res = await fetch(current ? `/api/saved-orders/${current.id}` : '/api/saved-orders', {
+    method: current ? 'PUT' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => null)
+  if (res?.ok) return { ok: true }
+  const data = res ? await res.json().catch(() => ({})) : {}
+  return { ok: false, error: data.error ?? 'Could not save the current cart, so nothing was changed.' }
 }
 
 export default function SavedOrderControls({

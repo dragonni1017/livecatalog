@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation'
 import { useCart } from '@/lib/cart-context'
 import { TIER_CHANGE_EVENT, TIER_COOKIE } from '@/lib/rep-tier-shared'
 import {
-  ageLabel, cartLinesFromSaved, LS_RESUME_KEY, payloadFromCart, resumePayload,
-  type ResumePayload, type SavedOrderFull, type SavedOrderRole, type SavedOrderSummary,
+  ageLabel, cartLinesFromSaved, LS_RESUME_KEY, LS_START_FOR_KEY, resumePayload,
+  type SavedOrderFull, type SavedOrderRole, type SavedOrderSummary,
 } from '@/lib/saved-orders'
-import { readWorkingOn, writeWorkingOn, type WorkingOn } from '@/components/catalog/SavedOrderControls'
+import { readWorkingOn, saveCartForLater, writeWorkingOn, type WorkingOn } from '@/components/catalog/SavedOrderControls'
 
 // The list on /saved-orders. Resume fills the cart with the order's items
 // (units, custom prices) and leaves its form fields for the cart page to
@@ -35,34 +35,9 @@ export default function SavedOrdersList({ initial, role }: { initial: SavedOrder
   const cartHasUnsaved = hydrated && items.length > 0
 
   async function saveCurrentCart(): Promise<boolean> {
-    let stored: ResumePayload | null = null
-    try {
-      const raw = window.localStorage.getItem(LS_RESUME_KEY)
-      stored = raw ? (JSON.parse(raw) as ResumePayload) : null
-    } catch {
-      /* localStorage unavailable */
-    }
-    const tier = role === 'rep' ? document.cookie.match(new RegExp(`(?:^|; )${TIER_COOKIE}=([^;]*)`))?.[1] ?? null : null
-    const current = workingOn && stored?.id === workingOn.id ? stored : null
-    const body = payloadFromCart(items, {
-      label: current?.label ?? `Cart saved ${new Date().toLocaleString()}`,
-      customerEmail: current?.customerEmail ?? '',
-      contact: current ? { ...current.contact, notes: current.notes ?? '', poNumber: current.poNumber ?? '' } : {},
-      requiredShipDate: current?.requiredShipDate ?? '',
-      promoCode: current?.promoCode ?? null,
-      tierCode: tier ? decodeURIComponent(tier) : null,
-    })
-    const res = await fetch(current ? `/api/saved-orders/${current.id}` : '/api/saved-orders', {
-      method: current ? 'PUT' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => null)
-    if (!res?.ok) {
-      const data = res ? await res.json().catch(() => ({})) : {}
-      setStatus({ ok: false, text: data.error ?? 'Could not save the current cart, so nothing was changed.' })
-      return false
-    }
-    return true
+    const r = await saveCartForLater(items, role)
+    if (!r.ok) setStatus({ ok: false, text: r.error })
+    return r.ok
   }
 
   async function resume(o: SavedOrderSummary, saveFirst: boolean) {
@@ -84,6 +59,7 @@ export default function SavedOrdersList({ initial, role }: { initial: SavedOrder
       }
       try {
         window.localStorage.setItem(LS_RESUME_KEY, JSON.stringify({ ...resumePayload(order), fresh: true }))
+        window.localStorage.removeItem(LS_START_FOR_KEY)
       } catch {
         /* localStorage unavailable */
       }

@@ -4,6 +4,9 @@ import { getSessionUser } from '@/lib/auth-server'
 import { getAdminClient } from '@/lib/supabase'
 import { ilikeExact } from '@/lib/order-access'
 import { emailsOf, loadOneCustomerRep, REP_SOURCE_LABEL } from '@/lib/customer-reps'
+import { ageLabel, startForContact } from '@/lib/saved-orders'
+import { listSaved } from '@/lib/saved-orders-db'
+import StartOrderForCustomer from '@/components/rep/StartOrderForCustomer'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +23,7 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
   const { listId } = await params
   const user = await getSessionUser()
   const me = (user?.email ?? '').trim().toLowerCase()
-  if (!me) notFound()
+  if (!user?.id || !me) notFound()
   const db = getAdminClient()
   const c = await loadOneCustomerRep(db, decodeURIComponent(listId))
   if (!c || c.rep !== me) notFound()
@@ -42,6 +45,24 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
   // Order guides need a website profile whose rep is this rep (app/rep/order-guides).
   const guideEmail = profiles.find((p) => p.assigned_rep_email?.toLowerCase() === me)?.email
 
+  // "Start an order": the cart's checkout form starts with this customer's
+  // details, and their website price tier when they have one.
+  const customerLabel = c.companyName || c.fullName
+  const profile = profiles[0]
+  const start = startForContact({
+    name: profile?.name || c.fullName,
+    company: customerLabel,
+    email: emails[0] ?? '',
+    phone: c.phone ?? '',
+    rep: me,
+  })
+  const startTier = profiles.find((p) => p.price_tier_code)?.price_tier_code ?? null
+  // This rep's open saved orders for the customer (by email, or by company
+  // when QuickBooks has no email for them).
+  const mySaved = (await listSaved(db, user.id).catch(() => [])).filter((o) =>
+    (o.customer_email && emails.includes(o.customer_email)) || (o.company && o.company.trim().toLowerCase() === customerLabel.trim().toLowerCase()),
+  )
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="mx-auto max-w-4xl px-4 py-10">
@@ -62,8 +83,26 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
             </dd>
           </div>
         </dl>
+        <StartOrderForCustomer customerLabel={customerLabel} start={start} tierCode={startTier} />
         {guideEmail && (
           <p className="mt-3 text-sm"><Link href={`/rep/order-guides?email=${encodeURIComponent(guideEmail)}`} className="text-red-700 underline">Order guide for this customer</Link></p>
+        )}
+
+        <h2 className="mt-8 text-lg font-semibold text-gray-900">Your saved orders for this customer</h2>
+        {mySaved.length === 0 ? (
+          <p className="mt-2 text-sm text-gray-600">None. Start an order above, then use &quot;Save order&quot; in the cart to finish it later.</p>
+        ) : (
+          <>
+            <ul className="mt-2 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
+              {mySaved.map((o) => (
+                <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+                  <span className="font-medium text-gray-900">{o.label}</span>
+                  <span className="text-gray-600">{o.item_count} item{o.item_count === 1 ? '' : 's'} · edited {ageLabel(o.updated_at)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-sm"><Link href="/saved-orders" className="text-red-700 underline">Resume one on Saved orders</Link></p>
+          </>
         )}
 
         <h2 className="mt-8 text-lg font-semibold text-gray-900">Website orders and quotes</h2>

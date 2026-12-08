@@ -25,6 +25,11 @@ vi.mock('../lib/auth-server', () => ({
 }))
 vi.mock('../lib/audit', () => ({ logAudit: async (a: Record<string, unknown>) => { state.audits.push(a) } }))
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NEXT_NOT_FOUND') } }))
+// The client button needs the cart; here it just shows what it was handed.
+vi.mock('../components/rep/StartOrderForCustomer', () => ({
+  default: (p: { customerLabel: string; start: { contact: Record<string, string> }; tierCode: string | null }) =>
+    `START[${p.customerLabel}|${p.start.contact.email}|${p.start.contact.placedByRep}|${p.tierCode ?? '-'}]`,
+}))
 
 const NEW_TABLES = ['qb_rep_map', 'customer_rep_assignments']
 function likeToRegex(p: string): RegExp {
@@ -269,6 +274,9 @@ describe('rep pages', () => {
     const html = text(await RepCustomerPage({ params: Promise.resolve({ listId: 'L1' }) }))
     expect(html).toContain('ORD-1')
     expect(html).toContain('12.34')
+    // "Start an order" carries this customer's first email and the rep.
+    expect(html).toContain(`START[Shop One Inc|one@example.com|${ANN}|-]`)
+    expect(html).toContain('Your saved orders for this customer')
     await expect(RepCustomerPage({ params: Promise.resolve({ listId: 'L2' }) })).rejects.toThrow('NEXT_NOT_FOUND')
     await expect(RepCustomerPage({ params: Promise.resolve({ listId: 'NOPE' }) })).rejects.toThrow('NEXT_NOT_FOUND')
     state.user = null
