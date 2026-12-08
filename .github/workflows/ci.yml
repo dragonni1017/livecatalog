@@ -5,8 +5,10 @@
 # a separate, opt-in `npm run test:e2e` that never runs here, because it
 # creates and deletes throwaway accounts on the production project.
 #
-# `next build` isn't run: it needs the Supabase env vars, and Vercel already
-# builds every PR as a preview deployment.
+# `next build` runs here too (with placeholder Supabase values), so Vercel only
+# builds production deployments (vercel.json ignoreCommand,
+# scripts/vercel-ignore-build.mjs). Add [preview] to a commit message to get a
+# Vercel preview for that push anyway.
 name: CI
 
 on:
@@ -45,3 +47,16 @@ jobs:
       # Errors fail the job; warnings (unused vars in one-off scripts) don't.
       - name: Lint
         run: npm run lint
+
+      # The production build, so Vercel no longer has to build every PR as a
+      # preview just to catch build errors (scripts/vercel-ignore-build.mjs).
+      # Placeholder Supabase values: no secrets here, and the pages that read
+      # the database while prerendering (sitemap, best sellers, new arrivals,
+      # category counts) log the failed fetch and render empty, as designed.
+      - name: Build
+        run: npx next build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: placeholder-secret-key
+          NEXT_TELEMETRY_DISABLED: '1'
