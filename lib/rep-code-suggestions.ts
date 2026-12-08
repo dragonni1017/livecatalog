@@ -18,6 +18,8 @@
 export interface RepSuggestion {
   repEmail: string
   why: string
+  /** Set when QuickBooks names a different person for the same login: shown, never applied by "Use all". */
+  caution?: string
 }
 
 /** Rep email -> how many orders / profiles of this code's customers point at it. */
@@ -48,12 +50,38 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
  * Does a person's name (QuickBooks' sales rep list) fit this login name?
  * "Janet Garcia" fits janetgarcia, jgarcia, janet, janetg; "Ruby Lee" fits ruby.
  */
+const SHOW_WORDS = new Set(['show', 'shw'])
+const nameWords = (personName: string) => personName.toLowerCase().split(/[^a-z]+/).filter((w) => w && !SHOW_WORDS.has(w))
+
 export function nameFitsLogin(personName: string, login: string): boolean {
-  const words = personName.toLowerCase().split(/[^a-z]+/).filter(Boolean)
+  const words = nameWords(personName)
   if (!words.length || !login) return false
-  const first = words[0], last = words[words.length - 1]
-  const forms = new Set([first, first + last, first[0] + last, first + last[0], words.join('')])
-  return forms.has(login) || (first.length >= 3 && login.startsWith(first) && login.length <= first.length + last.length)
+  const first = words[0]
+  // first name alone, any two of the words joined either way ("Janet Garcia
+  // Luna" -> janetgarcia, "LAI CONG" -> conglai), initial + another word, all of them.
+  const forms = new Set([first, words.join('')])
+  for (let i = 0; i < words.length; i++) {
+    for (let j = 0; j < words.length; j++) {
+      if (i === j) continue
+      forms.add(words[i] + words[j])
+      forms.add(words[i][0] + words[j])
+      forms.add(words[i] + words[j][0])
+    }
+  }
+  // A one-word name ("janet show" -> janet) also fits a login that starts with it.
+  return forms.has(login) || (words.length === 1 && first.length >= 4 && login.startsWith(first))
+}
+
+/**
+ * Same person? One name's words all appear in the other, in any order:
+ * "Sibia" / "SIBIA SERVIN", "Cong Lai" / "LAI CONG", "janet show" / "Janet
+ * Garcia Luna": yes. "Claire Lu" / "Claire M Martinsen": no.
+ */
+export function samePerson(a: string, b: string): boolean {
+  const x = new Set(nameWords(a)), y = new Set(nameWords(b))
+  if (!x.size || !y.size) return false
+  const [small, big] = x.size <= y.size ? [x, y] : [y, x]
+  return [...small].every((w) => big.has(w))
 }
 
 export function suggestReps(input: {
@@ -84,7 +112,18 @@ export function suggestReps(input: {
     const qbName = input.qbNames?.get(code) ?? (base !== code ? input.qbNames?.get(base) : null) ?? null
     if (qbName) {
       const byName = input.reps.filter((r) => nameFitsLogin(qbName, loginName(r)))
-      if (byName.length === 1) out.set(code, { repEmail: byName[0], why: `QuickBooks says this is ${qbName}` })
+      if (byName.length === 1) {
+        // Another QuickBooks rep with a different person's name fits the same
+        // login (two Claires, two Tonys): only one of them is that login.
+        const others = [...(input.qbNames ?? [])]
+          .filter(([c, n]) => c !== code && n && nameFitsLogin(n, loginName(byName[0])) && !samePerson(n, qbName))
+          .map(([c, n]) => `${n} (${c})`)
+        out.set(code, {
+          repEmail: byName[0],
+          why: `QuickBooks says this is ${qbName}`,
+          ...(others.length ? { caution: `QuickBooks also has ${[...new Set(others)].join(', ')} for this login. Check which person ${loginName(byName[0])} is.` } : {}),
+        })
+      }
       continue
     }
 
