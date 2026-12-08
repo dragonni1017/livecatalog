@@ -3,14 +3,16 @@ import { getAdminClient } from '@/lib/supabase'
 import { getActorEmail } from '@/lib/auth-server'
 import { logAudit } from '@/lib/audit'
 import { rawCloudinaryPublicId, skuCandidatesForPublicId } from '@/lib/cleanup'
+import { releasePhotoHolds, type ShownForPhoto } from '@/lib/photo-release'
 
 export const dynamic = 'force-dynamic'
 
-// POST { items: [{ sku, urls[] }], replace } -> { updated, skipped[], failures[], hiddenNow[] }
+// POST { items: [{ sku, urls[] }], replace } -> { updated, skipped[], failures[], hiddenNow[], shownNow[] }
 //
 // Records photos the browser has ALREADY uploaded to Cloudinary (signed by
 // ./photo-signature). Catalog-only: writes products.image_url / image_urls
-// and nothing else -- never Erply, never WooCommerce (decided 2026-10-01).
+// (and shows products that were waiting only for a photo) -- never Erply,
+// never WooCommerce (decided 2026-10-01).
 //
 // Same write as the receiving screen's photo route: image_url = urls[0],
 // image_urls = urls, needs_photo = false.
@@ -24,8 +26,10 @@ export const dynamic = 'force-dynamic'
 //    screen loaded is skipped, not overwritten -- re-checked here, and again
 //    in the UPDATE's own WHERE so a concurrent write can't slip between.
 //
-// hiddenNow: updated products that are still hidden, so the screen can offer
-// to show them. Nothing is unhidden here.
+// shownNow: updated products that were hidden only for want of a photo and
+// are priced, now on the storefront (lib/photo-release.ts, migration 0104).
+// hiddenNow: updated products still hidden (hidden by hand, or $0), so the
+// screen can offer to show them.
 
 const MAX_ITEMS = 100
 const MAX_URLS_PER_ITEM = 20
@@ -144,7 +148,17 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    return NextResponse.json({ ok: failures.length === 0, updated, skipped, failures, hiddenNow })
+    // Products hidden only for want of a photo go on the storefront now
+    // (migration 0104, lib/photo-release.ts); the rest stay in hiddenNow for
+    // the screen to offer. A failure here never undoes the photos just saved.
+    let shownNow: ShownForPhoto[] = []
+    try {
+      shownNow = (await releasePhotoHolds(db, { ids: hiddenNow.map((h) => h.id), actor })).shown
+    } catch (err) {
+      console.error('[admin/cleanup/photos] showing products failed (photos saved):', err instanceof Error ? err.message : err)
+    }
+    const shownIds = new Set(shownNow.map((s) => s.id))
+    return NextResponse.json({ ok: failures.length === 0, updated, skipped, failures, hiddenNow: hiddenNow.filter((h) => !shownIds.has(h.id)), shownNow })
   } catch (err) {
     console.error('[admin/cleanup/photos] error:', err)
     return NextResponse.json({ error: 'Failed to save the photos.' }, { status: 500 })

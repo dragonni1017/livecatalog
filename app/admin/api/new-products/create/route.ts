@@ -13,6 +13,7 @@ import {
 import { implausibleCaseMeasurement } from '@/lib/measurements'
 import { checkCreateRows, proposedName, type CreateRow } from '@/lib/new-product-proposal'
 import { caseSummary, loadCaseMultipliers, qbCaseCentsForSku, writeErplyCasePrices } from '@/lib/erply-case-pricing'
+import { isMissingAwaitingPhoto } from '@/lib/photo-release'
 
 export const dynamic = 'force-dynamic'
 
@@ -157,6 +158,11 @@ export async function POST(request: NextRequest) {
         results.push({ sku: r.sku, ok: false, message: `Created in Erply (#${erplyId}) but the catalog insert failed: ${error.message}. The nightly sync will add it.` })
         continue
       }
+      // Hidden until it has a photo (migration 0104): shown by itself once a
+      // photo and a price are both in (lib/photo-release.ts). Separate from the
+      // insert so a missing column (0104 not applied) can't fail the create.
+      const { error: flagError } = await db.from('products').update({ awaiting_photo: true }).eq('id', data.id)
+      if (flagError && !isMissingAwaitingPhoto(flagError)) console.error('[new-products/create] awaiting_photo not set:', flagError.message)
       await logAudit({
         action: 'product_created',
         entity_type: 'product',

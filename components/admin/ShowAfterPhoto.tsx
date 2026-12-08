@@ -4,9 +4,11 @@ import { useState } from 'react'
 import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
 
 // After a photo upload: the products that just got a photo but are still
-// hidden, each with a Show button. Showing is never automatic -- which hidden
-// products go on the storefront is the owner's call -- and goes through the
-// same audited PATCH as ProductVisibilityToggle, which refuses a $0 product.
+// hidden, each with a Show button. Products hidden only for want of a photo
+// are shown automatically (lib/photo-release.ts, migration 0104); what's left
+// here was hidden by hand or is $0, so showing it is the owner's call. Goes
+// through the same audited PATCH as ProductVisibilityToggle, which refuses a
+// $0 product.
 
 export interface HiddenAfterPhoto {
   id: string

@@ -58,7 +58,7 @@ describe('keptHidden / orderCandidates', () => {
 
 // The products PATCH now logs a visibility change; the show-review route
 // records Keep hidden as an audit row.
-const db = vi.hoisted(() => ({ product: {} as Record<string, unknown>, audits: [] as Record<string, unknown>[], inserts: [] as Record<string, unknown>[] }))
+const db = vi.hoisted(() => ({ product: {} as Record<string, unknown>, audits: [] as Record<string, unknown>[], inserts: [] as Record<string, unknown>[], noAwaitingPhotoColumn: false }))
 vi.mock('../lib/auth-server', () => ({ getSessionUser: async () => ({ email: 'owner@example.com' }) }))
 vi.mock('../lib/audit', () => ({ logAudit: async (e: Record<string, unknown>) => { db.audits.push(e) } }))
 vi.mock('../lib/supabase', () => {
@@ -72,6 +72,10 @@ vi.mock('../lib/supabase', () => {
       insert: async (row: Record<string, unknown>) => { db.inserts.push({ table, ...row }); return { error: null } },
       maybeSingle: async () => ({ data: { ...db.product }, error: null }),
       then: (resolve: (v: unknown) => void) => {
+        // Before migration 0104, PostgREST rejects a write naming awaiting_photo.
+        if (patch && 'awaiting_photo' in patch && db.noAwaitingPhotoColumn) {
+          return resolve({ data: null, error: { code: 'PGRST204', message: "Could not find the 'awaiting_photo' column of 'products' in the schema cache" } })
+        }
         if (patch) Object.assign(db.product, patch)
         resolve({ data: [{ id: 'p1' }], error: null })
       },
@@ -88,6 +92,24 @@ beforeEach(() => {
   db.product = { sku: 'S1', name: 'Bear', manually_hidden: true, price_cents: 500 }
   db.audits = []
   db.inserts = []
+  db.noAwaitingPhotoColumn = false
+})
+
+describe('PATCH /admin/api/products: waiting for a photo (migration 0104)', () => {
+  const patch = (body: unknown) => products.PATCH(new NextRequest('http://x/admin/api/products', { method: 'PATCH', body: JSON.stringify(body) }))
+  it('hiding or showing by hand clears awaiting_photo, so it never comes back by itself', async () => {
+    db.product = { ...db.product, manually_hidden: false, awaiting_photo: true }
+    expect((await patch({ id: 'p1', manually_hidden: true })).status).toBe(200)
+    expect(db.product).toMatchObject({ manually_hidden: true, awaiting_photo: false, awaiting_price: false })
+    // Bookkeeping only: not in the audit's field list.
+    expect(db.audits.map((a) => a.action)).toEqual(['product_visibility_changed'])
+  })
+  it('before the migration, the edit still saves without the flag', async () => {
+    db.noAwaitingPhotoColumn = true
+    expect((await patch({ id: 'p1', manually_hidden: false })).status).toBe(200)
+    expect(db.product).toMatchObject({ manually_hidden: false })
+    expect('awaiting_photo' in db.product).toBe(false)
+  })
 })
 
 describe('PATCH /admin/api/products audit', () => {

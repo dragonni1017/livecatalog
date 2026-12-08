@@ -3,8 +3,10 @@ import { NextRequest } from 'next/server'
 
 // POST /admin/api/cleanup/photos against an in-memory products table.
 // Proves: photos are recorded; products still hidden come back in hiddenNow
-// (with whether they're priced) and are NOT unhidden; a product that already
-// has a photo is skipped unless replace is set.
+// (with whether they're priced) and are NOT unhidden, unless they were hidden
+// only for want of a photo (awaiting_photo, migration 0104) and are priced:
+// those go on the storefront (shownNow); a product that already has a photo
+// is skipped unless replace is set.
 
 const db = vi.hoisted(() => ({
   products: [] as Record<string, unknown>[],
@@ -27,6 +29,10 @@ vi.mock('../lib/supabase', () => {
       select: () => b,
       in: (c: string, vs: unknown[]) => { filters.push((r) => vs.includes(r[c])); return b },
       eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return b },
+      gt: (c: string, v: number) => { filters.push((r) => Number(r[c] ?? 0) > v); return b },
+      not: (c: string, _op: string, v: unknown) => { filters.push((r) => r[c] !== v && r[c] !== undefined); return b },
+      order: () => b,
+      range: () => b,
       // Only the route's "no image yet" guard.
       or: () => { filters.push((r) => !r.image_url); return b },
       update: (p: Record<string, unknown>) => { patch = p; return b },
@@ -46,14 +52,27 @@ beforeEach(() => {
   process.env.CLOUDINARY_CLOUD_NAME = 'demo'
   db.audit = []
   db.products = [
-    { id: 'p1', sku: 'A1', name: 'Hidden priced', image_url: null, manually_hidden: true, price_cents: 500 },
-    { id: 'p2', sku: 'B2', name: 'Hidden at zero', image_url: null, manually_hidden: true, price_cents: 0 },
-    { id: 'p3', sku: 'C3', name: 'Visible', image_url: null, manually_hidden: false, price_cents: 300 },
-    { id: 'p4', sku: 'D4', name: 'Has photo', image_url: url('D4'), manually_hidden: true, price_cents: 300 },
+    { id: 'p1', sku: 'A1', name: 'Hidden priced', image_url: null, manually_hidden: true, price_cents: 500, is_active: true, awaiting_price: false, awaiting_photo: false },
+    { id: 'p2', sku: 'B2', name: 'Hidden at zero', image_url: null, manually_hidden: true, price_cents: 0, is_active: true, awaiting_price: true, awaiting_photo: true },
+    { id: 'p3', sku: 'C3', name: 'Visible', image_url: null, manually_hidden: false, price_cents: 300, is_active: true, awaiting_price: false, awaiting_photo: false },
+    { id: 'p4', sku: 'D4', name: 'Has photo', image_url: url('D4'), manually_hidden: true, price_cents: 300, is_active: true, awaiting_price: false, awaiting_photo: false },
+    { id: 'p5', sku: 'E5', name: 'Waiting for a photo', image_url: null, manually_hidden: true, price_cents: 800, is_active: true, awaiting_price: false, awaiting_photo: true },
+    { id: 'p6', sku: 'F6', name: 'Waiting for photo and price', image_url: null, manually_hidden: true, price_cents: 800, is_active: true, awaiting_price: true, awaiting_photo: true },
   ]
 })
 
 describe('POST /admin/api/cleanup/photos', () => {
+  it('shows a priced product that was waiting only for a photo, and only that one', async () => {
+    const json = await (await call({ items: [{ sku: 'E5', urls: [url('E5')] }, { sku: 'F6', urls: [url('F6')] }, { sku: 'A1', urls: [url('A1')] }, { sku: 'B2', urls: [url('B2')] }] })).json()
+    expect(json.updated).toBe(4)
+    expect(json.shownNow).toEqual([{ id: 'p5', sku: 'E5', name: 'Waiting for a photo' }])
+    // Hidden by hand (A1), $0 (B2) and still waiting for a price (F6) stay hidden and are offered.
+    expect(json.hiddenNow.map((h: { sku: string }) => h.sku)).toEqual(['F6', 'A1', 'B2'])
+    expect(db.products.find((p) => p.id === 'p5')).toMatchObject({ manually_hidden: false, awaiting_photo: false, image_url: url('E5') })
+    for (const id of ['p1', 'p2', 'p6']) expect(db.products.find((p) => p.id === id)?.manually_hidden).toBe(true)
+    expect(db.audit.find((a) => a.action === 'product_unhidden')).toMatchObject({ entity_label: 'E5', new_value: 'on storefront [photo added]' })
+  })
+
   it('records photos and lists the still-hidden ones without unhiding them', async () => {
     const res = await call({
       items: [
