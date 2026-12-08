@@ -34,6 +34,8 @@ const { default: ApprovalsTable } = await import('../app/admin/approvals/Approva
 const { default: SavedOrdersTable } = await import('../app/admin/saved-orders/SavedOrdersTable')
 const { default: CustomerRepTable } = await import('../app/admin/customer-reps/CustomerRepTable')
 const { default: RepInitialsPanel } = await import('../app/admin/customer-reps/RepInitialsPanel')
+const { default: SuggestionsTable } = await import('../app/admin/customer-info/SuggestionsTable')
+const { default: SuggestCustomerInfo } = await import('../components/rep/SuggestCustomerInfo')
 
 const categories = [{ id: 'c1', name: 'Toys', slug: 'toys' }, { id: 'c2', name: 'Party', slug: 'party' }]
 const now = '2026-12-04T00:00:00Z'
@@ -133,6 +135,18 @@ const cases: [string, ComponentType<never>, Record<string, unknown>, RegExp?][] 
     summary: [{ initials: 'AN', customers: 12, repEmail: 'ann@ly-usa.com' }, { initials: 'BK', customers: 3, repEmail: null }],
     reps: ['ann@ly-usa.com'],
   }],
+  // Customer info from reps (migration 0103): the office list and the rep's box.
+  ['SuggestionsTable', SuggestionsTable as ComponentType<never>, {
+    status: 'open',
+    initial: [{
+      id: '00000000-0000-4000-8000-000000000001', qb_customer_list_id: '80000001-1', customer_name: 'Shop', field: 'email', value: 'buyer@example.com',
+      qb_value: null, suggested_by: 'ann@ly-usa.com', suggested_at: now, status: 'open', resolved_by: null, resolved_at: null, qbNow: null, inQuickBooks: false,
+    }, {
+      id: '00000000-0000-4000-8000-000000000002', qb_customer_list_id: '80000002-1', customer_name: 'Store', field: 'phone', value: '555-010-0100',
+      qb_value: null, suggested_by: 'ann@ly-usa.com', suggested_at: now, status: 'open', resolved_by: null, resolved_at: null, qbNow: '555-010-0100', inQuickBooks: true,
+    }],
+  }],
+  ['SuggestCustomerInfo', SuggestCustomerInfo as ComponentType<never>, { listId: '80000001-1', current: { email: null, phone: '555-0100', company: null } }],
 ]
 
 beforeEach(() => {
