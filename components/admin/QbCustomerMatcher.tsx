@@ -45,10 +45,13 @@ export default function QbCustomerMatcher({
   initialPull,
   initialDirectoryCount,
   initialBuyers,
+  extra,
 }: {
   initialPull: PullState
   initialDirectoryCount: number
   initialBuyers: Buyer[]
+  /** Rendered after the pull status card (the invoice history panel). */
+  extra?: React.ReactNode
 }) {
   const [pull, setPull] = useState(initialPull)
   const [directoryCount, setDirectoryCount] = useState(initialDirectoryCount)
@@ -215,6 +218,8 @@ export default function QbCustomerMatcher({
             just requests it and reflects progress.
           </p>
         </div>
+
+        {extra}
 
         {/* Buyers */}
         <div className="mt-6 rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">

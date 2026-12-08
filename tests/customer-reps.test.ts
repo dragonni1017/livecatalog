@@ -270,6 +270,37 @@ describe('rep pages', () => {
     expect(html).not.toContain('Bob Customer')
   })
 
+  it('with invoice history: last invoice per customer and the gone-quiet filters (migration 0105)', async () => {
+    state.user = { id: 'u-ann', email: ANN }
+    // Before the first invoice pull: no filters, a note instead.
+    expect(text(await RepCustomersPage({ searchParams: Promise.resolve({}) }))).toContain('appear once the office pulls invoice history')
+    state.tables.qb_customer_directory.push(dir({ qb_customer_list_id: 'L3', full_name: 'Quiet Co', company_name: 'Quiet Co', email: 'q@example.com', sales_rep: 'AN' }))
+    state.tables.qb_customer_directory.push(dir({ qb_customer_list_id: 'L4', full_name: 'Never Co', company_name: 'Never Co', email: 'n@example.com', sales_rep: 'AN' }))
+    state.tables.qb_invoice_pull_state = [{ id: 1, completed_at: '2026-12-08T00:00:00Z' }]
+    const recent = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10)
+    const old = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10)
+    state.tables.qb_invoices = [
+      { txn_id: 'A', customer_list_id: 'L1', txn_date: recent, subtotal_cents: 10000 },
+      { txn_id: 'B', customer_list_id: 'L3', txn_date: old, subtotal_cents: 250000 },
+      { txn_id: 'C', customer_list_id: 'L2', txn_date: old, subtotal_cents: 1 }, // Bob's customer: never shown to Ann
+    ]
+    const all = text(await RepCustomersPage({ searchParams: Promise.resolve({}) }))
+    expect(all).toContain('Gone quiet 90+ days')
+    expect(all).toMatch(/Last invoice [A-Z][a-z]{2} \d+, \d{4} \(5 days\)/)
+    expect(all).toContain('$2,500')
+    expect(all).toContain('No invoices in 12 months')
+    const quiet = text(await RepCustomersPage({ searchParams: Promise.resolve({ quiet: '90' }) }))
+    expect(quiet).toContain('Quiet Co')
+    expect(quiet).not.toContain('Shop One Inc')
+    expect(quiet).not.toContain('Never Co')
+    expect(quiet).not.toContain('Bob Customer')
+    const none = text(await RepCustomersPage({ searchParams: Promise.resolve({ quiet: 'none' }) }))
+    expect(none).toContain('Never Co')
+    expect(none).not.toContain('Quiet Co')
+    // The customer page shows the 12-month summary.
+    expect(text(await RepCustomerPage({ params: Promise.resolve({ listId: 'L3' }) }))).toMatch(/1 invoice, \$2,500 · last on .* \(120 days ago\)/)
+  })
+
   it('opens their own customer with order history, 404s anyone else’s', async () => {
     state.user = { id: 'u-ann', email: ANN }
     const html = text(await RepCustomerPage({ params: Promise.resolve({ listId: 'L1' }) }))

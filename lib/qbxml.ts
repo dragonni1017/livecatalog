@@ -102,6 +102,33 @@ export function buildItemFullQueryRq(args: {
   )
 }
 
+// Invoice headers since a date, for "customers gone quiet" (migration 0105).
+// Same iterator protocol as the list pulls. The same filters are sent on
+// every page (a continued iterator must be the same query). Only the four
+// fields parseInvoicePullRs reads are asked for: asking for everything made
+// the customer pull fail on one unreadable record (2026-12-08), and invoices
+// carry far more (lines, addresses). Element order is qbXML's:
+// MaxReturned, TxnDateRangeFilter, IncludeRetElement.
+export const INVOICE_PULL_FIELDS = ['TxnID', 'CustomerRef', 'TxnDate', 'Subtotal'] as const
+export function buildInvoicePullRq(args: {
+  iterator: 'Start' | 'Continue'
+  iteratorID?: string | null
+  maxReturned: number
+  /** yyyy-mm-dd, inclusive. */
+  fromDate: string
+}): string {
+  const iterAttr =
+    args.iterator === 'Continue' && args.iteratorID
+      ? ` iterator="Continue" iteratorID="${xmlEscape(args.iteratorID)}"`
+      : ` iterator="Start"`
+  const include = INVOICE_PULL_FIELDS.map((f) => `<IncludeRetElement>${f}</IncludeRetElement>`).join('')
+  return wrapQbxml(
+    `<InvoiceQueryRq requestID="1"${iterAttr}><MaxReturned>${args.maxReturned}</MaxReturned>` +
+      `<TxnDateRangeFilter><FromTxnDate>${xmlEscape(args.fromDate)}</FromTxnDate></TxnDateRangeFilter>` +
+      `${include}</InvoiceQueryRq>`,
+  )
+}
+
 // A name-filtered CustomerQueryRq/ItemQueryRq that finds nothing returns
 // statusCode 500 (statusSeverity "Warn"), not an empty success result — the
 // signal callers use to fall back to CustomerAddRq/ItemNonInventoryAddRq
@@ -408,6 +435,54 @@ export function parseItemFullQueryRs(xml: string): ItemFullQueryResult {
   const remainingCount = remainingRaw !== undefined ? Number(remainingRaw) : undefined
 
   return { status, items, iteratorId, remainingCount }
+}
+
+export interface QbInvoiceHeader {
+  txnId: string
+  customerListId: string
+  customerName?: string
+  /** yyyy-mm-dd */
+  txnDate: string
+  subtotalCents?: number
+}
+
+export interface InvoicePullResult {
+  status: QbxmlStatus
+  invoices: QbInvoiceHeader[]
+  iteratorId?: string
+  remainingCount?: number
+}
+
+/**
+ * InvoiceQueryRs from buildInvoicePullRq. statusCode 1 ("did not find a
+ * matching object") is no invoices in the window, not a failure: it comes
+ * back as ok with none. Rows without a TxnID, customer or date are skipped.
+ */
+export function parseInvoicePullRs(xml: string): InvoicePullResult {
+  const rs = firstRsNode(xml, 'InvoiceQueryRs')
+  const raw = readStatus(rs)
+  const status = raw.code === 1 ? { ...raw, ok: true } : raw
+  if (!status.ok) return { status, invoices: [] }
+  const rawRets = rs?.InvoiceRet
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rets: any[] = Array.isArray(rawRets) ? rawRets : rawRets ? [rawRets] : []
+  const invoices: QbInvoiceHeader[] = []
+  for (const r of rets) {
+    const date = String(r?.TxnDate ?? '')
+    if (!r?.TxnID || !r?.CustomerRef?.ListID || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
+    const sub = r.Subtotal !== undefined && r.Subtotal !== null && r.Subtotal !== '' ? Number(r.Subtotal) : NaN
+    invoices.push({
+      txnId: String(r.TxnID),
+      customerListId: String(r.CustomerRef.ListID),
+      customerName: r.CustomerRef.FullName ? String(r.CustomerRef.FullName) : undefined,
+      txnDate: date,
+      subtotalCents: Number.isFinite(sub) ? Math.round(sub * 100) : undefined,
+    })
+  }
+  const iteratorId = rs?.['@_iteratorID'] ? String(rs['@_iteratorID']) : undefined
+  const remainingRaw = rs?.['@_iteratorRemainingCount']
+  const remainingCount = remainingRaw !== undefined ? Number(remainingRaw) : undefined
+  return { status, invoices, iteratorId, remainingCount }
 }
 
 export function parseItemQueryRs(xml: string): QbxmlLookupResult {

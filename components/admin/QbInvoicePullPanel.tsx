@@ -1,0 +1,107 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { readApiError, TRANSPORT_ERROR } from '@/lib/admin-fetch'
+
+// "Invoice history" on /admin/quickbooks/customers (migration 0105): the last
+// 12 months of QuickBooks invoice headers, which give reps "last invoice" and
+// "gone quiet" on My customers. Requests a pull and polls its progress; the
+// pull itself runs when Web Connector next polls. It also re-runs weekly.
+
+export interface InvoicePull {
+  status: 'idle' | 'requested' | 'in_progress' | 'done' | 'error'
+  pulled_count: number
+  error_message: string | null
+  requested_at: string | null
+  completed_at: string | null
+}
+
+const LABEL: Record<InvoicePull['status'], string> = {
+  idle: 'Not pulled yet.',
+  requested: 'Requested: waiting for Web Connector to poll.',
+  in_progress: 'Pulling…',
+  done: 'Up to date.',
+  error: 'The last pull failed',
+}
+
+const fmt = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+export default function QbInvoicePullPanel({ initialPull, initialCount, unavailable }: { initialPull: InvoicePull | null; initialCount: number; unavailable?: boolean }) {
+  const [pull, setPull] = useState<InvoicePull | null>(initialPull)
+  const [count, setCount] = useState(initialCount)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const polling = pull?.status === 'requested' || pull?.status === 'in_progress'
+
+  useEffect(() => {
+    if (!polling) return
+    const id = setInterval(async () => {
+      try {
+        const res = await fetch('/admin/api/qbwc/invoice-pull')
+        if (!(await readApiError(res, ''))) {
+          const json = await res.json()
+          setPull(json.pull)
+          setCount(json.invoiceCount)
+        }
+      } catch {
+        /* transient: next tick retries */
+      }
+    }, 5000)
+    return () => clearInterval(id)
+  }, [polling])
+
+  async function request() {
+    setBusy(true)
+    setMsg(null)
+    try {
+      const res = await fetch('/admin/api/qbwc/invoice-pull', { method: 'POST' })
+      const err = await readApiError(res, 'Could not request the pull.')
+      if (err) setMsg(err)
+      else setPull((p) => ({ ...(p ?? { pulled_count: 0, requested_at: null, completed_at: null }), status: 'requested', error_message: null }))
+    } catch {
+      setMsg(TRANSPORT_ERROR)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby="inv-pull-h" className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="inv-pull-h" className="text-sm font-semibold uppercase tracking-wide text-gray-500">Invoice history (last 12 months)</h2>
+          {unavailable ? (
+            <p className="mt-1 text-sm text-amber-800">Run migration 0105_qb_invoices.sql in the Supabase SQL editor first.</p>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-gray-700" role="status" aria-live="polite">
+                {pull ? LABEL[pull.status] : LABEL.idle}
+                {pull?.status === 'error' && pull.error_message ? `: ${pull.error_message}` : ''}
+                {pull?.status === 'in_progress' ? ` ${pull.pulled_count.toLocaleString()} invoices so far.` : ''}
+              </p>
+              <p className="mt-0.5 text-xs text-gray-600">
+                {count.toLocaleString()} invoice{count === 1 ? '' : 's'} stored
+                {pull?.completed_at ? ` · last completed ${fmt(pull.completed_at)}` : ''} · re-pulls itself weekly
+              </p>
+            </>
+          )}
+        </div>
+        {!unavailable && (
+          <button
+            type="button"
+            onClick={request}
+            disabled={busy || polling}
+            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            {polling ? 'Pulling…' : busy ? 'Requesting…' : 'Pull invoice history'}
+          </button>
+        )}
+      </div>
+      <p className="mt-3 text-xs text-gray-600">
+        Only the date, customer and subtotal of each invoice are read. Reps see each customer&apos;s last invoice and who has
+        gone quiet on My customers.
+      </p>
+      {msg && <p className="mt-2 text-sm text-red-700" role="alert">{msg}</p>}
+    </section>
+  )
+}

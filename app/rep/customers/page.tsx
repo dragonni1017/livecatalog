@@ -2,26 +2,47 @@ import Link from 'next/link'
 import { getSessionUser } from '@/lib/auth-server'
 import { getAdminClient } from '@/lib/supabase'
 import { filterCustomers, loadCustomerReps, REP_SOURCE_LABEL, type CustomerWithRep } from '@/lib/customer-reps'
+import { daysSince, loadActivity, matchesQuiet, money, parseQuiet, QUIET_FILTERS, shortDate, type CustomerActivity } from '@/lib/customer-activity'
 
 export const dynamic = 'force-dynamic'
 
 // A rep's own QuickBooks customers (lib/customer-reps.ts effective rep:
 // website assignment > QuickBooks Rep field > website profile). middleware.ts
 // gates /rep/* to the rep role; only customers whose rep is this rep are listed.
-export default async function RepCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+// With the invoice history (migration 0105, lib/customer-activity.ts) each
+// shows its last QuickBooks invoice, and "Gone quiet" lists who bought in the
+// last 12 months but not for 60/90+ days, biggest 12-month buyers first.
+export default async function RepCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; quiet?: string }> }) {
   const user = await getSessionUser()
   const me = (user?.email ?? '').trim().toLowerCase()
-  const q = (await searchParams).q ?? ''
+  const sp = await searchParams
+  const q = sp.q ?? ''
+  const quiet = parseQuiet(sp.quiet)
   let mine: CustomerWithRep[] = []
+  let activity: Awaited<ReturnType<typeof loadActivity>> = { ready: false, byId: new Map(), pulledAt: null }
   let failed = false
   if (me) {
     try {
-      const data = await loadCustomerReps(getAdminClient())
+      const db = getAdminClient()
+      const data = await loadCustomerReps(db)
       mine = filterCustomers(data.customers, { rep: me, q })
+      activity = await loadActivity(db, mine.map((c) => c.listId)).catch(() => activity)
     } catch (err) {
       console.error('[rep/customers]', err instanceof Error ? err.message : err)
       failed = true
     }
+  }
+  const act = (c: CustomerWithRep): CustomerActivity | undefined => activity.byId.get(c.listId)
+  const shown = activity.ready && quiet ? mine.filter((c) => matchesQuiet(act(c), quiet)) : mine
+  if (activity.ready && (quiet === '60' || quiet === '90')) shown.sort((a, b) => (act(b)?.totalCents ?? 0) - (act(a)?.totalCents ?? 0))
+  const href = (over: { q?: string; quiet?: string }) => {
+    const p = new URLSearchParams()
+    const qq = over.q ?? q
+    const qt = over.quiet ?? quiet
+    if (qq) p.set('q', qq)
+    if (qt) p.set('quiet', qt)
+    const s = p.toString()
+    return s ? `/rep/customers?${s}` : '/rep/customers'
   }
 
   return (
@@ -32,6 +53,7 @@ export default async function RepCustomersPage({ searchParams }: { searchParams:
         <p className="mt-1 text-sm text-gray-600">QuickBooks customers whose sales rep is you. Open one for contact details and order history.</p>
 
         <form method="get" className="mt-5 flex items-end gap-2 text-sm" aria-label="Search my customers">
+          {quiet && <input type="hidden" name="quiet" value={quiet} />}
           <div>
             <label htmlFor="rc-q" className="mb-1 block text-xs font-medium text-gray-700">Search</label>
             <input id="rc-q" name="q" defaultValue={q} placeholder="Name, email or phone" className="w-64 rounded-md border border-gray-300 bg-white px-3 py-1.5" />
@@ -39,27 +61,64 @@ export default async function RepCustomersPage({ searchParams }: { searchParams:
           <button type="submit" className="rounded-md bg-gray-900 px-4 py-1.5 font-semibold text-white hover:bg-gray-700">Search</button>
         </form>
 
+        {activity.ready ? (
+          <nav aria-label="Filter by last invoice" className="mt-4 flex flex-wrap gap-2 text-sm">
+            {QUIET_FILTERS.map((f) => (
+              <Link
+                key={f.key}
+                href={href({ quiet: f.key })}
+                aria-current={f.key === quiet ? 'page' : undefined}
+                className={`rounded-full border px-3 py-1 ${f.key === quiet ? 'border-red-700 bg-red-700 text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}
+              >
+                {f.label}
+              </Link>
+            ))}
+          </nav>
+        ) : (
+          <p className="mt-4 text-xs text-gray-600">Last-invoice dates and &quot;gone quiet&quot; appear once the office pulls invoice history from QuickBooks.</p>
+        )}
+
         {failed ? (
           <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Couldn&apos;t load your customers. Please reload.</p>
-        ) : mine.length === 0 ? (
+        ) : shown.length === 0 ? (
           <p className="mt-4 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
-            {q ? 'No customers of yours match.' : 'No customers are assigned to you yet. Ask an admin to set you as the rep for your customers.'}
+            {quiet && mine.length ? 'None of your customers match this filter.' : q ? 'No customers of yours match.' : 'No customers are assigned to you yet. Ask an admin to set you as the rep for your customers.'}
           </p>
         ) : (
           <>
-            <p className="mt-4 text-sm text-gray-600">{mine.length.toLocaleString()} customer{mine.length === 1 ? '' : 's'}</p>
+            <p className="mt-4 text-sm text-gray-600">
+              {shown.length.toLocaleString()} customer{shown.length === 1 ? '' : 's'}
+              {(quiet === '60' || quiet === '90') && ': bought in the last 12 months, biggest buyers first'}
+            </p>
             <ul className="mt-2 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
-              {mine.map((c) => (
-                <li key={c.listId}>
-                  <Link href={`/rep/customers/${encodeURIComponent(c.listId)}`} className="block px-4 py-3 hover:bg-gray-50">
-                    <span className="font-medium text-gray-900">{c.companyName || c.fullName}</span>
-                    <span className="block text-xs text-gray-600">
-                      {[c.email, c.phone].filter(Boolean).join(' · ') || 'No contact details'}
-                      {c.source && ` · ${REP_SOURCE_LABEL[c.source]}`}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+              {shown.map((c) => {
+                const a = act(c)
+                return (
+                  <li key={c.listId}>
+                    <Link href={`/rep/customers/${encodeURIComponent(c.listId)}`} className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3 hover:bg-gray-50">
+                      <span className="min-w-0">
+                        <span className="font-medium text-gray-900">{c.companyName || c.fullName}</span>
+                        <span className="block text-xs text-gray-600">
+                          {[c.email, c.phone].filter(Boolean).join(' · ') || 'No contact details'}
+                          {c.source && ` · ${REP_SOURCE_LABEL[c.source]}`}
+                        </span>
+                      </span>
+                      {activity.ready && (
+                        <span className="text-xs text-gray-700">
+                          {a ? (
+                            <>
+                              Last invoice {shortDate(a.last)} ({daysSince(a.last).toLocaleString()} days)
+                              <span className="block text-right text-gray-600">{a.count} in 12 mo · {money(a.totalCents)}</span>
+                            </>
+                          ) : (
+                            'No invoices in 12 months'
+                          )}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
           </>
         )}
