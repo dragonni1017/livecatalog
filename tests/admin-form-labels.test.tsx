@@ -134,6 +134,7 @@ const cases: [string, ComponentType<never>, Record<string, unknown>, RegExp?][] 
   ['RepInitialsPanel', RepInitialsPanel as ComponentType<never>, {
     summary: [{ initials: 'AN', customers: 12, repEmail: 'ann@ly-usa.com' }, { initials: 'BK', customers: 3, repEmail: null }],
     reps: ['ann@ly-usa.com'],
+    suggestions: { BK: { repEmail: 'ann@ly-usa.com', why: 'initials fit the login name' } },
   }],
   // Customer info from reps (migration 0103): the office list and the rep's box.
   ['SuggestionsTable', SuggestionsTable as ComponentType<never>, {

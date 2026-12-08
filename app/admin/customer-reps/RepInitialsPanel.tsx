@@ -2,27 +2,38 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import type { RepSuggestion } from '@/lib/rep-code-suggestions'
 
 export interface InitialsRow { initials: string; customers: number; repEmail: string | null }
 
+const loginName = (email: string) => email.split('@')[0]
+
 // QuickBooks' Rep field holds initials; this maps each one to a rep account
-// (qb_rep_map, migration 0101). Saved on change.
-export default function RepInitialsPanel({ summary, reps }: { summary: InitialsRow[]; reps: string[] }) {
+// (qb_rep_map, migration 0101). Saved on change. Unmapped codes may carry a
+// suggestion (lib/rep-code-suggestions.ts) with its reason; nothing is saved
+// until Use (or Use all) is clicked.
+export default function RepInitialsPanel({ summary, reps, suggestions = {} }: { summary: InitialsRow[]; reps: string[]; suggestions?: Record<string, RepSuggestion> }) {
   const router = useRouter()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
+  const pending = summary.filter((s) => !s.repEmail && suggestions[s.initials])
+  const pendingCustomers = pending.reduce((n, s) => n + s.customers, 0)
+
+  async function post(initials: string, repEmail: string) {
+    const res = await fetch('/admin/api/customer-reps', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'map', initials, repEmail: repEmail || null }),
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(json.error || 'Could not save.')
+  }
 
   async function save(initials: string, repEmail: string) {
     setBusy(initials); setError(null); setSaved(null)
     try {
-      const res = await fetch('/admin/api/customer-reps', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'map', initials, repEmail: repEmail || null }),
-      })
-      const json = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(json.error || 'Could not save.')
+      await post(initials, repEmail)
       setSaved(repEmail ? `QuickBooks rep ${initials} is now ${repEmail}.` : `QuickBooks rep ${initials} is no longer mapped.`)
       router.refresh()
     } catch (err) {
@@ -32,6 +43,25 @@ export default function RepInitialsPanel({ summary, reps }: { summary: InitialsR
     }
   }
 
+  // One at a time, so a failure names its code and the rest still save.
+  async function useAll() {
+    setBusy('*'); setError(null); setSaved(null)
+    let done = 0
+    const failed: string[] = []
+    for (const s of pending) {
+      try {
+        await post(s.initials, suggestions[s.initials].repEmail)
+        done++
+      } catch {
+        failed.push(s.initials)
+      }
+    }
+    setBusy(null)
+    if (done) setSaved(`Used ${done} suggestion${done === 1 ? '' : 's'}. Show-account codes (…SHO) may now have suggestions too.`)
+    if (failed.length) setError(`Could not save: ${failed.join(', ')}.`)
+    router.refresh()
+  }
+
   return (
     <section aria-labelledby="initials-heading" className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
       <h2 id="initials-heading" className="text-base font-semibold text-gray-900">QuickBooks Rep field → rep account</h2>
@@ -39,6 +69,21 @@ export default function RepInitialsPanel({ summary, reps }: { summary: InitialsR
         QuickBooks stores each customer&apos;s rep as initials. Pick the rep account for each; their customers follow
         automatically (unless a rep is set for a customer below).
       </p>
+      {pending.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          <span>
+            {pending.length} suggestion{pending.length === 1 ? '' : 's'} below, covering {pendingCustomers.toLocaleString()} customer{pendingCustomers === 1 ? '' : 's'}. Check each one, then use them one by one or all at once.
+          </span>
+          <button
+            type="button"
+            onClick={useAll}
+            disabled={busy !== null}
+            className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+          >
+            {busy === '*' ? 'Saving…' : `Use all ${pending.length} suggestions`}
+          </button>
+        </div>
+      )}
       {summary.length === 0 ? (
         <p className="mt-3 text-sm text-gray-600">
           No QuickBooks Rep values yet. Run a customer pull on{' '}
@@ -46,25 +91,48 @@ export default function RepInitialsPanel({ summary, reps }: { summary: InitialsR
         </p>
       ) : (
         <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {summary.map((s) => (
-            <li key={s.initials} className="flex items-center gap-2 text-sm">
-              <label htmlFor={`map-${s.initials}`} className="w-28 shrink-0">
-                <span className="font-mono font-semibold text-gray-900">{s.initials}</span>
-                <span className="block text-xs text-gray-600">{s.customers.toLocaleString()} customer{s.customers === 1 ? '' : 's'}</span>
-              </label>
-              <select
-                id={`map-${s.initials}`}
-                defaultValue={s.repEmail ?? ''}
-                disabled={busy !== null}
-                onChange={(e) => save(s.initials, e.target.value)}
-                className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 disabled:opacity-50"
-              >
-                <option value="">Not mapped</option>
-                {s.repEmail && !reps.includes(s.repEmail) && <option value={s.repEmail}>{s.repEmail} (not an active rep)</option>}
-                {reps.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
-            </li>
-          ))}
+          {summary.map((s) => {
+            const sug = !s.repEmail ? suggestions[s.initials] : undefined
+            return (
+              <li key={s.initials} className="text-sm">
+                <div className="flex items-center gap-2">
+                  <label htmlFor={`map-${s.initials}`} className="w-28 shrink-0">
+                    <span className="font-mono font-semibold text-gray-900">{s.initials}</span>
+                    <span className="block text-xs text-gray-600">{s.customers.toLocaleString()} customer{s.customers === 1 ? '' : 's'}</span>
+                  </label>
+                  <select
+                    key={`${s.initials}-${s.repEmail ?? ''}`}
+                    id={`map-${s.initials}`}
+                    defaultValue={s.repEmail ?? ''}
+                    disabled={busy !== null}
+                    onChange={(e) => save(s.initials, e.target.value)}
+                    aria-describedby={sug ? `sug-${s.initials}` : undefined}
+                    className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 disabled:opacity-50"
+                  >
+                    <option value="">Not mapped</option>
+                    {s.repEmail && !reps.includes(s.repEmail) && <option value={s.repEmail}>{s.repEmail} (not an active rep)</option>}
+                    {reps.map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </div>
+                {sug && (
+                  <p id={`sug-${s.initials}`} className="mt-1 flex flex-wrap items-center gap-x-2 pl-[7.5rem] text-xs text-blue-900">
+                    <span>
+                      Suggested: <span className="font-semibold">{loginName(sug.repEmail)}</span> ({sug.why})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => save(s.initials, sug.repEmail)}
+                      disabled={busy !== null}
+                      aria-label={`Use ${loginName(sug.repEmail)} for ${s.initials}`}
+                      className="font-semibold text-blue-800 underline hover:text-blue-900 disabled:opacity-50"
+                    >
+                      Use
+                    </button>
+                  </p>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
       {saved && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{saved}</p>}

@@ -9,6 +9,8 @@
 //   4. none.
 // One-way: nothing is written back to QuickBooks.
 
+import type { CodeEvidence } from '@/lib/rep-code-suggestions'
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { from: (t: string) => any }
 
@@ -204,4 +206,35 @@ export async function quickbooksRepForEmail(db: Db, email: string | null | undef
   } catch {
     return null
   }
+}
+
+/**
+ * Evidence for suggesting a rep for each QuickBooks Rep code
+ * (lib/rep-code-suggestions.ts): website orders a rep placed or owns, and
+ * website profiles assigned to a rep, for customers carrying that code.
+ * Matched by email. Best-effort: any read error just means less evidence.
+ */
+export async function loadCodeEvidence(db: Db, customers: DirectoryCustomer[], profileRepByEmail: Map<string, string>, reps: string[]): Promise<CodeEvidence> {
+  const codeByEmail = new Map<string, string>()
+  for (const c of customers) {
+    const code = initialsKey(c.salesRep)
+    if (code) for (const e of emailsOf(c.email)) codeByEmail.set(e, code)
+  }
+  const active = new Set(reps)
+  const out: CodeEvidence = new Map()
+  const add = (email: string | null | undefined, rep: string | null | undefined, kind: 'orders' | 'profiles') => {
+    const code = codeByEmail.get(String(email ?? '').trim().toLowerCase())
+    const r = String(rep ?? '').trim().toLowerCase()
+    if (!code || !active.has(r)) return
+    const byRep = out.get(code) ?? new Map()
+    const cur = byRep.get(r) ?? { orders: 0, profiles: 0 }
+    cur[kind]++
+    byRep.set(r, cur)
+    out.set(code, byRep)
+  }
+  const orders = await readAll<{ customer_email: string | null; placed_by_rep: string | null; assigned_rep_email: string | null }>((a, b) =>
+    db.from('order_requests').select('customer_email, placed_by_rep, assigned_rep_email').range(a, b))
+  for (const o of orders.rows) add(o.customer_email, active.has(String(o.placed_by_rep ?? '').toLowerCase()) ? o.placed_by_rep : o.assigned_rep_email, 'orders')
+  for (const [email, rep] of profileRepByEmail) add(email, rep, 'profiles')
+  return out
 }
