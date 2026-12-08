@@ -31,6 +31,7 @@ vi.mock('../components/rep/StartOrderForCustomer', () => ({
     `START[${p.customerLabel}|${p.start.contact.email}|${p.start.contact.placedByRep}|${p.tierCode ?? '-'}]`,
 }))
 vi.mock('../components/rep/SuggestCustomerInfo', () => ({ default: () => 'SUGGEST' }))
+vi.mock('../components/LogCall', () => ({ default: (p: { listId: string }) => `LOGCALL[${p.listId}]` }))
 
 const NEW_TABLES = ['qb_rep_map', 'customer_rep_assignments']
 function likeToRegex(p: string): RegExp {

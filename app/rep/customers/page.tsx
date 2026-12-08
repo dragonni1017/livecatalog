@@ -3,6 +3,7 @@ import { getSessionUser } from '@/lib/auth-server'
 import { getAdminClient } from '@/lib/supabase'
 import { filterCustomers, loadCustomerReps, REP_SOURCE_LABEL, type CustomerWithRep } from '@/lib/customer-reps'
 import { daysSince, loadActivity, matchesQuiet, money, parseQuiet, QUIET_FILTERS, shortDate, type CustomerActivity } from '@/lib/customer-activity'
+import { ago, loadLatestFollowups, OUTCOME_LABEL, type Followup } from '@/lib/followups'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,6 +21,7 @@ export default async function RepCustomersPage({ searchParams }: { searchParams:
   const quiet = parseQuiet(sp.quiet)
   let mine: CustomerWithRep[] = []
   let activity: Awaited<ReturnType<typeof loadActivity>> = { ready: false, byId: new Map(), pulledAt: null }
+  let calls = new Map<string, Followup>()
   let failed = false
   if (me) {
     try {
@@ -27,6 +29,8 @@ export default async function RepCustomersPage({ searchParams }: { searchParams:
       const data = await loadCustomerReps(db)
       mine = filterCustomers(data.customers, { rep: me, q })
       activity = await loadActivity(db, mine.map((c) => c.listId)).catch(() => activity)
+      // Last follow-up call per customer (migration 0107); none before it's applied.
+      calls = (await loadLatestFollowups(db, mine.map((c) => c.listId))).byId
     } catch (err) {
       console.error('[rep/customers]', err instanceof Error ? err.message : err)
       failed = true
@@ -113,6 +117,11 @@ export default async function RepCustomersPage({ searchParams }: { searchParams:
                           ) : (
                             'No invoices in 12 months'
                           )}
+                        </span>
+                      )}
+                      {calls.get(c.listId) && (
+                        <span className="basis-full text-xs text-gray-600">
+                          Last call {ago(calls.get(c.listId)!.logged_at)}: {OUTCOME_LABEL[calls.get(c.listId)!.outcome]}
                         </span>
                       )}
                     </Link>

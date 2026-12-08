@@ -44,6 +44,7 @@ export const BACKUP_TABLES: BackupTable[] = [
   { table: 'qb_rep_map', key: ['initials'] },
   { table: 'customer_rep_assignments', key: ['qb_customer_list_id'] },
   { table: 'customer_info_suggestions', key: ['id'] },
+  { table: 'customer_followups', key: ['id'] },
   // Catalog and pricing
   { table: 'products', key: ['id'] },
   { table: 'categories', key: ['id'] },

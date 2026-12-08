@@ -10,6 +10,8 @@ import StartOrderForCustomer from '@/components/rep/StartOrderForCustomer'
 import SuggestCustomerInfo from '@/components/rep/SuggestCustomerInfo'
 import { FIELD_LABEL, STATUS_LABEL, type SuggestionRow } from '@/lib/customer-info-suggestions'
 import { daysSince, loadActivity, money, shortDate, type CustomerActivity } from '@/lib/customer-activity'
+import { ago, loadFollowupHistory, OUTCOME_LABEL } from '@/lib/followups'
+import LogCall from '@/components/LogCall'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,6 +65,8 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
   // QuickBooks invoice history (migration 0105); hidden until the first pull.
   const activity = await loadActivity(db, [c.listId]).catch(() => ({ ready: false, byId: new Map<string, CustomerActivity>(), pulledAt: null }))
   const act = activity.byId.get(c.listId)
+  // Follow-up calls (migration 0107): null before it's applied, so the section hides.
+  const callHistory = await loadFollowupHistory(db, c.listId)
   // This rep's open saved orders for the customer (by email, or by company
   // when QuickBooks has no email for them).
   const mySaved = (await listSaved(db, user.id).catch(() => [])).filter((o) =>
@@ -147,6 +151,26 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
               </ul>
             )}
           </>
+        )}
+
+        {callHistory && (
+          <section aria-labelledby="calls-h" className="mt-8">
+            <h2 id="calls-h" className="text-lg font-semibold text-gray-900">Calls</h2>
+            <div className="mt-2 rounded-xl border border-gray-200 bg-white p-4">
+              <LogCall endpoint="/rep/api/followups" listId={c.listId} customerLabel={customerLabel} />
+              {callHistory.length > 0 && (
+                <ul aria-label="Calls to this customer" className="mt-3 divide-y divide-gray-100 text-sm">
+                  {callHistory.map((f) => (
+                    <li key={f.id} className="py-2">
+                      <span className="font-medium text-gray-900">{OUTCOME_LABEL[f.outcome]}</span>
+                      <span className="text-gray-600"> · {ago(f.logged_at)} · {f.logged_by === me ? 'you' : f.logged_by.split('@')[0]}</span>
+                      {f.note && <span className="block text-gray-700">{f.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
         )}
 
         <h2 className="mt-8 text-lg font-semibold text-gray-900">Website orders and quotes</h2>
