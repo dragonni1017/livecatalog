@@ -7,6 +7,8 @@ import { emailsOf, loadOneCustomerRep, REP_SOURCE_LABEL } from '@/lib/customer-r
 import { ageLabel, startForContact } from '@/lib/saved-orders'
 import { listSaved } from '@/lib/saved-orders-db'
 import StartOrderForCustomer from '@/components/rep/StartOrderForCustomer'
+import SuggestCustomerInfo from '@/components/rep/SuggestCustomerInfo'
+import { FIELD_LABEL, STATUS_LABEL, type SuggestionRow } from '@/lib/customer-info-suggestions'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,6 +64,16 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
   const mySaved = (await listSaved(db, user.id).catch(() => [])).filter((o) =>
     (o.customer_email && emails.includes(o.customer_email)) || (o.company && o.company.trim().toLowerCase() === customerLabel.trim().toLowerCase()),
   )
+  // "Suggest missing info" (migration 0103): hidden until the table exists.
+  const sugRes = await db
+    .from('customer_info_suggestions')
+    .select('id, field, value, status, suggested_at')
+    .eq('qb_customer_list_id', c.listId)
+    .eq('suggested_by', me)
+    .order('suggested_at', { ascending: false })
+    .limit(20)
+  const suggestAvailable = !sugRes.error
+  const mySuggestions = (sugRes.data ?? []) as Pick<SuggestionRow, 'id' | 'field' | 'value' | 'status' | 'suggested_at'>[]
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -102,6 +114,24 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
               ))}
             </ul>
             <p className="mt-2 text-sm"><Link href="/saved-orders" className="text-red-700 underline">Resume one on Saved orders</Link></p>
+          </>
+        )}
+
+        {suggestAvailable && (
+          <>
+            <SuggestCustomerInfo listId={c.listId} current={{ email: c.email?.trim() || null, phone: c.phone?.trim() || null, company: c.companyName?.trim() || null }} />
+            {mySuggestions.length > 0 && (
+              <ul aria-label="Your suggestions for this customer" className="mt-2 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
+                {mySuggestions.map((s) => (
+                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+                    <span className="min-w-0 break-words text-gray-900"><span className="text-gray-600">{FIELD_LABEL[s.field]}:</span> {s.value}</span>
+                    <span className={s.status === 'done' ? 'text-green-700' : s.status === 'dismissed' ? 'text-gray-500' : 'text-amber-800'}>
+                      {STATUS_LABEL[s.status]} · {ageLabel(s.suggested_at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
 

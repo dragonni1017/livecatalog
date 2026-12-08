@@ -223,6 +223,17 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         ],
         after: 'A rep set here wins over QuickBooks’ Rep field and isn’t written to QuickBooks. Reps see their customers under My customers on their rep page.',
       },
+      {
+        screen: 'Customer info from reps',
+        href: '/admin/customer-info',
+        what: 'Emails, phone numbers and company names reps filled in for QuickBooks customers that are missing them.',
+        steps: [
+          'Key each one into the customer in QuickBooks (Download for QuickBooks gives a spreadsheet of them).',
+          'Tick the ones you’ve added and click Done; Dismiss the ones that are wrong.',
+          'After the next customer pull, “Mark the … already in QuickBooks done” closes any you missed.',
+        ],
+        after: 'Nothing here changes QuickBooks by itself. Reps see “Added to QuickBooks” on their customer page.',
+      },
     ],
   },
   {

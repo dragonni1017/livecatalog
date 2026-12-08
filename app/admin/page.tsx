@@ -235,6 +235,7 @@ export default async function AdminDashboard() {
         { href: '/admin/customers', title: 'Customer profiles', note: 'Buyer price tiers and discounts' },
         { href: '/admin/approvals', title: 'Account approvals', note: 'New sign-ups waiting for a price tier' },
         { href: '/admin/customer-reps', title: 'Customer sales reps', note: 'Who each QuickBooks customer’s rep is' },
+        { href: '/admin/customer-info', title: 'Customer info from reps', note: 'Missing emails and phones to add to QuickBooks' },
         { href: '/admin/saved-orders', title: 'Saved orders', note: 'Carts saved to finish later (not orders yet)' },
         { href: '/admin/users', title: 'Registered users', note: 'Buyer accounts: sign-up, last login, orders' },
         { href: '/admin/credit-applications', title: 'Net-terms applications', note: 'Approve or decline net-30 / net-60 terms' },
