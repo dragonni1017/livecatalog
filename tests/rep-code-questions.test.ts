@@ -106,6 +106,12 @@ describe('who is asked about which code', () => {
     expect(ask(THEO, { answered: ['T'] })).toEqual(['TLSHO:name'])
     expect(ask(THEO, { cs: codes(['T', 5], ['TSHO', 3]), mapped: [['T', ANA]] })).toEqual([])
   })
+  it('never asks by one letter alone (it fits every login starting with it)', () => {
+    const q = (code: string, name: string | null) => repCodeQuestions({ me: THEO, reps: REPS, codes: codes([code, 9]), mapped: new Map(), qbNames: new Map([[code, name]]), answered: new Set() }).length
+    expect([q('T', null), q('T', 'Yolanda Zee'), q('TSHO', null)]).toEqual([0, 0, 0])
+    // A one-letter code whose QuickBooks name fits is still asked.
+    expect(q('T', 'Theo Park')).toBe(1)
+  })
   it('asks by letters when QuickBooks has no name', () => {
     expect(repCodeQuestions({ me: THEO, reps: REPS, codes: codes(['TO', 4]), mapped: new Map(), qbNames: new Map(), answered: new Set() }).map((q) => q.why)).toEqual(['letters'])
   })

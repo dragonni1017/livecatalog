@@ -9,7 +9,8 @@
 //    like two people with the same first name who both fit one login.
 //  - The name fits a different login instead: not asked.
 //  - No name, or a name that fits no login: asked when the code's letters fit
-//    this login (lib/rep-code-suggestions.ts codeFitsName).
+//    this login (lib/rep-code-suggestions.ts codeFitsName), and the code has
+//    at least two letters (one letter fits every login starting with it).
 // Codes already mapped, show-account codes whose base code is mapped (Use all
 // covers those), and codes this rep has answered are never asked.
 import { baseCode, codeFitsName, nameFitsLogin } from '@/lib/rep-code-suggestions'
@@ -85,7 +86,7 @@ export function repCodeQuestions(input: {
     let why: RepCodeQuestion['why'] | null = null
     if (name && nameFitsLogin(name, mine)) why = 'name'
     else if (name && others.some((o) => nameFitsLogin(name, o))) why = null
-    else if (codeFitsName(base, mine)) why = 'letters'
+    else if (base.replace(/[^A-Z]/g, '').length >= 2 && codeFitsName(base, mine)) why = 'letters'
     if (why) out.push({ ...c, name, why })
   }
   return out.slice(0, input.limit ?? MAX_QUESTIONS)

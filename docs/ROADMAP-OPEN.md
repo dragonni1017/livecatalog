@@ -141,7 +141,10 @@ Future Brainstorm below.
       "Set password" on `/admin/users` is the fix — it confirms the address at
       the same time. They may also have given up and moved on; worth a call
       before assuming they still want an account.
-- [ ] Formally test mobile layout on iOS Safari + Android Chrome
+- [ ] Formally test mobile layout on iOS Safari + Android Chrome. The rep
+      pages are checked in Chrome's iPhone 13 Mini and Pixel 7 emulation by
+      `npm run test:e2e:browser` since 2026-12-08 (no sideways scroll, 24 px
+      tap targets, axe); a look on real phones is still worth doing.
 
 ---
 
