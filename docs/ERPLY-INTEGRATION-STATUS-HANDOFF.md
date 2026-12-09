@@ -4,6 +4,18 @@ Read this first if picking up Erply/catalog-data-quality work in this repo.
 Everything below happened in one session; details and evidence live in the
 linked `docs/memory/` nodes — this file is the narrative summary.
 
+> **Update 2026-12-09: most of this is history now.** The sync is live in
+> production ([[project-erply-sync-live-20261016]]), so "Do not sync yet"
+> below no longer applies. The image backfill ran to 100% on 2026-08-03
+> ([[project-erply-image-backfill]]). TODOs #5/#6 (the 143 missing from
+> Erply) were resolved 2026-08-05/06: all orphans, now hidden
+> ([[project-orphan-sku-review-resolved]]). #3 (real inventory) is the
+> standing decision to leave the fake 1000 stock alone for now
+> ([[project-fake-stock-1000-hold]]). The RLS advisory at the bottom is fixed
+> (migrations 0024, 0081). Still open: #1 (F286573 hold, both rows hidden)
+> and #7 (41 cross-family barcode collisions, physical check). Both are owner
+> or warehouse checks.
+
 ## Current state
 
 - Real Erply credentials (`ERPLY_CLIENT_CODE=552309`, `ERPLY_USERNAME`,
@@ -172,7 +184,7 @@ Full detail: [`project-erply-image-backfill`](memory/project-erply-image-backfil
    (`docs/BARCODE-CROSS-FAMILY-COLLISIONS.md`), prioritizing the 3
    systematic patterns.
 
-## Advisory (unrelated, surfaced in passing, still open)
+## Advisory (unrelated, surfaced in passing; fixed in migrations 0024 and 0081)
 
 `public.products_manually_hidden_backup_20260713` has Row Level Security
 disabled — fully exposed to the anon/authenticated Supabase keys. Not fixed

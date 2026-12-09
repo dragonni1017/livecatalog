@@ -4,8 +4,9 @@
  * Stub mode: runs when ERPLY_CLIENT_CODE is not set — returns sample data so
  * the cron and sync routes work end-to-end before credentials are available.
  *
- * To activate real mode: set ERPLY_CLIENT_CODE, ERPLY_USERNAME, ERPLY_PASSWORD
- * in your Vercel environment variables and remove the stub guard in getSessionKey().
+ * Real mode: ERPLY_CLIENT_CODE, ERPLY_USERNAME, ERPLY_PASSWORD are set in Vercel
+ * production (since ~2026-09-23). Keep the stub guards: they let local and CI
+ * runs (any environment without credentials) work without calling Erply.
  */
 
 // Literal ".ts": this module is also loaded by scripts/fix-product-names.ts
@@ -203,7 +204,7 @@ async function erplyPost<T>(params: Record<string, string>): Promise<ErplyRespon
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 async function getSessionKey(): Promise<string> {
-  // TODO: remove this guard once ERPLY_CLIENT_CODE / USERNAME / PASSWORD are set
+  // Keep: without credentials (local, CI) this stays in stub mode
   if (!isConfigured()) return 'stub-session-key'
 
   const data = await erplyPost<{ sessionKey: string }>({

@@ -136,4 +136,7 @@ not confident enough to place in either list:
   [[project-duplicate-barcode-families]]. `F287638` in that same barcode
   group is still wrong (unrelated green product) and is listed above.
 - `F286573-LPK` / `F286573-PK` (both "Artificial Pink Rose") — flagged as a
-  likely duplicate, not yet fixed, pending confirmation.
+  likely duplicate, not yet fixed, pending confirmation. Held on purpose
+  (different prices, QuickBooks doesn't settle it). Both rows are hidden,
+  so customers don't see it (re-checked 2026-10-15, see
+  [[project-duplicate-barcode-families]]).

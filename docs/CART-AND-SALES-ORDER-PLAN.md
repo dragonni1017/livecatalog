@@ -1,6 +1,6 @@
 # Shopping Cart + Sales Rep Notification — Feature Plan
 
-**Status:** Planning only — no code written yet.
+**Status:** Built (updated 2026-12-09). The cart (`app/(catalog)/cart/`), quote requests, customer accounts and QuickBooks keying (orders go in as Sales Orders through the Web Connector: `app/api/qbwc/route.ts`, `lib/qbxml.ts`) are all live, and the open questions below are settled. Kept as the original plan.
 **Builds on:** the existing read-only catalog (Next.js App Router + Supabase + Vercel). See `ROADMAP.md` Phase 4b, which deferred cart/checkout — this plan replaces that deferred item with a scoped-down, non-payment version.
 
 ## Decisions locked in

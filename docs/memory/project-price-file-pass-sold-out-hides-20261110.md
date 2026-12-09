@@ -41,6 +41,7 @@ missing, which is exactly that screen's rule (`app/admin/show-review/page.tsx`).
 a "Show" click puts a sold-out item back on the storefront. Any future bulk
 hide of complete products has the same effect. Open question for the user:
 write `show_review_kept_hidden` rows for them, or have the screen skip them.
+Resolved 2026-11-11 by #253: the screen leaves off products hidden as sold out.
 
 **Description batch 49 applied 2026-11-10** (built 2026-11-09, files
 `data/description-batch-49-*`, log + undo written, read back 32/32). All 32

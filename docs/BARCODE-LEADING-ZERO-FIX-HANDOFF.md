@@ -77,13 +77,13 @@ This session's sandbox had a stale/inconsistent view of the project directory wh
 
 ## Remaining tasks
 
-- [ ] **Run the `barcode_corrections` table-creation SQL above in the Supabase SQL editor** — required before audit logging actually persists anything. Until then, corrections are detected and applied correctly but silently not logged (see scope note above).
-- [ ] Run `npx tsc --noEmit` and `npm run build` — confirm all edited files (now including `app/api/import/route.ts` and `lib/types.ts`) compile clean (this session couldn't confirm it; see caveat above).
-- [ ] Query the live Supabase `products` table for `barcode` length distribution (`select length(barcode), count(*) from products where barcode is not null group by 1`) to find out how many existing rows have 7- or 11-digit (auto-recoverable) or 12-digit (ambiguous, needs the source file) barcodes. This session had no network access to Supabase to run this.
+- [x] **Run the `barcode_corrections` table-creation SQL above in the Supabase SQL editor** (done, confirmed live 2026-06-26, see Status) — required before audit logging actually persists anything. Until then, corrections are detected and applied correctly but silently not logged (see scope note above).
+- [x] (done 2026-06-26, both clean) Run `npx tsc --noEmit` and `npm run build` — confirm all edited files (now including `app/api/import/route.ts` and `lib/types.ts`) compile clean (this session couldn't confirm it; see caveat above).
+- [x] (done 2026-06-26, see Progress Log) Query the live Supabase `products` table for `barcode` length distribution (`select length(barcode), count(*) from products where barcode is not null group by 1`) to find out how many existing rows have 7- or 11-digit (auto-recoverable) or 12-digit (ambiguous, needs the source file) barcodes. This session had no network access to Supabase to run this.
 - [ ] Re-run the normal Excel import (or `node scripts/backfill-barcodes.mjs <path-to-source-xlsx>` — check `--dry-run` first) against the real source spreadsheet so the fixed parser corrects any already-corrupted `barcode` values in the DB.
 - [ ] Open the source spreadsheet (the one feeding TBarcode / the one used for import — likely the file referenced as the default path in `backfill-barcodes.mjs`) and check whether the "GTIN, UPC, EAN, or ISBN" column is formatted as **Text**, or as a Number with a zero-padding custom format (e.g. `00000000000`). Either is fine for this fix to work; if it's plain "General" Number formatting with no padding format at all, the leading zero may already be permanently lost in the source file itself (Excel discards it at the moment of typing), and the only real fix is re-entering those values as Text in the source sheet.
 - [ ] For any 12-digit barcodes found to be ambiguous (could be valid UPC-A or zero-stripped EAN-13), cross-check against the source spreadsheet / TBarcode rather than guessing in code.
-- [ ] Consider adding the verification script's checks as a real test file (e.g. `lib/__tests__/barcode.test.ts` or similar, if the project ever adds a test runner — it currently has none).
+- [x] ~~Consider adding the verification script's checks as a real test file.~~ The project has vitest now; `tests/xlsx.test.ts` covers keeping leading-zero barcodes on import and `tests/barcode-fill.test.ts` covers barcode normalising and check digits.
 
 ## Out of scope for this pass
 

@@ -83,6 +83,8 @@ inbox or the test orders"):
 Found on 2026-10-29, not yet in a PR: three real orders have a mistyped
 customer email domain, so the status emails will bounce (ORD-2026-0030,
 0035 and 0037). Possible follow-up: flag likely domain typos at checkout.
+Done: checkout now suggests a fix for a mistyped domain (`lib/email-typo.ts`,
+used in `app/(catalog)/cart/page.tsx`, tested in `tests/email-typo.test.ts`).
 
 ## Out of scope
 Any new email (a daily digest was proposed and declined 2026-10-26). New

@@ -3,9 +3,11 @@
 Split out from `docs/ROADMAP.md` on 2026-07-02.
 Companion file: `docs/ROADMAP-COMPLETED.md` (everything already shipped).
 
-**Updated 2026-12-08.** No open code items in the backlog. 2 design items
-awaiting design input, 5 items blocked on a setting or an outside answer, 9
-items on your side, and the unscoped brainstorm ideas below. The dashboard's
+**Updated 2026-12-09.** No open code items in the backlog. 2 design items
+awaiting design input, 9 items blocked on a setting or an outside answer, 11
+items on your side, and the unscoped brainstorm ideas below. A full sweep of
+every plan, handoff and `docs/memory/` node on 2026-12-09 folded their
+remaining open items in here, so this file is the one complete list. The dashboard's
 **Background jobs** panel (lib/job-health.ts) shows whether each scheduled
 job ran and worked; since 2026-12-08 it also covers backup completeness, the
 nightly clean-up and the QuickBooks invoice, rep-name and customer pulls.
@@ -36,7 +38,11 @@ or any other provider. Recorded rather than deleted so it stops resurfacing as
 | **Customer sync (Erply ↔ ly-usa.com)** | Rebuilt 2026-12-03 (#330, #333): cap on creates, multi-address matching, skip list in `customer_sync_skips` (seeded). Daily at 09:00 UTC but inert until `SYNC_CUSTOMERS_ENABLED=true` in Vercel. Creating ly-usa.com accounts also needs `SYNC_CUSTOMERS_CREATE_WOO=true`: WooCommerce's New account email is on, so those customers would get a welcome email |
 | **Order emails from sales@** | The mail server refuses sales@ as the sender ("not owned by user", checked 2026-12-03). Since #332 emails go out from the mailbox instead (Reply-To kept) and `/admin/emails` logs every send. Fix: set `SALES_ALERT_FROM` to the mailbox in Vercel, or make sales@ a Titan alias, then Send test email |
 | **ly-usa.com prices** | ly-usa.com shows case ×2.4 through a must-use plugin ("Dynamic Tier Pricing"), and Erply's Woo app doesn't carry price changes. The push script waits on the plugin's filter being removed |
-| **Sales-tax estimate by ship-to state** | Built 2026-10-19 (migration 0066, `lib/sales-tax.ts`, Admin → Sales Tax), estimate only and never sent to QuickBooks. Shows nothing until rates are entered: `sales_tax_states` still empty as of 2026-11-11, all 9 orders since saved as `not_collected`. Waiting on whoever owns tax to answer the questions in `docs/SALES-TAX-PLAN.md` |
+| **Sales-tax estimate by ship-to state** | Built 2026-10-19 (migration 0066, `lib/sales-tax.ts`, Admin → Sales Tax), estimate only and never sent to QuickBooks. Shows nothing until rates are entered: `sales_tax_states` still empty as of 2026-11-11, all 9 orders since saved as `not_collected`. Waiting on whoever owns tax to answer the questions in `docs/SALES-TAX-PLAN.md`. Same owner: Erply's only tax rate is "tax free 0%" (2026-12-03), so register sales carry no tax either |
+| **Sales tax phase 3: QuickBooks exemption** | Set the QuickBooks customer non-taxable (`CustomerMod`) once a resale certificate is verified. `docs/SALES-TAX-PLAN.md` → Phase 3 calls it a separate decision: it writes to the real customer list, so it waits on a yes. Exemptions stay hand-keyed in QuickBooks until then |
+| **Erply register sales → QuickBooks** | Nothing built: the Web Connector only keys lyusa.app orders. Plan plus 10 questions for whoever keeps the books in `docs/ERPLY-SALES-TO-QUICKBOOKS-PLAN.md` (#337); one migration + one PR once answered. Until then register sales are keyed by hand |
+| **Erply stock webhook** | Never switched on: `ERPLY_WEBHOOK_TOKEN` is unset in Vercel and the webhook isn't registered in Erply, so register sales reach lyusa.app stock only at the nightly sync. Little gain while most stock is the fake 1000 (Known gaps) |
+| **Label reader** | `scripts/read-product-labels.ts` built and merged 2026-10-06 (#99), never run: needs `ANTHROPIC_API_KEY` in `.env.local`, billed to the Anthropic API account (~$0.03/photo). See `docs/memory/project-label-reader-20261006.md` |
 
 ---
 
@@ -67,6 +73,9 @@ Future Brainstorm below.
 - "Usually buys" for reps: pull QuickBooks invoice line items (12 months,
   ~50k rows, ~10 MB with the nightly clean-up) so a rep can start an order
   with a customer's regular items. Worth it once reps use their lists.
+- Reps pick from a customer's saved ship-to addresses at checkout (offered
+  with the address book 2026-10-16, not chosen then;
+  `docs/memory/project-ship-to-address-book-20261016.md`).
 
 **Reps**
 - Rep activity for the office: per rep, customers, calls this week, quiet
@@ -75,6 +84,9 @@ Future Brainstorm below.
 
 **Inventory & fulfillment**
 - Multi-warehouse stock visibility
+- Low-stock alert settings in the admin (per-product thresholds, recipient);
+  v1 uses env vars only (`docs/LOW-STOCK-ALERTS-HANDOFF.md`). Little value
+  while most stock is the fake 1000.
 - ~~RMA / returns tracking~~ shipped 2026-12-04 (/admin/returns, migration 0091)
 - Shipping-carrier rate quotes + label generation (UPS/FedEx)
 
@@ -95,9 +107,10 @@ Future Brainstorm below.
       next and calls are empty. Ask the reps to answer "Which QuickBooks Rep
       code is yours?" on their home page, then Approve / Decline on
       `/admin/customer-reps` (a dashboard tile shows when answers wait).
-      "Use all" there covers 12 codes at once. Two pairs of codes are two
-      different people sharing a first name; two codes are people with no
-      login.
+      "Use all" there covers 12 codes at once. Owner questions
+      (`docs/memory/project-rep-customers-calls-20261208.md`): T/TLSHO and
+      CML/CLSHO are two different people sharing a first name; JASHO and
+      JACKY may be one person; LA and ML have no login.
 - [ ] **Homepage trust numbers (optional):** the homepage banner (2026-12-08)
       only says what the site already states. Years in business, how many
       stores buy from you, or certifications would make it stronger: send
@@ -117,6 +130,16 @@ Future Brainstorm below.
 - [ ] **QuickBooks changes and Show review** waiting for the owner:
       `/admin/quickbooks-changes` (20 as of 2026-12-03),
       `/admin/show-review` (47 ready).
+- [ ] **Product checks for the owner or warehouse** (each a look at the
+      product or invoice, no code): the 7 held barcode pairs incl. F286573
+      (all hidden, `project-duplicate-barcode-families`); the 41 cross-family
+      barcode collisions (`docs/BARCODE-CROSS-FAMILY-COLLISIONS.md`); ~25
+      case-count / pack-structure leftovers (`project-case-count-review-20261104`);
+      F287826's colour name (`project-carton-name-fixes-20261013`); photo
+      leftovers such as Brown Bear vs capybara, 13 size variants sharing one
+      photo, and possible duplicates like D701041/D701043
+      (`project-photo-review-fixes-20261130`); and whether Base and Exclusive
+      tiers can ever come from volume (`project-tier-auto-suggestion-blocked`).
 
 - [ ] **986 cartons still need physically measuring** (as of 2026-09-14) —
       395 on the storefront, 591 hidden. Nothing upstream has a figure for
