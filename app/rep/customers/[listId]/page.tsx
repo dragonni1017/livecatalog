@@ -6,6 +6,7 @@ import { ilikeExact } from '@/lib/order-access'
 import { emailsOf, loadOneCustomerRep, REP_SOURCE_LABEL } from '@/lib/customer-reps'
 import { ageLabel, startForContact } from '@/lib/saved-orders'
 import { listSaved } from '@/lib/saved-orders-db'
+import { loadCustomerShipTo } from '@/lib/customer-ship-to'
 import StartOrderForCustomer from '@/components/rep/StartOrderForCustomer'
 import SuggestCustomerInfo from '@/components/rep/SuggestCustomerInfo'
 import { FIELD_LABEL, STATUS_LABEL, type SuggestionRow } from '@/lib/customer-info-suggestions'
@@ -54,13 +55,19 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
   // details, and their website price tier when they have one.
   const customerLabel = c.companyName || c.fullName
   const profile = profiles[0]
-  const start = startForContact({
-    name: profile?.name || c.fullName,
-    company: customerLabel,
-    email: emails[0] ?? '',
-    phone: c.phone ?? '',
-    rep: me,
-  })
+  // Their ship-to options for the cart's picker: saved addresses, then past
+  // orders' (lib/customer-ship-to.ts). Only reached for this rep's customer.
+  const shipTo = await loadCustomerShipTo(db, emails, profiles.length > 0).catch(() => [])
+  const start = startForContact(
+    {
+      name: profile?.name || c.fullName,
+      company: customerLabel,
+      email: emails[0] ?? '',
+      phone: c.phone ?? '',
+      rep: me,
+    },
+    shipTo,
+  )
   const startTier = profiles.find((p) => p.price_tier_code)?.price_tier_code ?? null
   // QuickBooks invoice history (migration 0105); hidden until the first pull.
   const activity = await loadActivity(db, [c.listId]).catch(() => ({ ready: false, byId: new Map<string, CustomerActivity>(), pulledAt: null }))

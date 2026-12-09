@@ -29,7 +29,12 @@ migration 0058). They manage them on `/account` and pick one in the cart.
 
 **Why:** repeat wholesale buyers with several stores had one remembered
 address per browser.
-**How to apply:** reps placing orders for a customer can't see that
-customer's saved addresses. That option was offered and not chosen
-(2026-10-16), so treat it as a scoped-out follow-up, not a bug. Related:
+**How to apply:** since 2026-12-09 a rep's "Start an order" on
+/rep/customers/[listId] carries the customer's addresses to the cart
+(`lib/customer-ship-to.ts`): their saved book (auth user found by email,
+only when they have a `customers` profile), then past orders' ship-to,
+non-dismissed, deduped with `sameAddress`, max 10. Not an API: the list is
+built on the rep page after its own-customer check and rides in
+LS_START_FOR_KEY, so there's no new public route to guard. The rep's own
+book and "Save this address" are hidden for that order. Related:
 [[project-resale-certificates-20261016]] (same per-user pattern).

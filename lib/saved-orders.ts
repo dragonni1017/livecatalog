@@ -6,6 +6,7 @@
 import type { User } from '@supabase/supabase-js'
 import { piecesPer, unitSizes, unitsOffered, type OrderUnit } from '@/lib/order-units'
 import type { CheckoutContact } from '@/lib/types'
+import type { CustomerAddress } from '@/lib/customer-addresses'
 
 export const SAVED_ORDER_MAX_ITEMS = 200
 export const SAVED_ORDER_MAX_OPEN = 100
@@ -224,10 +225,20 @@ export const LS_NOTES_DRAFT_KEY = 'lyu_order_notes_draft'
 export const LS_START_FOR_KEY = 'lyu_start_order_for'
 export interface StartForPayload {
   contact: Partial<CheckoutContact>
+  // The customer's ship-to options (lib/customer-ship-to.ts), shown in the
+  // cart's picker instead of the rep's own address book.
+  addresses?: CustomerAddress[]
 }
 
-/** The checkout form a rep's new order for a customer starts with. */
-export function startForContact(c: { name: string; company: string; email: string; phone: string; rep: string }): StartForPayload {
+/**
+ * The checkout form a rep's new order for a customer starts with. Ship-to
+ * starts as the customer's first address (saved default, else latest order).
+ */
+export function startForContact(
+  c: { name: string; company: string; email: string; phone: string; rep: string },
+  addresses: CustomerAddress[] = [],
+): StartForPayload {
+  const ship = addresses[0]
   return {
     contact: {
       name: c.name,
@@ -235,14 +246,15 @@ export function startForContact(c: { name: string; company: string; email: strin
       email: c.email,
       phone: c.phone,
       placedByRep: c.rep,
-      shipAddress1: '',
-      shipAddress2: '',
-      shipCity: '',
-      shipState: '',
-      shipZip: '',
+      shipAddress1: ship?.address1 ?? '',
+      shipAddress2: ship?.address2 ?? '',
+      shipCity: ship?.city ?? '',
+      shipState: ship?.state ?? '',
+      shipZip: ship?.zip ?? '',
       poNumber: '',
       notes: '',
     },
+    ...(addresses.length ? { addresses } : {}),
   }
 }
 
