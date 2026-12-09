@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import { getAdminClient } from '@/lib/supabase'
 import OrderStatusControls from '@/components/admin/OrderStatusControls'
 import EnteredInQbToggle from '@/components/admin/EnteredInQbToggle'
+import ManagerApprovalPanel from '@/components/admin/ManagerApprovalPanel'
+import { holdFromRow } from '@/lib/manager-approval'
 import OrderDismissControls from '@/components/admin/OrderDismissControls'
 import OrderOwnerControl from '@/components/admin/OrderOwnerControl'
 import { loadRepAccounts } from '@/lib/rep-accounts'
@@ -45,6 +47,8 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
     .single<OrderRequest>()
 
   if (!order) notFound()
+  // select('*') carries the 0112 columns once applied; before that, not held.
+  const hold = holdFromRow(order as unknown as Record<string, unknown>)
 
   const { data: itemData } = await db
     .from('order_items')
@@ -126,6 +130,9 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
             </div>
           </div>
         </div>
+
+        {/* Rep custom prices waiting for / given manager approval (migration 0112). */}
+        {hold.needsApproval && <ManagerApprovalPanel id={order.id} hold={hold} placedBy={order.placed_by_rep} />}
 
         {/* Status controls */}
         <section className="mb-6 rounded-xl bg-white border border-gray-200 p-5 shadow-sm">

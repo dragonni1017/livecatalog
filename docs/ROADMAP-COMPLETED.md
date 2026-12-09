@@ -307,6 +307,13 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   days and how many of those nobody called in 14 days, calls this week and in
   30 days (with "will order"), last call, open saved orders and the oldest;
   plus how many QuickBooks customers have no rep. Read-only.
+- **Manager approval for rep custom prices** (2026-12-09, migration 0112,
+  `lib/manager-approval.ts`): an order where a rep typed a hand price is held;
+  the office can't mark it Converted (queues QuickBooks) or tick "entered in
+  QuickBooks" until an admin presses "Approve custom prices" on the order page,
+  which shows each hand price against the usual one. Dashboard tile and an
+  orders-list filter/badge for held orders. Orders without hand prices are
+  unchanged.
 
 ## Backlog items completed
 

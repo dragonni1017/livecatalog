@@ -75,15 +75,23 @@ export default function OrdersTable({
   initialSearch,
   initialFollowUp = false,
   nowIso,
+  managerIds = [],
+  initialManagerOnly = false,
 }: {
   orders: OrderRow[]
   initialSearch?: string
   /** Start on "Needs follow-up" (/admin/orders?view=followup, the dashboard link). */
   initialFollowUp?: boolean
   nowIso: string
+  /** Orders whose rep custom prices wait for approval (migration 0112). */
+  managerIds?: string[]
+  /** Start on just those (/admin/orders?view=manager, the dashboard link). */
+  initialManagerOnly?: boolean
 }) {
   // Needs follow-up: waiting orders only (new, not dismissed), oldest first.
   const [followUp, setFollowUp] = useState(initialFollowUp)
+  const held = useMemo(() => new Set(managerIds), [managerIds])
+  const [managerOnly, setManagerOnly] = useState(initialManagerOnly && managerIds.length > 0)
   const waitingCount = useMemo(() => orders.filter(isWaiting).length, [orders])
   // Later quote from the same customer etc., for closing old ones (lib/order-cleanup.ts).
   const hints = useMemo(() => cleanupHints(orders), [orders])
@@ -98,6 +106,7 @@ export default function OrdersTable({
     const q = search.trim().toLowerCase()
     const rows = orders.filter((o) => {
       if (followUp && !isWaiting(o)) return false
+      if (managerOnly && !held.has(o.id)) return false
       if (!showDismissed && o.dismissed_at) return false
       if (status !== 'all' && o.status !== status) return false
       if (qb === 'entered' && !o.entered_in_qb) return false
@@ -109,7 +118,7 @@ export default function OrdersTable({
       return true
     })
     return followUp ? [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at)) : rows
-  }, [orders, status, qb, search, showDismissed, followUp])
+  }, [orders, status, qb, search, showDismissed, followUp, managerOnly, held])
 
   const selectCls =
     'rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500'
@@ -128,6 +137,19 @@ export default function OrdersTable({
         >
           Needs follow-up ({waitingCount})
         </button>
+        {held.size > 0 && (
+          <button
+            type="button"
+            onClick={() => setManagerOnly((v) => !v)}
+            aria-pressed={managerOnly}
+            className={
+              'rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ' +
+              (managerOnly ? 'bg-amber-700 text-white hover:bg-amber-800' : 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100')
+            }
+          >
+            Custom prices to approve ({held.size})
+          </button>
+        )}
         <input
           type="search"
           aria-label="Search orders by reference or customer" value={search}
@@ -226,6 +248,9 @@ export default function OrdersTable({
                     ) : (
                       <div className="flex flex-col items-start">
                         <OrderStatusBadge status={o.status} />
+                        {held.has(o.id) && (
+                          <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">Waiting for manager</span>
+                        )}
                         {isWaiting(o) && <WaitBadge createdAt={o.created_at} nowIso={nowIso} />}
                         {followUp && isWaiting(o) && (
                           <div className="mt-2">
