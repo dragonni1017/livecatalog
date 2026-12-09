@@ -1,6 +1,6 @@
 import { getAdminClient } from '@/lib/supabase'
-import { isEmailConfigured } from '@/lib/email'
-import { isLowStockEmailEnabled } from '@/lib/alert-settings'
+import { isSmtpConfigured } from '@/lib/email'
+import { getLowStockSettings } from '@/lib/alert-settings'
 import { NO_RESULTS_PREFIX, type DemandEvent } from '@/lib/hidden-search-demand'
 import {
   heldPricesCheck, lowStockEmailCheck, priceDisplayCheck, searchCheck, staleReviewCheck, summarizeSearches,
@@ -41,7 +41,7 @@ export interface CatalogHealth {
 
 export async function loadCatalogHealth(db: Db, nowMs = Date.now()): Promise<CatalogHealth> {
   const since = new Date(nowMs - SEARCH_DAYS * 86_400_000).toISOString()
-  const [visible, syncRow, held, pending, display, switchOn, codes, zero, totalSearches] = await Promise.all([
+  const [visible, syncRow, held, pending, display, lowStock, codes, zero, totalSearches] = await Promise.all([
     safe('visible products', () => pageAll<VisibleProduct>((a, b) =>
       db.from('products').select('id, sku, name, price_cents, image_url, needs_photo').eq('is_active', true).eq('manually_hidden', false).order('sku').range(a, b))),
     safe('sync run', async () => {
@@ -72,7 +72,7 @@ export async function loadCatalogHealth(db: Db, nowMs = Date.now()): Promise<Cat
       if (error) throw new Error(error.message)
       return data as { show_price_listing: boolean; show_price_detail: boolean }
     }),
-    safe('low-stock switch', () => isLowStockEmailEnabled(db)),
+    safe('low-stock settings', () => getLowStockSettings(db)),
     safe('product codes', async () => {
       const rows = await pageAll<{ sku: string; barcode: string | null; is_active: boolean; manually_hidden: boolean }>((a, b) =>
         db.from('products').select('sku, barcode, is_active, manually_hidden').order('id').range(a, b))
@@ -99,7 +99,7 @@ export async function loadCatalogHealth(db: Db, nowMs = Date.now()): Promise<Cat
   const run = syncRow?.run ?? null
   add('Visible products', visible != null, () => visibleProductsCheck(visible!))
   add('Nightly sync', syncRow != null, () => syncCheck(run, nowMs))
-  add('Low-stock email', switchOn != null, () => lowStockEmailCheck({ switchOn: switchOn!, recipientSet: isEmailConfigured(), lastResult: run?.details?.lowStock }))
+  add('Low-stock email', lowStock != null, () => lowStockEmailCheck({ switchOn: lowStock!.enabled, recipientSet: isSmtpConfigured() && lowStock!.recipients.length > 0, lastResult: run?.details?.lowStock }))
   add('Prices on the storefront', display != null, () => priceDisplayCheck(display!.show_price_listing, display!.show_price_detail))
   add('Prices waiting for Erply', held != null, () => heldPricesCheck(held!))
   add('Price Review queue', pending != null, () => staleReviewCheck(pending!))
