@@ -108,23 +108,31 @@ export function buildItemFullQueryRq(args: {
 // fields parseInvoicePullRs reads are asked for: asking for everything made
 // the customer pull fail on one unreadable record (2026-12-08), and invoices
 // carry far more (lines, addresses). Element order is qbXML's:
-// MaxReturned, TxnDateRangeFilter, IncludeRetElement.
+// MaxReturned, TxnDateRangeFilter, IncludeLineItems, IncludeRetElement.
+//
+// withLines (migration 0111, "Usually buys") also asks for the line items:
+// IncludeLineItems plus the two line aggregates, so still nothing else
+// (no addresses, memos or links).
 export const INVOICE_PULL_FIELDS = ['TxnID', 'CustomerRef', 'TxnDate', 'Subtotal'] as const
+export const INVOICE_LINE_FIELDS = ['InvoiceLineRet', 'InvoiceLineGroupRet'] as const
 export function buildInvoicePullRq(args: {
   iterator: 'Start' | 'Continue'
   iteratorID?: string | null
   maxReturned: number
   /** yyyy-mm-dd, inclusive. */
   fromDate: string
+  withLines?: boolean
 }): string {
   const iterAttr =
     args.iterator === 'Continue' && args.iteratorID
       ? ` iterator="Continue" iteratorID="${xmlEscape(args.iteratorID)}"`
       : ` iterator="Start"`
-  const include = INVOICE_PULL_FIELDS.map((f) => `<IncludeRetElement>${f}</IncludeRetElement>`).join('')
+  const fields = args.withLines ? [...INVOICE_PULL_FIELDS, ...INVOICE_LINE_FIELDS] : INVOICE_PULL_FIELDS
+  const include = fields.map((f) => `<IncludeRetElement>${f}</IncludeRetElement>`).join('')
   return wrapQbxml(
     `<InvoiceQueryRq requestID="1"${iterAttr}><MaxReturned>${args.maxReturned}</MaxReturned>` +
       `<TxnDateRangeFilter><FromTxnDate>${xmlEscape(args.fromDate)}</FromTxnDate></TxnDateRangeFilter>` +
+      `${args.withLines ? '<IncludeLineItems>true</IncludeLineItems>' : ''}` +
       `${include}</InvoiceQueryRq>`,
   )
 }
@@ -486,6 +494,18 @@ export interface QbInvoiceHeader {
   /** yyyy-mm-dd */
   txnDate: string
   subtotalCents?: number
+  /** Only when the pull asked for lines (withLines). */
+  lines?: QbInvoiceLine[]
+}
+
+/** One item line of an invoice (lines inside an item group are flattened in). */
+export interface QbInvoiceLine {
+  /** 1-based position among the invoice's item lines. */
+  lineNo: number
+  itemListId?: string
+  itemFullName?: string
+  qty?: number
+  amountCents?: number
 }
 
 export interface InvoicePullResult {
@@ -493,6 +513,40 @@ export interface InvoicePullResult {
   invoices: QbInvoiceHeader[]
   iteratorId?: string
   remainingCount?: number
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const asList = (v: any): any[] => (Array.isArray(v) ? v : v !== undefined && v !== null && v !== '' ? [v] : [])
+const num = (v: unknown): number | undefined => {
+  if (v === undefined || v === null || v === '') return undefined
+  const n = Number(v)
+  return Number.isFinite(n) ? n : undefined
+}
+
+/**
+ * An InvoiceRet's item lines, in order: plain lines and the lines inside item
+ * groups (the group header itself is not an item line). Lines without an item
+ * (subtotal, comment lines) are skipped. The parser puts all InvoiceLineRet
+ * before all InvoiceLineGroupRet, so a group's lines number after the plain
+ * ones; only the numbering, not the data, depends on that.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function invoiceLines(r: any): QbInvoiceLine[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const raw: any[] = [...asList(r.InvoiceLineRet), ...asList(r.InvoiceLineGroupRet).flatMap((g) => asList(g?.InvoiceLineRet))]
+  const out: QbInvoiceLine[] = []
+  for (const l of raw) {
+    if (!l?.ItemRef?.ListID && !l?.ItemRef?.FullName) continue
+    const amount = num(l.Amount)
+    out.push({
+      lineNo: out.length + 1,
+      itemListId: l.ItemRef.ListID ? String(l.ItemRef.ListID) : undefined,
+      itemFullName: l.ItemRef.FullName ? String(l.ItemRef.FullName) : undefined,
+      qty: num(l.Quantity),
+      amountCents: amount !== undefined ? Math.round(amount * 100) : undefined,
+    })
+  }
+  return out
 }
 
 /**
@@ -519,6 +573,7 @@ export function parseInvoicePullRs(xml: string): InvoicePullResult {
       customerName: r.CustomerRef.FullName ? String(r.CustomerRef.FullName) : undefined,
       txnDate: date,
       subtotalCents: Number.isFinite(sub) ? Math.round(sub * 100) : undefined,
+      ...(r.InvoiceLineRet !== undefined || r.InvoiceLineGroupRet !== undefined ? { lines: invoiceLines(r) } : {}),
     })
   }
   const iteratorId = rs?.['@_iteratorID'] ? String(rs['@_iteratorID']) : undefined

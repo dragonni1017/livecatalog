@@ -78,6 +78,7 @@ async function cleanupQuickBooksRows() {
   await admin.from('order_requests').delete().like('reference_code', 'E2E-%') // items cascade
   await admin.from('customer_followups').delete().like('qb_customer_list_id', 'E2E-%')
   await admin.from('qb_invoices').delete().like('txn_id', 'E2E-%')
+  await admin.from('qb_invoice_lines').delete().like('txn_id', 'E2E-%')
   await admin.from('rep_code_answers').delete().like('code', 'E2E%')
   await admin.from('qb_sales_reps').delete().like('initial', 'E2E%')
   await admin.from('customer_info_suggestions').delete().like('qb_customer_list_id', 'E2E-%')
@@ -430,6 +431,15 @@ try {
       ship_address1: '77 Depot Rd', ship_city: 'Fresno', ship_state: 'CA', ship_zip: '93721', subtotal_cents: 0,
     })
     check('test past order with a ship-to created', !past.error, past.error?.message)
+    // Their QuickBooks invoice lines (migration 0111) for "Usually buys": the
+    // pack/case product on two invoices, the pieces one on one.
+    const usual = await unitProducts()
+    const invLine = (txn, no, date, p, qty) => ({ txn_id: txn, line_no: no, customer_list_id: listId, txn_date: date, item_list_id: null, item_full_name: `Test:${p.sku}`, sku: p.sku, qty, amount_cents: 100 })
+    const linesIns = await admin.from('qb_invoice_lines').insert([
+      invLine(`E2E-INV1-${stamp}`, 1, '2026-09-01', usual.caseP, 4), invLine(`E2E-INV1-${stamp}`, 2, '2026-09-01', usual.pcP, 6),
+      invLine(`E2E-INV2-${stamp}`, 1, '2026-11-01', usual.caseP, 3),
+    ])
+    check('test QuickBooks invoice lines created', !linesIns.error, linesIns.error?.message)
     const custPath = `/rep/customers/${encodeURIComponent(listId)}`
     const ctx = await browser.newContext(desktop)
     await ctx.addCookies(repA.cookies)
@@ -476,6 +486,17 @@ try {
     check('the cart is empty for the new order', (await cartItems(page)).length === 0)
     const { data: savedRows } = await admin.from('saved_orders').select('id').eq('owner_user_id', repA.id)
     check('the first order was updated, not duplicated', savedRows?.length === 1, `${savedRows?.length} saved`)
+
+    // "Usually buys": most-invoiced first, then start an order with them.
+    await page.goto(HOST + custPath, { waitUntil: 'load' }); await settle(page)
+    const usualRows = page.getByRole('region', { name: 'Usually buys' }).locator('tbody tr')
+    check('"Usually buys" lists their two invoiced items, most often first', await usualRows.count() === 2 && (await usualRows.first().innerText()).includes('2 of 2'), await usualRows.first().innerText().catch(() => ''))
+    await scan(page, 'rep customer page with Usually buys')
+    await page.getByRole('button', { name: 'Start an order with 2 items' }).click()
+    await page.waitForURL((u) => u.pathname === '/cart', { timeout: 30000 }).catch(() => {}); await settle(page, 2500)
+    const started = Object.fromEntries((await cartItems(page)).map((i) => [i.productId, i]))
+    check('the order starts with both items, one pack of the pack product', started[usual.caseP.id]?.unit === 'pack' && started[usual.caseP.id]?.qty === usual.caseP.pack && started[usual.pcP.id]?.qty === 1, JSON.stringify(started))
+    check('and is for the customer', (await page.getByLabel('Company').inputValue()) === company)
     check('no page errors (rep customers)', errors.length === 0, errors.join(' | '))
     await ctx.close()
 

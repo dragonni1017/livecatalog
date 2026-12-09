@@ -14,8 +14,11 @@ import { upsertCustomerDirectoryPage } from '@/lib/qb-customer-directory-write'
 import {
   autoRequestInvoicePull,
   buildInvoicePullRequest,
+  dropInvoiceLinesNotSeen,
   dropInvoicesNotSeen,
   getInvoicePullState,
+  restartWithoutLines,
+  storeInvoiceLines,
   storeInvoicePage,
   updateInvoicePullState,
 } from '@/lib/qb-invoice-pull'
@@ -851,20 +854,32 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
   } else if (session?.pending_request_kind === 'invoice_query') {
     const result = parseInvoicePullRs(responseXml)
     const pull = await getInvoicePullState(db)
+    const withLines = !!pull?.with_lines
     const pulledSoFar = (pull?.pulled_count ?? 0) + result.invoices.length
+    const pulledAt = new Date().toISOString()
     if (!result.status.ok) {
-      await updateInvoicePullState(db, { status: 'error', iterator_id: null, error_message: result.status.message || 'Invoice pull failed' })
+      if (withLines) {
+        // A page that asked for lines failed (migration 0111): start over
+        // without them, so the invoice headers ("gone quiet") still arrive.
+        await restartWithoutLines(db, `QuickBooks: ${result.status.message || `status ${result.status.code}`}`)
+      } else {
+        await updateInvoicePullState(db, { status: 'error', iterator_id: null, error_message: result.status.message || 'Invoice pull failed' })
+      }
     } else {
       // Never let a failed write look like a successful pull (same rule as the item pull).
-      const storeFailed = await storeInvoicePage(db, result.invoices)
+      const storeFailed = await storeInvoicePage(db, result.invoices, pulledAt)
+      const linesFailed = !storeFailed && withLines ? await storeInvoiceLines(db, result.invoices, pulledAt) : null
       if (storeFailed) {
         await updateInvoicePullState(db, { status: 'error', iterator_id: null, error_message: storeFailed })
+      } else if (linesFailed) {
+        await restartWithoutLines(db, linesFailed)
       } else if (result.iteratorId && (result.remainingCount ?? 0) > 0) {
         await updateInvoicePullState(db, { status: 'in_progress', iterator_id: result.iteratorId, pulled_count: pulledSoFar })
         shouldClearPending = false
       } else {
         await updateInvoicePullState(db, { status: 'done', iterator_id: null, pulled_count: pulledSoFar, completed_at: new Date().toISOString() })
         await dropInvoicesNotSeen(db, pull?.requested_at ?? null)
+        if (withLines) await dropInvoiceLinesNotSeen(db, pull?.requested_at ?? null)
       }
     }
   }
