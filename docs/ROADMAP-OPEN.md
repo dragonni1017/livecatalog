@@ -66,7 +66,8 @@ Future Brainstorm below.
 ## Future Brainstorm (unscoped)
 
 **Catalog & browsing**
-- Product comparison (side-by-side spec view)
+- ~~Product comparison (side-by-side spec view)~~ shipped 2026-12-09
+  (`/compare`, Compare button on product pages)
 
 **Ordering & quotes**
 - Manager approval step (rep → manager → admin)

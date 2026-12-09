@@ -286,6 +286,12 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   known emails. `/admin/newsletter` lists signups, downloads a CSV and removes
   one on request (audited with a masked address). Collected only: nothing is
   emailed to the list.
+- **Product comparison** (2026-12-09, `lib/compare.ts`, `/compare`): a
+  Compare button on product pages keeps up to 4 product ids in the browser;
+  `/compare?ids=` (shareable) shows photo, price, pack, order-by units,
+  stock, SKU, category, description and Add to cart side by side, following
+  the display settings and the approved-customers price rule. Hidden or
+  inactive products are left out; not indexed by search engines.
 
 ## Backlog items completed
 

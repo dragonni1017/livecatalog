@@ -18,6 +18,7 @@ import StockBadge from '@/components/catalog/StockBadge'
 import Barcode from '@/components/catalog/Barcode'
 import AddToCartButton from '@/components/catalog/AddToCartButton'
 import FavoriteButton from '@/components/catalog/FavoriteButton'
+import CompareButton from '@/components/catalog/CompareButton'
 import ProductCard from '@/components/catalog/ProductCard'
 import ProductDetailPrice from '@/components/catalog/ProductDetailPrice'
 import GatedPrice from '@/components/catalog/GatedPrice'
@@ -286,6 +287,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
             <SaveToGuideButton
               items={[{ product_id: product.id, qty: piecesPer(defaultUnit(unitSizes(product.name)), unitSizes(product.name)), unit: defaultUnit(unitSizes(product.name)) }]}
             />
+            {/* Side-by-side comparison (/compare, lib/compare.ts). */}
+            <CompareButton productId={product.id} />
 
             <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm text-blue-800">
               <svg className="mt-0.5 h-4 w-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">

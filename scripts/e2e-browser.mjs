@@ -234,6 +234,45 @@ try {
     await scan(page, 'footer newsletter signed up')
     await ctx.close()
   }
+  // Side-by-side comparison (/compare, lib/compare.ts): two products from
+  // their pages, the table, removing one, and the page on a phone.
+  {
+    const { caseP, pcP } = await unitProducts()
+    if (caseP && pcP) {
+      const ctx = await browser.newContext(desktop)
+      const page = await ctx.newPage()
+      const errors = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      for (const p of [caseP, pcP]) {
+        await page.goto(HOST + `/product/${p.id}`, { waitUntil: 'load' }); await settle(page)
+        await page.getByRole('button', { name: 'Compare', exact: true }).click()
+      }
+      check('product page: Compare button marks it in the comparison', await page.getByRole('button', { name: 'In comparison' }).getAttribute('aria-pressed') === 'true')
+      await page.getByRole('link', { name: /Compare 2 products/ }).click()
+      await page.waitForURL(/\/compare\?ids=/, { timeout: 30000 }).catch(() => {})
+      await settle(page)
+      const heads = await page.locator('thead th[scope="col"]').count()
+      check('compare page shows both products side by side', heads === 2, `${heads} columns`)
+      check('compare page lists the case size to order by', (await page.getByRole('row', { name: /^Order by/ }).innerText()).includes(`Case of ${caseP.case}`))
+      await scan(page, 'compare page (2 products)')
+      const twoUrl = page.url()
+      await page.getByRole('button', { name: /^Remove .* from the comparison$/ }).first().click()
+      await page.waitForFunction(() => document.querySelectorAll('thead th[scope="col"]').length === 1, null, { timeout: 15000 }).catch(() => {})
+      check('removing one leaves the other', await page.locator('thead th[scope="col"]').count() === 1)
+      await page.goto(HOST + '/compare?ids=nope-not-real', { waitUntil: 'load' }); await settle(page)
+      check('a link with unknown ids shows the empty state', await page.getByText('No products to compare yet.').count() === 1)
+      check('no page errors (compare)', errors.length === 0, errors.join(' | '))
+      await ctx.close()
+      const [deviceName, device] = PHONES[0]
+      const pctx = await browser.newContext(device)
+      const pp = await pctx.newPage()
+      await pp.goto(twoUrl, { waitUntil: 'load' }); await settle(pp)
+      await phoneChecks(pp, deviceName, 'compare page')
+      await pctx.close()
+    } else {
+      check('found products to compare', false, 'no visible priced pack/case and piece products')
+    }
+  }
 
   // ── Customer ───────────────────────────────────────────────────────────
   section('Customer')
