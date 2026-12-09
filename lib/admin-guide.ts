@@ -117,6 +117,7 @@ export const DAILY: Step[] = [
   { text: 'Needs follow-up: answer new quote requests, red ones first.', href: '/admin/orders?view=followup', link: 'Needs follow-up' },
   { text: 'QuickBooks Setup: any problems listed at the bottom.', href: '/admin/quickbooks', link: 'QuickBooks Setup' },
   { text: 'Catalog health: last night’s sync ran, and nothing visible is missing a price or photo.', href: '/admin/catalog-health', link: 'Catalog health' },
+  { text: 'Dashboard: every row under Background jobs is green. A red one says what’s wrong and links to the screen that fixes it (backup, clean-up, QuickBooks pulls, emails).', href: '/admin', link: 'Dashboard' },
 ]
 
 export interface Task {
@@ -221,9 +222,11 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
           'Under “QuickBooks Rep field → rep account”, pick the rep account for each set of QuickBooks initials; their customers follow.',
           'Each code shows who it is from QuickBooks’ sales rep list (refreshed weekly; Refresh names from QuickBooks to update now).',
           'Where the site has a good guess it shows “Suggested: … (why)” under the code: check it, then click Use (or Use all suggestions). Show-account codes (…SHO) get a suggestion once their main code is matched.',
+          'Reps are asked on their own rep page which codes are theirs. A “yes” shows in green under the code as “<rep> says this is them”: click Approve to match the code to them, or Decline. The dashboard shows “Reps named their Rep codes” while any are waiting.',
+          'A suggestion marked in amber means QuickBooks has two different people who fit the same login (for example two people with the same first name): ask the rep which one they are, or wait for their answer, rather than using it.',
           'To set a rep for particular customers, filter (No rep, a rep, or search), tick them, choose the rep and click Set rep.',
         ],
-        after: 'A rep set here wins over QuickBooks’ Rep field and isn’t written to QuickBooks. Reps see their customers under My customers on their rep page.',
+        after: 'A rep set here wins over QuickBooks’ Rep field and isn’t written to QuickBooks. Reps see their customers under My customers on their rep page. Approving a rep’s answer (or picking a rep for a code yourself) declines anyone else who said that code was theirs; Use all leaves out codes a rep has answered.',
       },
       {
         screen: 'Customer info from reps',
@@ -322,7 +325,7 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         href: '/admin/backups',
         what: 'A copy of orders, customers, returns, products, prices, settings and review queues, saved every night. Kept 30 days, plus the 1st of each month for a year.',
         steps: [
-          'Nothing to do day to day: the dashboard’s Background jobs panel warns if a night was missed or failed.',
+          'Nothing to do day to day: the dashboard’s Background jobs panel warns if a night was missed or failed, or saved fewer tables than it should. Then it names the missing tables: usually a new migration that hasn’t been run in the Supabase SQL editor yet.',
           'Before a big change, click Run backup now.',
           'To undo a bad change to one table, follow “Restoring a table” at the bottom of the page (a dry run first; it never deletes rows).',
         ],
@@ -334,6 +337,7 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         steps: [
           'Nothing to do: it re-pulls itself weekly when Web Connector runs.',
           'To refresh now, click Pull invoice history and let Web Connector run (it shows progress).',
+          'The dashboard’s Background jobs panel turns “QuickBooks invoice pull” red if it hasn’t finished in 8 days, failed, or has been stuck for a day (usually the QuickBooks PC or Web Connector is off). The customer pull and rep names have rows there too; the customer pull only runs when you click it, so it turns red after a month to remind you.',
         ],
         after: 'Invoices older than 12 months, or voided in QuickBooks, drop off at the next pull.',
       },
@@ -342,7 +346,7 @@ export const ROLES: { who: string; intro: string; tasks: Task[] }[] = [
         href: '/admin/database',
         what: 'How full the database is against the Supabase plan (500 MB on the free plan), its largest tables, and what is cleared every night.',
         steps: ['Nothing to do day to day: the dashboard shows “Database nearly full” from 80%.'],
-        after: 'Each night, after a good backup, old Web Connector visits (30 days), page views and searches (6 months) and change history (1 year) are deleted; hide decisions are kept.',
+        after: 'Each night, after a good backup, old Web Connector visits (30 days), page views and searches (6 months) and change history (1 year) are deleted; hide decisions are kept. “Nightly clean-up” under Background jobs on the dashboard shows what was removed, and turns red if it failed or stopped running.',
       },
       {
         screen: 'Zero-result searches',

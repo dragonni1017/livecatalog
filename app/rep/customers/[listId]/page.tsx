@@ -93,7 +93,7 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
         <dl className="mt-5 grid gap-4 rounded-xl border border-gray-200 bg-white p-5 text-sm sm:grid-cols-2">
           <div><dt className="text-xs text-gray-600">Email</dt><dd className="break-all text-gray-900">{emails.length ? emails.map((e) => <a key={e} href={`mailto:${e}`} className="block text-red-700 underline">{e}</a>) : (c.email || '—')}</dd></div>
           <div><dt className="text-xs text-gray-600">Phone</dt><dd className="text-gray-900">{c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="text-red-700 underline">{c.phone}</a> : '—'}</dd></div>
-          <div><dt className="text-xs text-gray-600">Sales rep</dt><dd className="text-gray-900">You{c.source && <span className="text-gray-600"> ({REP_SOURCE_LABEL[c.source]}{c.salesRep ? `, QuickBooks: ${c.salesRep}` : ''})</span>}</dd></div>
+          <div><dt className="text-xs text-gray-600">Sales rep</dt><dd className="text-gray-900">You{c.source && <span className="text-gray-600"> ({c.source === 'quickbooks' && c.salesRep ? `QuickBooks: ${c.salesRep}` : `${REP_SOURCE_LABEL[c.source]}${c.salesRep ? `, QuickBooks: ${c.salesRep}` : ''}`})</span>}</dd></div>
           <div>
             <dt className="text-xs text-gray-600">Website account</dt>
             <dd className="text-gray-900">
@@ -116,6 +116,27 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
         <StartOrderForCustomer customerLabel={customerLabel} start={start} tierCode={startTier} />
         {guideEmail && (
           <p className="mt-3 text-sm"><Link href={`/rep/order-guides?email=${encodeURIComponent(guideEmail)}`} className="text-red-700 underline">Order guide for this customer</Link></p>
+        )}
+
+        {/* Calls first: it's what a rep does from this page on the phone. */}
+        {callHistory && (
+          <section aria-labelledby="calls-h" className="mt-8">
+            <h2 id="calls-h" className="text-lg font-semibold text-gray-900">Calls</h2>
+            <div className="mt-2 rounded-xl border border-gray-200 bg-white p-4">
+              <LogCall endpoint="/rep/api/followups" listId={c.listId} customerLabel={customerLabel} />
+              {callHistory.length > 0 && (
+                <ul aria-label="Calls to this customer" className="mt-3 divide-y divide-gray-100 text-sm">
+                  {callHistory.map((f) => (
+                    <li key={f.id} className="py-2">
+                      <span className="font-medium text-gray-900">{OUTCOME_LABEL[f.outcome]}</span>
+                      <span className="text-gray-600"> · {ago(f.logged_at)} · {f.logged_by === me ? 'you' : f.logged_by.split('@')[0]}</span>
+                      {f.note && <span className="block text-gray-700">{f.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
         )}
 
         <h2 className="mt-8 text-lg font-semibold text-gray-900">Your saved orders for this customer</h2>
@@ -151,26 +172,6 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
               </ul>
             )}
           </>
-        )}
-
-        {callHistory && (
-          <section aria-labelledby="calls-h" className="mt-8">
-            <h2 id="calls-h" className="text-lg font-semibold text-gray-900">Calls</h2>
-            <div className="mt-2 rounded-xl border border-gray-200 bg-white p-4">
-              <LogCall endpoint="/rep/api/followups" listId={c.listId} customerLabel={customerLabel} />
-              {callHistory.length > 0 && (
-                <ul aria-label="Calls to this customer" className="mt-3 divide-y divide-gray-100 text-sm">
-                  {callHistory.map((f) => (
-                    <li key={f.id} className="py-2">
-                      <span className="font-medium text-gray-900">{OUTCOME_LABEL[f.outcome]}</span>
-                      <span className="text-gray-600"> · {ago(f.logged_at)} · {f.logged_by === me ? 'you' : f.logged_by.split('@')[0]}</span>
-                      {f.note && <span className="block text-gray-700">{f.note}</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
         )}
 
         <h2 className="mt-8 text-lg font-semibold text-gray-900">Website orders and quotes</h2>

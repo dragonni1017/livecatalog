@@ -6,7 +6,8 @@
 // in a fresh browser), a rep's customers (QuickBooks Rep code, Start an
 // order, Suggest missing info), Rep codes (a rep says a code is theirs, the
 // office approves or declines) and logging calls, and axe accessibility scans
-// of states a plain page load misses (a cart WITH items, the /rep pages).
+// of states a plain page load misses (a cart WITH items, the /rep pages), and
+// the rep pages on phone-sized screens (no sideways scroll, 24 px tap targets).
 //
 // Not covered here: submitting an order (it emails the office). Admin pages
 // only with E2E_ADMIN_TOTP set to the server's ADMIN_TOTP_SECRET (local dev
@@ -218,7 +219,7 @@ try {
     page.on('pageerror', (e) => errors.push(e.message))
     if (view === 'desktop') {
       await page.goto(HOST + '/', { waitUntil: 'load' }); await settle(page)
-      check('header shows the tier switcher', await page.locator('header select').count() === 1)
+      check('header shows the tier switcher', await page.locator('header select:visible').count() === 1)
       check('header links the rep email', await page.locator('header').getByRole('link', { name: rep.email }).count() === 1)
       await page.goto(HOST + '/?q=bow', { waitUntil: 'load' }); await settle(page, 1500)
       check('Add buttons offer a custom price', await page.getByRole('button', { name: 'Custom price for this order' }).count() > 0)
@@ -471,6 +472,77 @@ try {
     }
     check('no page errors (rep codes and calls)', errors.length === 0, errors.join(' | '))
     await ctx.close()
+  }
+
+  // ── Rep pages on a phone ───────────────────────────────────────────────
+  // Reps work from their phones: each rep page on a small iPhone and a
+  // Pixel, with a test customer (a test-only Rep code mapped to this rep) and
+  // an unanswered test code so the "Which QuickBooks Rep code is yours?"
+  // question shows. Checks: nothing wider than the screen (no sideways
+  // scrolling), tap targets at least 24 px (WCAG 2.2 target-size), and axe.
+  // E2E_SHOTS=<folder> saves a full-page screenshot of each for a look.
+  section('Rep pages on a phone')
+  {
+    const phoneRep = await signIn('browser-phone', { role: 'rep' })
+    const personName = phoneRep.email.split('@')[0].replace(/[^a-z]/g, '')
+    const n = String(stamp).slice(-5)
+    const mappedCode = `E2EM${n}`, askCode = `E2EQ${n}`, listId = `E2E-P${stamp}`, company = `E2E Phone Wholesale Supply Co ${n}`
+    const now = new Date().toISOString()
+    const ins = await Promise.all([
+      admin.from('qb_sales_reps').insert({ initial: askCode, name: personName, is_active: true, qb_list_id: null, pulled_at: now }),
+      admin.from('qb_customer_directory').insert([
+        { qb_customer_list_id: listId, full_name: company, company_name: company, email: `${PREFIX}phonecust-${stamp}@example.com`, phone: null, sales_rep: mappedCode, pulled_at: now },
+        { qb_customer_list_id: `${listId}-Q`, full_name: `${company} Q`, company_name: `${company} Q`, email: null, phone: null, sales_rep: askCode, pulled_at: now },
+      ]),
+      admin.from('qb_rep_map').insert({ initials: mappedCode, rep_email: phoneRep.email, updated_by: 'e2e' }),
+      admin.from('customer_followups').insert({ qb_customer_list_id: listId, outcome: 'left_message', note: 'e2e: a longer note to see how it wraps on a narrow phone screen', logged_by: phoneRep.email, logged_at: now }),
+    ])
+    check('test customer, Rep codes and a call created', ins.every((r) => !r.error), ins.map((r) => r.error?.message).join(' '))
+    const pages = [
+      ['/rep', 'rep home'],
+      ['/rep/customers', 'My customers'],
+      [`/rep/customers/${encodeURIComponent(listId)}`, 'customer page'],
+      ['/rep/quotes', 'My quotes'],
+      ['/saved-orders', 'saved orders'],
+    ]
+    for (const [deviceName, device] of [['iPhone 13 Mini', devices['iPhone 13 Mini']], ['Pixel 7', devices['Pixel 7']]]) {
+      const ctx = await browser.newContext({ ...device, defaultBrowserType: undefined })
+      await ctx.addCookies(phoneRep.cookies)
+      const page = await ctx.newPage()
+      const errors = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      for (const [path, label] of pages) {
+        await page.goto(HOST + path, { waitUntil: 'load' }); await settle(page)
+        if (label === 'customer page') {
+          // Open the forms a rep uses on a call.
+          await page.getByRole('button', { name: `Log a call to ${company}` }).click().catch(() => {})
+          await settle(page, 500)
+        }
+        const wide = await page.evaluate(() => {
+          const w = window.innerWidth
+          const out = []
+          for (const el of document.querySelectorAll('body *')) {
+            const r = el.getBoundingClientRect()
+            if (r.width && r.right > w + 1) {
+              let p = el.parentElement, clipped = false
+              // A box inside the page that scrolls or clips (a table, a truncated name) is fine;
+              // hiding overflow on body/html just cuts the content off, so it doesn't count.
+              while (p && p !== document.body && p !== document.documentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') { clipped = p.getBoundingClientRect().right <= w + 1; break } p = p.parentElement }
+              if (!clipped) out.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${(el.textContent ?? '').trim().slice(0, 30)}" right=${Math.round(r.right)}`)
+            }
+          }
+          return { scroll: document.documentElement.scrollWidth, w, out: out.slice(0, 4) }
+        })
+        check(`${deviceName}: ${label} fits the screen (no sideways scroll)`, wide.scroll <= wide.w + 1 && wide.out.length === 0, `page ${wide.scroll}px on a ${wide.w}px screen; ${wide.out.join(' | ')}`)
+        await page.addScriptTag({ content: axeSource })
+        const t = await page.evaluate(async () => await window.axe.run(document, { runOnly: { type: 'rule', values: ['target-size'] } }))
+        check(`${deviceName}: ${label} tap targets at least 24 px`, t.violations.length === 0, t.violations.flatMap((v) => v.nodes.slice(0, 4).map((x) => `${x.target.join(' ')} ${x.html.slice(0, 90)}`)).join(' | '))
+        if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${deviceName.replace(/ /g, '-')}-${label.replace(/ /g, '-')}.png`, fullPage: true })
+        if (deviceName === 'Pixel 7') await scan(page, `phone: ${label}`)
+      }
+      check(`${deviceName}: no page errors`, errors.length === 0, errors.join(' | '))
+      await ctx.close()
+    }
   }
 } finally {
   await browser?.close()

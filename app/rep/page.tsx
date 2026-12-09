@@ -37,12 +37,12 @@ export default async function RepHomePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-2xl mx-auto px-4 py-10">
-        <div className="flex items-center justify-between mb-8">
-          <div>
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-gray-900">Rep Account</h1>
-            <p className="text-sm text-gray-500 mt-1">Signed in as {user?.email}</p>
+            <p className="text-sm text-gray-500 mt-1 break-all">Signed in as {user?.email}</p>
           </div>
-          <div className="flex items-center gap-4">
+          <nav aria-label="Rep pages" className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link
               href="/"
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
@@ -86,7 +86,7 @@ export default async function RepHomePage() {
               2FA setup
             </Link>
             <SignOutButton />
-          </div>
+          </nav>
         </div>
 
         {summary?.codes && <RepCodeQuestions questions={summary.codes.questions} waiting={summary.codes.waiting} />}
