@@ -33,6 +33,10 @@ describe('rate-limited routes answer 429', () => {
     const { POST } = await import('../app/api/credit-application/route')
     expect((await POST(post('http://x/api/credit-application', {}))).status).toBe(429)
   })
+  it('/api/newsletter', async () => {
+    const { POST } = await import('../app/api/newsletter/route')
+    expect((await POST(post('http://x/api/newsletter', { email: 'pat@shop.com' }))).status).toBe(429)
+  })
   it('/api/prices', async () => {
     const { POST } = await import('../app/api/prices/route')
     expect((await POST(post('http://x/api/prices', { ids: ['p1'] }))).status).toBe(429)

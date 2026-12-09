@@ -84,6 +84,7 @@ async function cleanupQuickBooksRows() {
   await admin.from('customer_rep_assignments').delete().like('qb_customer_list_id', 'E2E-%')
   await admin.from('qb_customer_directory').delete().like('qb_customer_list_id', 'E2E-%')
   await admin.from('qb_rep_map').delete().like('initials', 'E2E%')
+  await admin.from('newsletter_signups').delete().like('email', `${PREFIX}%`)
 }
 async function sweepLeftovers() {
   const { data } = await admin.auth.admin.listUsers({ perPage: 1000 })
@@ -216,6 +217,21 @@ try {
       check('signed-out cart makes no saved-address request', addressCalls.length === 0)
     }
     await scan(page, `cart with an item (${view})`)
+    await ctx.close()
+  }
+  // Footer "New arrivals by email" (migration 0110): signs up, stored once.
+  {
+    const ctx = await browser.newContext(desktop)
+    const page = await ctx.newPage()
+    await page.goto(HOST + '/', { waitUntil: 'load' }); await settle(page)
+    const newsEmail = `${PREFIX}news-${stamp}@example.com`
+    await page.getByLabel('Email for new-arrival news').fill(newsEmail)
+    await page.getByRole('button', { name: 'Sign up' }).click()
+    await page.getByText("Thanks, you're on the list.").waitFor({ timeout: 15000 }).catch(() => {})
+    check('footer newsletter signup thanks them', await page.getByText("Thanks, you're on the list.").count() === 1)
+    const { data: news, error: newsErr } = await admin.from('newsletter_signups').select('email, source').eq('email', newsEmail)
+    check('newsletter signup stored once, from the footer', !newsErr && news?.length === 1 && news[0].source === 'footer', newsErr?.message ?? JSON.stringify(news))
+    await scan(page, 'footer newsletter signed up')
     await ctx.close()
   }
 

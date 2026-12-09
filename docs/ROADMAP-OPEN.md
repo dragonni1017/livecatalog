@@ -93,7 +93,9 @@ Future Brainstorm below.
 - QuickBooks Online API (vs. current manual QB Desktop entry)
 
 **Marketing & growth**
-- Newsletter / new-arrivals email signup
+- ~~Newsletter / new-arrivals email signup~~ collecting since 2026-12-09
+  (footer form, `/admin/newsletter`). Sending to the list is a separate
+  decision, not scoped.
 
 ---
 
