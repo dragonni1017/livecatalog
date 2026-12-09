@@ -158,6 +158,17 @@ async function phoneChecks(page, deviceName, label) {
   if (deviceName === 'Pixel 7') await scan(page, `phone: ${label}`)
 }
 
+// The cart's "Save order" dialog: click Save and wait for the server's answer,
+// not a fixed pause (a dev server compiling the route on first use took longer
+// than 2.5 s and made the next check flaky). Returns the HTTP status.
+async function saveOrderAndWait(page) {
+  const answered = page.waitForResponse((r) => r.url().includes('/api/saved-orders') && r.request().method() !== 'GET', { timeout: 60000 }).catch(() => null)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const res = await answered
+  await settle(page, 500)
+  return res?.status() ?? null
+}
+
 async function addFirstProductToCart(page) {
   await page.goto(HOST + '/?q=bow', { waitUntil: 'load' }); await settle(page, 1500)
   await page.getByRole('button', { name: /^(Add|Backorder):/ }).first().click(); await settle(page, 500)
@@ -222,6 +233,7 @@ try {
     await page.goto(HOST + '/', { waitUntil: 'load' }); await settle(page)
     check('header shows Account, not Login', await headerLink(page, 'Account').count() === 1 && await headerLink(page, 'Login').count() === 0)
     check('no rep tier switcher for a customer', await page.locator('header select').count() === 0)
+    check('desktop search hint is the full one', await page.getByRole('searchbox', { name: 'Search products by name or SKU' }).getAttribute('placeholder').catch(() => null) === 'Search by name or SKU...')
     await addFirstProductToCart(page)
     check('no rep custom price for a customer', await page.getByRole('button', { name: 'Custom price for this order' }).count() === 0)
     check('cart offers the saved address', await page.getByLabel('Ship to a saved address').count() === 1)
@@ -300,7 +312,9 @@ try {
       await page.getByRole('button', { name: /^Save order/ }).click()
       check('"Customer email" defaults to the form email', (await page.getByLabel(/Customer email/).inputValue()) === buyer)
       await page.getByLabel('Name this order').fill('E2E saved order')
-      await page.getByRole('button', { name: 'Save', exact: true }).click(); await settle(page, 2500)
+      const saveStatus = await saveOrderAndWait(page)
+      check('saved order stored (2xx)', saveStatus >= 200 && saveStatus < 300, `got ${saveStatus}`)
+      await page.getByText(/Working on:/).first().waitFor({ timeout: 15000 }).catch(() => {})
       check('saved: cart shows "Working on"', await page.getByText(/Working on:/).count() > 0)
       await scan(page, 'cart working on a saved order')
       await ctx.close()
@@ -372,7 +386,8 @@ try {
     await page.getByRole('button', { name: /^Save order/ }).click()
     const label = await page.getByLabel('Name this order').inputValue()
     check('"Save order" is named after the customer', label.startsWith(company), label)
-    await page.getByRole('button', { name: 'Save', exact: true }).click(); await settle(page, 2500)
+    const repSave = await saveOrderAndWait(page)
+    check('rep saved order stored (2xx)', repSave >= 200 && repSave < 300, `got ${repSave}`)
     await page.goto(HOST + custPath, { waitUntil: 'load' }); await settle(page)
     check('customer page lists the saved order', await page.getByText(label, { exact: true }).count() > 0)
     await page.getByRole('button', { name: `Start an order for ${company}` }).click()
@@ -597,6 +612,7 @@ try {
         page.on('pageerror', (e) => errors.push(e.message))
         for (const [path, label] of pages) {
           await page.goto(HOST + path, { waitUntil: 'load' }); await settle(page)
+          if (label === 'home') check(`${deviceName}: search hint fits ("Search...")`, await page.getByRole('searchbox', { name: 'Search products by name or SKU' }).getAttribute('placeholder').catch(() => null) === 'Search...')
           await phoneChecks(page, deviceName, label)
         }
         await addFirstProductToCart(page)
