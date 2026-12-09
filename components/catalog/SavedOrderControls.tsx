@@ -89,6 +89,7 @@ export default function SavedOrderControls({
   mode,
   onMode,
   onDraftsMoved,
+  onRole,
 }: {
   items: CartItem[]
   /** The checkout form as it stands, read when saving. */
@@ -98,6 +99,8 @@ export default function SavedOrderControls({
   mode: SavedMode
   onMode: (m: SavedMode) => void
   onDraftsMoved: () => void
+  /** Who is signed in, once known (the cart shows the rep-only fields to reps and admin). */
+  onRole?: (r: SavedOrderRole) => void
 }) {
   const ids = useId()
   const [role, setRole] = useState<SavedOrderRole>('customer')
@@ -123,6 +126,7 @@ export default function SavedOrderControls({
         const data = (await res.json()) as { orders: unknown[]; role: SavedOrderRole }
         if (cancelled) return
         setRole(data.role)
+        onRole?.(data.role)
         setOpenCount(data.orders.length)
         onMode('server')
         try {
@@ -138,7 +142,7 @@ export default function SavedOrderControls({
     return () => {
       cancelled = true
     }
-  }, [onMode])
+  }, [onMode, onRole])
 
   if (mode === 'checking' || mode === 'unavailable') return null
 

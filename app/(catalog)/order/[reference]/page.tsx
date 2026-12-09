@@ -275,7 +275,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
-              <th className="px-3 py-3 w-12"></th>
+              <th className="px-3 py-3 w-12"><span className="sr-only">Photo</span></th>
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3 hidden sm:table-cell">SKU</th>
               {showPrices && <th className="px-4 py-3 text-right">Unit Price</th>}
