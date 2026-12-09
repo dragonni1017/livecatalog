@@ -1,6 +1,6 @@
 # Handoff: Live Inventory / Cycle-Count Reconciliation
 
-**Status:** Planning only — no code written yet.
+**Status:** Mostly built (updated 2026-12-09). `adjust_stock()` (migration 0018) is live, and every stock write goes through it, including `/admin/api/stock/bulk` (it has since its first commit; the Progress Log's "still not routed" note below was wrong). Fulfillment decrement shipped (migration 0037). The open questions below were answered: the webhooks are live, and fulfillment is tracked by `stock_decremented_at`. Only the cycle-count reconciliation screen (step 2) is unbuilt, and it is on hold: no stock count for now (user, 2026-12-03, `docs/memory/project-erply-golive-20261203.md`). Stock is kept in Erply.
 
 **For Claude Code:** read this fully before touching code. Update the "Progress Log" at the bottom as you work.
 

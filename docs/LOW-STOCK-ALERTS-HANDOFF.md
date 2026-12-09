@@ -1,6 +1,6 @@
 # Handoff: Low-Stock Reorder Email Alerts
 
-**Status:** Planned, not implemented. Picked up from a planning conversation — this doc has everything needed to build it without re-deriving context.
+**Status:** Shipped (updated 2026-12-09). Built as `lib/low-stock-alert.ts` (`checkLowStockAndNotify`, tested in `tests/low-stock-alert.test.ts`), called from the sync (`lib/product-sync.ts`), the stock-adjust routes, and the webhooks; the "webhooks deferred" gap below is closed. See `docs/ROADMAP-COMPLETED.md` (low-stock alert, webhook endpoints). The plan, open inputs and checklists below are the original pre-build record, not open work. Still not built, never requested: per-product thresholds and an admin screen for threshold/recipient (env vars only).
 
 **For Claude Code:** read this fully before touching code. Update the "Progress Log" section at the bottom as you work — check off steps, note any deviations from the plan, and record any new decisions made with the user so the next session (human or agent) isn't starting cold.
 

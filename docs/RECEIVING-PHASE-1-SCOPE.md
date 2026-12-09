@@ -85,7 +85,10 @@ back the `create table` above it.
   script is proven against real data. Same tolerance as
   `implausibleCaseMeasurement`'s four mirrors. Canonical copy is the lib.
 
-## Open blocker
+## Open blocker (resolved)
+
+Resolved: the `ERPLY_*` env vars are set in Vercel production (since
+~2026-09-23), so apply works from the deployed site. Original note:
 
 **Erply is configured locally but not in Vercel production.** Staging and
 preview work anywhere; the apply step needs `ERPLY_*` env vars in Vercel or it

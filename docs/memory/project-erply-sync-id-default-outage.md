@@ -71,6 +71,9 @@ next scheduled run without any further action, *assuming Vercel's Cron
 Jobs feature is actually invoking the endpoint at all* — see the separate,
 still-open concern below.
 
+**Resolved since:** the cron runs daily and each run is recorded on
+/admin/sync (see [[project-erply-sync-live-20261016]]). Original note:
+
 **Still open / worth checking separately:** while investigating, Vercel's
 own runtime logs showed **zero requests to `/api/sync` in the past 7
 days** — not errors, just no invocations at all. This is a distinct

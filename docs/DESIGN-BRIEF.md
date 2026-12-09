@@ -1,7 +1,7 @@
 # Design Brief — L&Y USA Catalog
 
-**Status:** open, no designer assigned yet
-**Last updated:** 2026-06-29
+**Status:** mostly done. Typography, loading states, quote clarity and the homepage hero have shipped (`docs/ROADMAP-COMPLETED.md` → "Design Backlog items completed"). Still open: Logo/Color (needs a real logo asset and an accent colour) and Visual merchandising (needs photography). No designer assigned.
+**Last updated:** 2026-12-09
 **Companion to:** `docs/ROADMAP-OPEN.md` → "Design Backlog (open)"
 
 Reference doc for whoever (designer, dev, or future agent) picks up the open design items. Each section is: current state → what's needed → where it lives in code.
