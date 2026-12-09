@@ -340,6 +340,14 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   first; filters for sales, storefront visible/hidden, department, and
   placeholder stock (the fake 1000, left out by default); CSV of all rows.
   Products added in the last 90 days are left out. Report only.
+- **"Due to reorder" for reps** (2026-12-09, `lib/due-to-reorder.ts`, no
+  migration: reads `customer_item_cadence` from 0115): an item a customer
+  bought on 3+ dates is due once the days since the last purchase pass 1.25x
+  its median gap, until 3x (then likely lost); gaps over 120 days (seasonal)
+  are left out; storefront products only. Rep home "Due to reorder" list
+  (customers with due items, most first); on the customer page an amber
+  "Due to reorder" box with "Start an order with the N due items" and a "Due"
+  badge in Usually buys; a "Due to reorder" column on Rep activity.
 
 ## Backlog items completed
 
