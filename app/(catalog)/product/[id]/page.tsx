@@ -19,6 +19,7 @@ import Barcode from '@/components/catalog/Barcode'
 import AddToCartButton from '@/components/catalog/AddToCartButton'
 import FavoriteButton from '@/components/catalog/FavoriteButton'
 import CompareButton from '@/components/catalog/CompareButton'
+import { pairedIds } from '@/lib/sales-stats'
 import ProductCard from '@/components/catalog/ProductCard'
 import ProductDetailPrice from '@/components/catalog/ProductDetailPrice'
 import GatedPrice from '@/components/catalog/GatedPrice'
@@ -114,44 +115,51 @@ export default async function ProductPage({ params }: ProductPageProps) {
   }
 
   // "Customers also ordered" — products most frequently co-purchased with this one.
-  // Uses two queries against order_items (RLS = service role only) + a JS count.
+  // From QuickBooks invoices first (product_pairs, lib/sales-stats.ts: 3+
+  // invoices together, up to 8 so hidden ones can drop out); with no pairs
+  // for this product, from website orders as before: two queries against
+  // order_items (RLS = service role only) + a JS count.
   let alsoOrdered: Product[] = []
   const db = getAdminClient()
-  const { data: orderRows } = await db
-    .from('order_items')
-    .select('order_id')
-    .eq('product_id', product.id)
-
-  const orderIds = (orderRows ?? []).map((r) => r.order_id)
-  if (orderIds.length > 0) {
-    const { data: coItems } = await db
+  let topIds = await pairedIds(db, product.id)
+  if (topIds.length === 0) {
+    const { data: orderRows } = await db
       .from('order_items')
-      .select('product_id')
-      .in('order_id', orderIds)
-      .neq('product_id', product.id)
-      .not('product_id', 'is', null)
+      .select('order_id')
+      .eq('product_id', product.id)
 
-    const counts: Record<string, number> = {}
-    for (const row of coItems ?? []) {
-      if (row.product_id) counts[row.product_id] = (counts[row.product_id] ?? 0) + 1
-    }
-    const topIds = Object.entries(counts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 4)
-      .map(([pid]) => pid)
+    const orderIds = (orderRows ?? []).map((r) => r.order_id)
+    if (orderIds.length > 0) {
+      const { data: coItems } = await db
+        .from('order_items')
+        .select('product_id')
+        .in('order_id', orderIds)
+        .neq('product_id', product.id)
+        .not('product_id', 'is', null)
 
-    if (topIds.length > 0) {
-      const { data: coProducts } = await getAdminClient()
-        .from('products')
-        .select('*, category:categories!products_category_id_fkey(*)')
-        .in('id', topIds)
-        .eq('is_active', true)
-        .eq('manually_hidden', false)
-      const byId = new Map((coProducts ?? []).map((p) => [p.id, p]))
-      alsoOrdered = topIds
-        .map((pid) => byId.get(pid))
-        .filter((p): p is NonNullable<typeof p> => !!p) as Product[]
+      const counts: Record<string, number> = {}
+      for (const row of coItems ?? []) {
+        if (row.product_id) counts[row.product_id] = (counts[row.product_id] ?? 0) + 1
+      }
+      topIds = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([pid]) => pid)
     }
+  }
+
+  if (topIds.length > 0) {
+    const { data: coProducts } = await getAdminClient()
+      .from('products')
+      .select('*, category:categories!products_category_id_fkey(*)')
+      .in('id', topIds)
+      .eq('is_active', true)
+      .eq('manually_hidden', false)
+    const byId = new Map((coProducts ?? []).map((p) => [p.id, p]))
+    alsoOrdered = topIds
+      .map((pid) => byId.get(pid))
+      .filter((p): p is NonNullable<typeof p> => !!p)
+      .slice(0, 4) as Product[]
   }
 
   return (

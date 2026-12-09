@@ -6,7 +6,8 @@ import { runAndRecordBackup } from '@/lib/backup-run'
 //
 // Nightly backup of the business data to the private `backups` bucket
 // (lib/backup.ts, migration 0098), then, only if it succeeded, the clean-up
-// of tables that grow forever (lib/data-retention.ts). Every /api/* route is public
+// of tables that grow forever (lib/data-retention.ts). Also rebuilds the sales
+// summaries when newer QuickBooks invoice lines exist. Every /api/* route is public
 // (middleware.ts), so the CRON_SECRET bearer check is the only guard, and it
 // fails closed (lib/request-auth.ts).
 
@@ -20,6 +21,19 @@ export async function GET(request: NextRequest) {
   const { getAdminClient } = await import('@/lib/supabase')
   const db = getAdminClient()
   const r = await runAndRecordBackup(db, 'cron /api/cron/backup')
+  // Sales summaries from QuickBooks invoice lines (lib/sales-stats.ts,
+  // migration 0115): only when newer lines exist, whatever the backup did.
+  let salesStats: string | null = null
+  try {
+    const { rebuildSalesStats, salesStatsStale } = await import('@/lib/sales-stats')
+    if (await salesStatsStale(db)) {
+      const s = await rebuildSalesStats(db)
+      salesStats = s.message
+      if (!s.ok) console.error('[cron/backup] sales summaries failed:', s.message)
+    }
+  } catch (err) {
+    console.error('[cron/backup] sales summaries failed:', err instanceof Error ? err.message : err)
+  }
   if (r.status === 'ok') {
     // Only after a good backup: drop what's past its keep window (lib/data-retention.ts).
     let retention: string | null = null
@@ -35,8 +49,8 @@ export async function GET(request: NextRequest) {
         console.error('[cron/backup] clean-up failed (backup is fine):', err instanceof Error ? err.message : err)
       }
     }
-    return NextResponse.json({ ok: true, date: r.manifest.date, rows: r.manifest.totalRows, bytes: r.manifest.totalBytes, retention })
+    return NextResponse.json({ ok: true, date: r.manifest.date, rows: r.manifest.totalRows, bytes: r.manifest.totalBytes, retention, salesStats })
   }
-  if (r.status === 'busy') return NextResponse.json({ ok: true, skipped: r.message })
-  return NextResponse.json({ ok: false, error: r.message }, { status: 500 })
+  if (r.status === 'busy') return NextResponse.json({ ok: true, skipped: r.message, salesStats })
+  return NextResponse.json({ ok: false, error: r.message, salesStats }, { status: 500 })
 }
