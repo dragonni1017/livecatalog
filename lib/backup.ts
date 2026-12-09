@@ -33,6 +33,7 @@ export const BACKUP_TABLES: BackupTable[] = [
   { table: 'resale_certificates', key: ['id'] },
   { table: 'credit_applications', key: ['id'] },
   { table: 'back_in_stock_requests', key: ['id'] },
+  { table: 'newsletter_signups', key: ['email'] },
   { table: 'erply_customers', key: ['customer_id'] },
   { table: 'customer_sync_skips', key: ['email'] },
   { table: 'order_guides', key: ['id'] },

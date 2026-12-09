@@ -280,6 +280,12 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   a rep's Start an order brings the customer's saved addresses (if they have
   a website account) and their past orders' ship-to; the cart prefills the
   first and the picker lists the customer's addresses, not the rep's own.
+- **Newsletter signup** (2026-12-09, migration 0110, `lib/newsletter.ts`):
+  "New arrivals by email" in the site footer; `/api/newsletter` is rate
+  limited (5/hour, shared), has a honeypot and answers the same for new and
+  known emails. `/admin/newsletter` lists signups, downloads a CSV and removes
+  one on request (audited with a masked address). Collected only: nothing is
+  emailed to the list.
 
 ## Backlog items completed
 

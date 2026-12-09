@@ -252,6 +252,7 @@ export default async function AdminDashboard() {
         { href: '/admin/saved-orders', title: 'Saved orders', note: 'Carts saved to finish later (not orders yet)' },
         { href: '/admin/users', title: 'Registered users', note: 'Buyer accounts: sign-up, last login, orders' },
         { href: '/admin/credit-applications', title: 'Net-terms applications', note: 'Approve or decline net-30 / net-60 terms' },
+        { href: '/admin/newsletter', title: 'Newsletter signups', note: 'New-arrivals email list from the footer; export' },
         { href: '/admin/resale-certificates', title: 'Resale certificates', note: 'Verify uploaded tax-exempt certificates' },
         { href: '/admin/returns', title: 'Returns', note: 'Approve or decline return requests; track credits' },
         { href: '/admin/reps', title: 'Rep performance', note: 'Orders, revenue and conversion by rep link' },

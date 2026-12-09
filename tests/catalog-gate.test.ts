@@ -49,6 +49,7 @@ describe('isUngatedApi', () => {
     '/api/reps',
     '/api/track',
     '/api/back-in-stock',
+    '/api/newsletter',
     '/api/credit-application',
     '/api/syncx',
     '/api/authx',

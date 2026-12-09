@@ -3,6 +3,7 @@
 // warehouse/store address + phone block. Previously this only existed inline
 // on the homepage (app/page.tsx) and nowhere else; extracted 2026-06-29.
 import Link from 'next/link'
+import NewsletterSignup from '@/components/catalog/NewsletterSignup'
 
 export default function Footer() {
   return (
@@ -31,6 +32,9 @@ export default function Footer() {
               Apply for net terms →
             </Link>
           </div>
+        </div>
+        <div className="mt-5 border-t border-gray-100 pt-5">
+          <NewsletterSignup />
         </div>
       </div>
       {/* Red accent bar */}
