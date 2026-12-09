@@ -314,6 +314,12 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   which shows each hand price against the usual one. Dashboard tile and an
   orders-list filter/badge for held orders. Orders without hand prices are
   unchanged.
+- **Outbound webhooks for order events** (2026-12-09, migration 0113,
+  `lib/webhooks.ts`, `/admin/webhooks`): admin-managed https endpoints get a
+  signed JSON POST (HMAC-SHA256 over "timestamp.body") on order.created and
+  order.status_changed, sent after the response; every delivery is logged
+  (30 days) with Resend, plus Send test event and New secret per endpoint.
+  Private / local addresses refused, redirects not followed, 8 s timeout.
 
 ## Backlog items completed
 

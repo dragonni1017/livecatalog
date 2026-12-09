@@ -28,6 +28,7 @@ export interface RetentionRule {
 export const RETENTION: RetentionRule[] = [
   { table: 'qb_sessions', column: 'opened_at', days: 30, what: 'QuickBooks Web Connector visits' },
   { table: 'analytics_events', column: 'created_at', days: 183, what: 'page views and searches' },
+  { table: 'webhook_deliveries', column: 'created_at', days: 30, what: 'webhook deliveries (migration 0113)' },
   { table: 'audit_log', column: 'created_at', days: 365, what: 'change history', keepActions: [SHOW_REVIEW_KEEP, SHOW_REVIEW_REOPEN, HIDE_ACTION, VISIBILITY_ACTION] },
 ]
 

@@ -3,6 +3,7 @@ import type { OrderStatus } from '@/lib/types'
 import { logAudit } from '@/lib/audit'
 import { notifyOrderStatusChange } from '@/lib/order-emails'
 import { HELD_MESSAGE, loadHold } from '@/lib/manager-approval'
+import { emitOrderEventLater } from '@/lib/webhooks'
 
 // This route lives under /admin, so middleware.ts already gates it behind the
 // admin auth cookie — no extra auth check needed here.
@@ -109,6 +110,11 @@ export async function PATCH(request: NextRequest) {
     // Best-effort customer notification — never blocks the response
     if (notify && hasStatus && (body.status === 'contacted' || body.status === 'converted' || body.status === 'lost')) {
       await notifyOrderStatusChange({ orderId: id, status: body.status, db })
+    }
+
+    // Outbound webhooks (migration 0113): only a real change, after the response.
+    if (hasStatus && current?.status !== body.status) {
+      emitOrderEventLater(db, 'order.status_changed', id, { previous_status: current?.status ?? null })
     }
 
     // Converting an order automatically queues it for QuickBooks Web
