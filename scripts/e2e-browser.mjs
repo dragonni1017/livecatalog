@@ -357,6 +357,15 @@ try {
       admin.from('qb_rep_map').insert({ initials: code, rep_email: repA.email, updated_by: 'e2e' }),
     ])
     check('test QuickBooks customer + Rep code created', ins.every((r) => !r.error), ins.map((r) => r.error?.message).join(' '))
+    // A past order of theirs, already converted and keyed, so its ship-to is
+    // offered when the rep starts a new order (lib/customer-ship-to.ts).
+    const pastRef = `E2E-SHIP-${stamp}`
+    const past = await admin.from('order_requests').insert({
+      reference_code: pastRef, access_token: crypto.randomUUID().replace(/-/g, ''), status: 'converted', entered_in_qb: true,
+      customer_name: company, customer_email: custEmail, customer_company: company,
+      ship_address1: '77 Depot Rd', ship_city: 'Fresno', ship_state: 'CA', ship_zip: '93721', subtotal_cents: 0,
+    })
+    check('test past order with a ship-to created', !past.error, past.error?.message)
     const custPath = `/rep/customers/${encodeURIComponent(listId)}`
     const ctx = await browser.newContext(desktop)
     await ctx.addCookies(repA.cookies)
@@ -383,6 +392,11 @@ try {
     await addFirstProductToCart(page)
     check('checkout starts with the customer', (await page.getByLabel('Company').inputValue()) === company && (await page.getByLabel('Email *').inputValue()) === custEmail)
     check('a rep sees "Placed by (rep)", set to them', await page.getByLabel('Placed by (rep)').inputValue().catch(() => '') === repA.email)
+    check('ship-to starts at their past order address', (await page.getByLabel('City *').inputValue()) === 'Fresno' && (await page.locator('#shipState').inputValue()) === 'CA')
+    const picker = page.getByLabel(`Ship to one of ${company}'s addresses`)
+    check("picker lists the customer's addresses, not the rep's", await picker.count() === 1 && (await picker.innerText()).includes(`Order ${pastRef}`))
+    check("no offer to save it to the rep's address book", await page.getByText('Save this address to my address book').count() === 0)
+    await scan(page, 'cart: rep order with customer ship-to')
     await page.getByRole('button', { name: /^Save order/ }).click()
     const label = await page.getByLabel('Name this order').inputValue()
     check('"Save order" is named after the customer', label.startsWith(company), label)

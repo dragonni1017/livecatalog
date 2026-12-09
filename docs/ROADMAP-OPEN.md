@@ -73,9 +73,6 @@ Future Brainstorm below.
 - "Usually buys" for reps: pull QuickBooks invoice line items (12 months,
   ~50k rows, ~10 MB with the nightly clean-up) so a rep can start an order
   with a customer's regular items. Worth it once reps use their lists.
-- Reps pick from a customer's saved ship-to addresses at checkout (offered
-  with the address book 2026-10-16, not chosen then;
-  `docs/memory/project-ship-to-address-book-20261016.md`).
 
 **Reps**
 - Rep activity for the office: per rep, customers, calls this week, quiet

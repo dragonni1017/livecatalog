@@ -276,6 +276,10 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   table is on neither list (#389).
 - Browser e2e covers saved orders, rep customers (#391), Rep code answers
   and calls (2026-12-08).
+- **Customer ship-to for rep orders** (2026-12-09, `lib/customer-ship-to.ts`):
+  a rep's Start an order brings the customer's saved addresses (if they have
+  a website account) and their past orders' ship-to; the cart prefills the
+  first and the picker lists the customer's addresses, not the rep's own.
 
 ## Backlog items completed
 

@@ -409,6 +409,8 @@ export default function CartPage() {
   // logged as a console error on every signed-out cart visit.
   const [savedAddresses, setSavedAddresses] = useState<CustomerAddress[] | null>(null)
   const [saveToBook, setSaveToBook] = useState(false)
+  // Set from a rep's "Start an order" (StartForPayload.addresses).
+  const [customerAddresses, setCustomerAddresses] = useState<CustomerAddress[] | null>(null)
   useEffect(() => {
     if (!hasAuthCookie()) return
     let cancelled = false
@@ -444,14 +446,18 @@ export default function CartPage() {
     state: contact.shipState ?? '',
     zip: contact.shipZip ?? '',
   }
+  // A rep's order for one of their customers picks from that customer's
+  // addresses (saved + past orders, lib/customer-ship-to.ts), never the rep's
+  // own book, and never offers to save into the rep's book.
+  const pickList = customerAddresses ?? savedAddresses
   // Which saved address the fields currently hold, if any. Derived rather than
   // stored, so typing over a picked address simply un-selects it.
-  const matchedAddressId = savedAddresses?.find((a) => sameAddress(a, typedAddress))?.id ?? ''
+  const matchedAddressId = pickList?.find((a) => sameAddress(a, typedAddress))?.id ?? ''
   const addressComplete = !!(typedAddress.address1.trim() && typedAddress.city.trim() && typedAddress.state.trim() && typedAddress.zip.trim())
-  const canSaveAddress = savedAddresses !== null && addressComplete && !matchedAddressId
+  const canSaveAddress = !customerAddresses && savedAddresses !== null && addressComplete && !matchedAddressId
 
   function pickSavedAddress(id: string) {
-    const a = savedAddresses?.find((x) => x.id === id)
+    const a = pickList?.find((x) => x.id === id)
     if (!a) return
     setContact({ ...contact, shipAddress1: a.address1, shipAddress2: a.address2 ?? '', shipCity: a.city, shipState: a.state, shipZip: a.zip })
   }
@@ -523,6 +529,7 @@ export default function CartPage() {
           resumedRef.current = true
           setStartingFor(true)
           setContact((c) => ({ ...c, ...start.contact, name: start.contact.name ?? '', email: start.contact.email ?? '' }))
+          if (Array.isArray(start.addresses) && start.addresses.length) setCustomerAddresses(start.addresses)
         }
       }
     } catch {
@@ -535,11 +542,11 @@ export default function CartPage() {
   useEffect(() => {
     if (!formRestored || !startingFor || workingOn) return
     try {
-      window.localStorage.setItem(LS_START_FOR_KEY, JSON.stringify({ contact } satisfies StartForPayload))
+      window.localStorage.setItem(LS_START_FOR_KEY, JSON.stringify({ contact, ...(customerAddresses ? { addresses: customerAddresses } : {}) } satisfies StartForPayload))
     } catch {
       /* localStorage unavailable */
     }
-  }, [formRestored, startingFor, workingOn, contact])
+  }, [formRestored, startingFor, workingOn, contact, customerAddresses])
   useEffect(() => {
     if (!formRestored || !workingOn) return
     try {
@@ -1109,10 +1116,10 @@ export default function CartPage() {
               <Field label="CC sales rep (email)" type="email" value={contact.ccEmail ?? ''} onChange={(v) => setContact({ ...contact, ccEmail: v })} />
               </>)}
               <Field label="PO number" value={contact.poNumber ?? ''} onChange={(v) => setContact({ ...contact, poNumber: v })} />
-              {savedAddresses && savedAddresses.length > 0 && (
+              {pickList && pickList.length > 0 && (
                 <div>
                   <label htmlFor="savedAddress" className="mb-1 block text-xs font-medium text-gray-600">
-                    Ship to a saved address
+                    {customerAddresses ? `Ship to one of ${contact.company || contact.name || 'this customer'}'s addresses` : 'Ship to a saved address'}
                   </label>
                   <select
                     id="savedAddress"
@@ -1123,7 +1130,7 @@ export default function CartPage() {
                     <option value="" disabled>
                       {addressComplete ? 'A different address (typed below)' : 'Choose an address…'}
                     </option>
-                    {savedAddresses.map((a) => (
+                    {pickList.map((a) => (
                       <option key={a.id} value={a.id}>
                         {addressSummary(a)}
                         {a.is_default ? ' (default)' : ''}
@@ -1131,7 +1138,11 @@ export default function CartPage() {
                     ))}
                   </select>
                   <p className="mt-1 text-xs text-gray-500">
-                    Manage addresses on <Link href="/account" className="underline hover:text-gray-600">your account</Link>.
+                    {customerAddresses ? (
+                      'Their saved addresses, then ones used on past orders.'
+                    ) : (
+                      <>Manage addresses on <Link href="/account" className="underline hover:text-gray-600">your account</Link>.</>
+                    )}
                   </p>
                 </div>
               )}
