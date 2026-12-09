@@ -92,13 +92,9 @@ Future Brainstorm below.
 - ~~Best Sellers and "Customers also ordered" from real sales~~ built
   2026-12-09 (migration 0115, `lib/sales-stats.ts`). Live once the first
   invoice pull with lines has run and the summaries are rebuilt.
-- **Slow-moving stock report (scoped 2026-12-09).** `/admin/slow-movers`
-  from `product_sales_stats`: products with stock and no sales in 12 months
-  (or only 1-2 invoices), with stock, last sold, stock value (stock x list
-  price), visible/hidden; biggest value first; department and visible
-  filters; CSV. Report only (hiding stays a person's call). Products at the
-  fake 1000 stock are labelled "placeholder stock" and hidden by default;
-  products added in the last 90 days are left out.
+- ~~Slow-moving stock report~~ built 2026-12-09 (`/admin/slow-movers`);
+  says "no sales data yet" until the sales summaries are rebuilt after the
+  first invoice pull with lines.
 
 **Inventory & fulfillment**
 - Multi-warehouse stock visibility
