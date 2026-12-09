@@ -69,6 +69,23 @@ export default function QbInvoicePullPanel({
     return () => clearInterval(id)
   }, [polling])
 
+  // Sales summaries (lib/sales-stats.ts, migration 0115): normally nightly.
+  const [rebuilding, setRebuilding] = useState(false)
+  const [rebuildMsg, setRebuildMsg] = useState<string | null>(null)
+  async function rebuild() {
+    setRebuilding(true)
+    setRebuildMsg(null)
+    try {
+      const res = await fetch('/admin/api/sales-stats', { method: 'POST' })
+      const json = (await res.json().catch(() => ({}))) as { message?: string }
+      setRebuildMsg(json.message ?? (res.ok ? 'Rebuilt.' : 'Could not rebuild.'))
+    } catch {
+      setRebuildMsg(TRANSPORT_ERROR)
+    } finally {
+      setRebuilding(false)
+    }
+  }
+
   async function request() {
     setBusy(true)
     setMsg(null)
@@ -125,9 +142,23 @@ export default function QbInvoicePullPanel({
         )}
       </div>
       <p className="mt-3 text-xs text-gray-600">
-        Only the date, customer and subtotal of each invoice are read. Reps see each customer&apos;s last invoice and who has
-        gone quiet on My customers.
+        Each invoice&apos;s date, customer, subtotal and item lines are read (no addresses or memos). Reps see each customer&apos;s
+        last invoice, who has gone quiet and what they usually buy; the storefront&apos;s Best Sellers and &ldquo;Customers also
+        ordered&rdquo; come from the sales summaries, rebuilt nightly after a pull.
       </p>
+      {!unavailable && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={rebuild}
+            disabled={rebuilding}
+            className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
+          >
+            {rebuilding ? 'Rebuilding…' : 'Rebuild sales summaries now'}
+          </button>
+          <p role="status" aria-live="polite" className="text-xs text-gray-700">{rebuildMsg ?? ''}</p>
+        </div>
+      )}
       {msg && <p className="mt-2 text-sm text-red-700" role="alert">{msg}</p>}
     </section>
   )

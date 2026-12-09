@@ -6,6 +6,7 @@ import { loadCategoryCounts } from '@/lib/category-counts'
 import { loadLiveCollections } from '@/lib/collections'
 import { Product } from '@/lib/types'
 import { showAllProducts } from '@/lib/admin-catalog-view'
+import { bestSellerIds, BEST_WINDOW_DAYS } from '@/lib/sales-stats'
 
 // Cache the rendered page for 5 minutes (ISR), like the product page. It has
 // no per-visitor state; the ranking and stock can be up to 5 min stale.
@@ -20,9 +21,13 @@ export default async function BestSellersPage() {
   const thirtyDaysAgo = daysAgoIso(30)
   const db = getAdminClient()
 
-  const [{ data: categories }, collections, { data: viewEvents }] = await Promise.all([
+  // Real wholesale sales first (QuickBooks invoice lines, lib/sales-stats.ts):
+  // ranked by how many stores ordered it in the last 90 days. Before the first
+  // sales summary, the old ranking by page views in the last 30 days.
+  const [{ data: categories }, collections, salesIds, { data: viewEvents }] = await Promise.all([
     supabase.from('categories').select('*').order('display_order'),
     loadLiveCollections(db),
+    bestSellerIds(db, 200),
     db
       .from('analytics_events')
       .select('product_id')
@@ -38,10 +43,14 @@ export default async function BestSellersPage() {
   for (const row of viewEvents ?? []) {
     if (row.product_id) viewCounts[row.product_id] = (viewCounts[row.product_id] ?? 0) + 1
   }
-  const topIds = Object.entries(viewCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 40)
-    .map(([id]) => id)
+  const bySales = salesIds.length > 0
+  // By sales: 200 candidates, since some are out of stock or hidden; 40 shown.
+  const topIds = bySales
+    ? salesIds
+    : Object.entries(viewCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 40)
+        .map(([id]) => id)
 
   let products: Product[] = []
   if (topIds.length > 0) {
@@ -61,7 +70,8 @@ export default async function BestSellersPage() {
       .map(p => ({
         ...p,
         category: (Array.isArray(p.category) ? p.category[0] : p.category) as Product['category'],
-      })) as Product[]
+      }))
+      .slice(0, 40) as Product[]
   }
 
   return (
@@ -94,7 +104,9 @@ export default async function BestSellersPage() {
         {/* Page heading */}
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-gray-900">Best Sellers</h1>
-          <p className="mt-1 text-sm text-gray-500">Most viewed products in the last 30 days</p>
+          <p className="mt-1 text-sm text-gray-500">
+            {bySales ? `Ordered by the most stores in the last ${BEST_WINDOW_DAYS} days` : 'Most viewed products in the last 30 days'}
+          </p>
         </div>
 
         {products.length === 0 ? (

@@ -79,6 +79,26 @@ Future Brainstorm below.
 **Reps**
 - ~~Rep activity for the office~~ built 2026-12-09 (`/admin/rep-activity`);
   shows customers per rep once Rep codes are matched.
+- **"Due to reorder" (scoped 2026-12-09, next to build).** From
+  `customer_item_cadence` (0115, already rebuilt nightly): a customer-item
+  with 3+ purchases is due when days since the last one pass 1.25 x its
+  median gap, and drops off after 3 x (likely lost, not late); gaps over 120
+  days are left out (seasonal). Rep home "Due to reorder" list (customers
+  with overdue items, most first), a "Due" badge in Usually buys plus "Start
+  an order with the due items", a due count per rep on Rep activity.
+  Quantities stay a hint (QuickBooks units). Needs Rep codes matched.
+
+**Sales data (QuickBooks invoice lines)**
+- ~~Best Sellers and "Customers also ordered" from real sales~~ built
+  2026-12-09 (migration 0115, `lib/sales-stats.ts`). Live once the first
+  invoice pull with lines has run and the summaries are rebuilt.
+- **Slow-moving stock report (scoped 2026-12-09).** `/admin/slow-movers`
+  from `product_sales_stats`: products with stock and no sales in 12 months
+  (or only 1-2 invoices), with stock, last sold, stock value (stock x list
+  price), visible/hidden; biggest value first; department and visible
+  filters; CSV. Report only (hiding stays a person's call). Products at the
+  fake 1000 stock are labelled "placeholder stock" and hidden by default;
+  products added in the last 90 days are left out.
 
 **Inventory & fulfillment**
 - Multi-warehouse stock visibility

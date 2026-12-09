@@ -326,6 +326,14 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   (empty = the REORDER_THRESHOLD / REORDER_ALERT_TO env vars, as before);
   the chip shows what's in effect. Per-product thresholds (Threshold column)
   still win. Catalog health judges "recipient set" by the effective list.
+- **Best Sellers and "Customers also ordered" from real sales** (2026-12-09,
+  migration 0115, `lib/sales-stats.ts`): the nightly job (or "Rebuild sales
+  summaries now" on /admin/quickbooks/customers) turns the QuickBooks invoice
+  lines into per-product stats, same-invoice pairs and per-customer reorder
+  rhythms. Best Sellers ranks by stores that ordered in 90 days (was: page
+  views in 30 days); product pages suggest items on the same invoices (3+
+  together; was: website orders only). Both fall back to the old way until
+  the first summary exists.
 
 ## Backlog items completed
 
