@@ -6,6 +6,7 @@ import { notifyReps, notifyCustomer } from '@/lib/order-emails'
 import { isSignedInAsOrderEmail, tierLabel, usesCasePrice } from '@/lib/order-rules'
 import { buildLineItems, insertOrder, saveBackorders, saveOrderUnits } from '@/lib/order-submission'
 import { autoAssignOrder } from '@/lib/order-auto-assign'
+import { markNeedsApproval, type CustomPriceLine } from '@/lib/manager-approval'
 import { TIER_COOKIE } from '@/lib/rep-tier-shared'
 import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing'
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
@@ -118,12 +119,15 @@ export async function POST(request: NextRequest) {
     // excluded from the tier-discount loop below (the discount doesn't
     // stack on top of a price the rep already set directly).
     const overriddenProductIds = new Set<string>()
+    // The hand-priced lines, for the manager approval hold (migration 0112).
+    const customPriceLines: CustomPriceLine[] = []
     if (isRep) {
       for (const item of items) {
         const override = item.unitPriceOverrideCents
         if (typeof override !== 'number') continue
         const li = lineItems.find((l) => l.product_id === item.productId)
         if (!li) continue
+        customPriceLines.push({ sku: li.sku, name: li.name, qty: li.qty, unit_price_cents: override, list_unit_price_cents: li.unit_price_cents })
         li.unit_price_cents = override
         li.line_total_cents = override * li.qty
         overriddenProductIds.add(li.product_id)
@@ -228,6 +232,11 @@ export async function POST(request: NextRequest) {
       if (extrasErr) console.error('[orders] could not record promo/tax on order:', extrasErr.message)
       await saveBackorders(db, inserted.orderId, lineItems)
       await saveOrderUnits(db, inserted.orderId, lineItems)
+      // Rep hand prices hold the order for an admin's approval before it can
+      // be converted / keyed into QuickBooks (migration 0112).
+      if (customPriceLines.length && !(await markNeedsApproval(db, inserted.orderId, customPriceLines))) {
+        console.error(`[orders] could not mark ${inserted.referenceCode} for manager approval (custom prices on ${customPriceLines.length} lines)`)
+      }
     }
     if (!inserted.ok) {
       return NextResponse.json({ error: inserted.error }, { status: inserted.status })

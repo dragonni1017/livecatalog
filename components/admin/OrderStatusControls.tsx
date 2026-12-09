@@ -21,13 +21,13 @@ export default function OrderStatusControls({ id, initialStatus }: Props) {
   const router = useRouter()
   const [status, setStatus] = useState<OrderStatus>(initialStatus)
   const [pending, setPending] = useState<OrderStatus | null>(null)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function update(next: OrderStatus) {
     if (next === status || pending) return
     const prev = status
     setPending(next)
-    setError(false)
+    setError(null)
     setStatus(next) // optimistic
     try {
       const res = await fetch('/admin/api/orders', {
@@ -35,16 +35,16 @@ export default function OrderStatusControls({ id, initialStatus }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, status: next }),
       })
-      const err = await readApiError(res, 'Request failed.')
+      const err = await readApiError(res, 'Couldn’t update. Please try again.')
       if (err) {
         setStatus(prev) // revert
-        setError(true)
+        setError(err)
         return
       }
       router.refresh() // re-pull status_changed_at etc. from the server
     } catch {
       setStatus(prev) // revert
-      setError(true)
+      setError('Couldn’t update. Please try again.')
     } finally {
       setPending(null)
     }
@@ -70,7 +70,7 @@ export default function OrderStatusControls({ id, initialStatus }: Props) {
           )
         })}
       </div>
-      {error && <p className="mt-2 text-sm text-red-600">Couldn’t update status. Please try again.</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
   )
 }

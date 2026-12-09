@@ -9,6 +9,7 @@ import { lastSeen, queueAge, type QueueAge } from '@/lib/queue-age'
 import { jobHealth, loadJobHealthInputs, type JobHealth } from '@/lib/job-health'
 import { loadSetupInputs, setupSteps, type SetupStep } from '@/lib/setup-steps'
 import { countRecentUnresolved } from '@/lib/error-log-db'
+import { waitingIds } from '@/lib/manager-approval'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,6 +52,7 @@ export default async function AdminDashboard() {
   let emailFallback = 0
   let dbUsage: DbUsage | null = null
   let repCodeClaims = 0
+  let managerWaiting = 0
   const nowIso = new Date().toISOString()
   try {
     const db = getAdminClient()
@@ -174,6 +176,9 @@ export default async function AdminDashboard() {
     const { data: claimRows } = await db.from('rep_code_answers').select('code').eq('answer', 'yes').is('decision', null).limit(500)
     repCodeClaims = new Set((claimRows ?? []).map((r: { code: string }) => r.code)).size
 
+    // Rep custom prices waiting for approval (migration 0112). Before 0112: 0.
+    managerWaiting = (await waitingIds(db)).length
+
     // Background jobs: when each last ran and whether it worked (lib/job-health.ts).
     jobs = jobHealth(await loadJobHealthInputs(db))
 
@@ -210,6 +215,7 @@ export default async function AdminDashboard() {
     ...(waiting && waiting.count > 0
       ? [{ href: '/admin/orders?view=followup', title: 'Needs follow-up', tone: 'red' as const, note: `${waiting.count} waiting · oldest ${plural(waiting.oldestCalendarDays, 'day')} · ${money(waiting.totalCents)}` }]
       : []),
+    ...(managerWaiting > 0 ? [{ href: '/admin/orders?view=manager', title: 'Custom prices to approve', tone: 'amber' as const, note: `${plural(managerWaiting, 'rep order')} held until the prices are approved` }] : []),
     ...(qbPending > 0 ? [{ href: '/admin/orders', title: 'Orders not in QuickBooks', tone: 'amber' as const, note: `${plural(qbPending, 'order')} not yet entered in QB` }] : []),
     ...(accountsWaiting > 0 ? [{ href: '/admin/approvals', title: 'New accounts waiting for approval', tone: 'amber' as const, note: `${plural(accountsWaiting, 'sign-up')} with no price tier yet` }] : []),
     ...(repCodeClaims > 0 ? [{ href: '/admin/customer-reps', title: 'Reps named their Rep codes', tone: 'amber' as const, note: `${plural(repCodeClaims, 'code')} to approve or decline; their customers follow` }] : []),

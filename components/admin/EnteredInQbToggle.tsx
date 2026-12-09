@@ -17,13 +17,13 @@ export default function EnteredInQbToggle({ id, initial, variant = 'button' }: P
   const router = useRouter()
   const [entered, setEntered] = useState(initial)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function toggle() {
     if (pending) return
     const next = !entered
     setPending(true)
-    setError(false)
+    setError(null)
     setEntered(next) // optimistic
     try {
       const res = await fetch('/admin/api/orders', {
@@ -31,16 +31,16 @@ export default function EnteredInQbToggle({ id, initial, variant = 'button' }: P
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, enteredInQb: next }),
       })
-      const err = await readApiError(res, 'Request failed.')
+      const err = await readApiError(res, 'Couldn’t update. Please try again.')
       if (err) {
         setEntered(!next) // revert
-        setError(true)
+        setError(err)
         return
       }
       router.refresh()
     } catch {
       setEntered(!next) // revert
-      setError(true)
+      setError('Couldn’t update. Please try again.')
     } finally {
       setPending(false)
     }
@@ -57,7 +57,7 @@ export default function EnteredInQbToggle({ id, initial, variant = 'button' }: P
         type="button"
         onClick={toggle}
         disabled={pending}
-        title={error ? 'Update failed — try again' : undefined}
+        title={error ?? undefined}
         className={'rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ' + cls}
       >
         {pending ? '…' : entered ? '✓ QB' : 'Mark QB'}
@@ -75,7 +75,7 @@ export default function EnteredInQbToggle({ id, initial, variant = 'button' }: P
       >
         {pending ? '…' : label}
       </button>
-      {error && <p className="mt-2 text-sm text-red-600">Couldn’t update. Please try again.</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
   )
 }

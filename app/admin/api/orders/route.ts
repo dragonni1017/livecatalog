@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { OrderStatus } from '@/lib/types'
 import { logAudit } from '@/lib/audit'
 import { notifyOrderStatusChange } from '@/lib/order-emails'
+import { HELD_MESSAGE, loadHold } from '@/lib/manager-approval'
 
 // This route lives under /admin, so middleware.ts already gates it behind the
 // admin auth cookie — no extra auth check needed here.
@@ -42,6 +43,15 @@ export async function PATCH(request: NextRequest) {
     const { getAdminClient } = await import('@/lib/supabase')
     const db = getAdminClient()
     const now = new Date().toISOString()
+
+    // Rep custom prices waiting for a manager (migration 0112): no Converted
+    // (which queues QuickBooks) and no "entered in QuickBooks" until approved.
+    // Checked before anything is written. Its own query (lib/manager-approval
+    // loadHold), so before 0112 it reads "not held" and nothing changes.
+    if ((hasStatus && body.status === 'converted') || (hasEntered && Boolean(body.enteredInQb))) {
+      const hold = await loadHold(db, id)
+      if (hold.held) return NextResponse.json({ error: HELD_MESSAGE }, { status: 409 })
+    }
 
     // Fetch current values before updating so we can record old_value in the audit log
     const { data: current } = await db

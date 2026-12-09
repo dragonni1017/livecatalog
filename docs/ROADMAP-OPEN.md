@@ -70,7 +70,8 @@ Future Brainstorm below.
   (`/compare`, Compare button on product pages)
 
 **Ordering & quotes**
-- Manager approval step (rep → manager → admin)
+- ~~Manager approval step~~ built 2026-12-09 (migration 0112): rep custom
+  prices hold an order until an admin approves them.
 - ~~"Usually buys" for reps~~ built 2026-12-09 (migration 0111). Shows
   for a rep's customers once Rep codes are matched and the first invoice
   pull with lines has run.
