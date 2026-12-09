@@ -334,6 +334,12 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   views in 30 days); product pages suggest items on the same invoices (3+
   together; was: website orders only). Both fall back to the old way until
   the first summary exists.
+- **Slow-moving stock report** (2026-12-09, `lib/slow-movers.ts`,
+  `/admin/slow-movers`): stock on hand with no QuickBooks sale in 12 months
+  or only 1-2 invoices (from `product_sales_stats`), biggest stock value
+  first; filters for sales, storefront visible/hidden, department, and
+  placeholder stock (the fake 1000, left out by default); CSV of all rows.
+  Products added in the last 90 days are left out. Report only.
 
 ## Backlog items completed
 
