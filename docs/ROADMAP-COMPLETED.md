@@ -294,6 +294,13 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   inactive products are left out; not indexed by search engines. Product
   cards in listings have a Compare checkbox too, with "View N →" once two
   are ticked.
+- **"Usually buys" for reps** (2026-12-09, migration 0111,
+  `lib/usually-buys.ts`): the weekly QuickBooks invoice pull also brings line
+  items (`qb_invoice_lines`, 12 months); a rep's customer page lists that
+  customer's regular items (invoices with it, last ordered, last qty) matched
+  to storefront products, and "Start an order with N items" fills the cart
+  with one pack (or piece) of each. A pull QuickBooks refuses while asking for
+  lines restarts headers-only, so "gone quiet" never depends on lines.
 
 ## Backlog items completed
 

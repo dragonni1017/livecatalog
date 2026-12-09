@@ -85,6 +85,7 @@ export default async function DatabasePage() {
               </li>
             ))}
             <li><span className="font-mono">qb_invoices</span> (QuickBooks invoice history): the last 12 months, refreshed weekly</li>
+            <li><span className="font-mono">qb_invoice_lines</span> (their line items, for reps&apos; &ldquo;Usually buys&rdquo;): the same 12 months, refreshed with them</li>
           </ul>
         </section>
       </div>

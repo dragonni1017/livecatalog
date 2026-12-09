@@ -1,6 +1,7 @@
 import { getAdminClient } from '@/lib/supabase'
 import QbCustomerMatcher from '@/components/admin/QbCustomerMatcher'
 import QbInvoicePullPanel, { type InvoicePull } from '@/components/admin/QbInvoicePullPanel'
+import { invoiceLinesStatus } from '@/lib/qb-invoice-pull'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,6 +28,8 @@ export default async function QbCustomersPage() {
     .eq('id', 1)
     .maybeSingle()
   const { count: invoiceCount } = invoicePull.error ? { count: 0 } : await db.from('qb_invoices').select('txn_id', { count: 'exact' }).limit(1)
+  // Line items for reps' "Usually buys" (migration 0111).
+  const invoiceLines = invoicePull.error ? undefined : await invoiceLinesStatus(db)
 
   const { data: orders } = await db
     .from('order_requests')
@@ -68,7 +71,7 @@ export default async function QbCustomersPage() {
       initialPull={pull ?? { status: 'idle', pulled_count: 0, error_message: null, requested_at: null, completed_at: null }}
       initialDirectoryCount={directoryCount ?? 0}
       initialBuyers={buyers}
-      extra={<QbInvoicePullPanel initialPull={(invoicePull.data as InvoicePull | null) ?? null} initialCount={invoiceCount ?? 0} unavailable={!!invoicePull.error} />}
+      extra={<QbInvoicePullPanel initialPull={(invoicePull.data as InvoicePull | null) ?? null} initialCount={invoiceCount ?? 0} initialLines={invoiceLines} unavailable={!!invoicePull.error} />}
     />
   )
 }

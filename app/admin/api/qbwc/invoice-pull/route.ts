@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/supabase'
 import { getActorEmail } from '@/lib/auth-server'
-import { requestInvoicePull } from '@/lib/qb-invoice-pull'
+import { invoiceLinesStatus, requestInvoicePull } from '@/lib/qb-invoice-pull'
 
 export const dynamic = 'force-dynamic'
 
 // QuickBooks invoice history pull (migration 0105, lib/qb-invoice-pull.ts).
 // Under /admin, so middleware.ts requires the admin role. Like the customer
 // pull this only flips a flag: the pull runs when Web Connector next polls.
-//   GET  -> { pull, invoiceCount, customerCount }
+//   GET  -> { pull, invoiceCount, lines: { lineCount, withLines, linesError } }
 //   POST -> request a fresh pull of the last 12 months (409 if one is running)
 
 export async function GET() {
@@ -23,7 +23,9 @@ export async function GET() {
     return NextResponse.json({ error: missing ? 'Run migration 0105_qb_invoices.sql first.' : error.message }, { status: missing ? 503 : 500 })
   }
   const { count } = await db.from('qb_invoices').select('txn_id', { count: 'exact' }).limit(1)
-  return NextResponse.json({ pull, invoiceCount: count ?? 0 })
+  // Line items for "Usually buys" (migration 0111).
+  const lines = await invoiceLinesStatus(db)
+  return NextResponse.json({ pull, invoiceCount: count ?? 0, lines })
 }
 
 export async function POST() {

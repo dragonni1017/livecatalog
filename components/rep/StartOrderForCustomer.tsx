@@ -6,6 +6,7 @@ import { useCart } from '@/lib/cart-context'
 import { TIER_CHANGE_EVENT, TIER_COOKIE } from '@/lib/rep-tier-shared'
 import { LS_NOTES_DRAFT_KEY, LS_RESUME_KEY, LS_START_FOR_KEY, type StartForPayload } from '@/lib/saved-orders'
 import { saveCartForLater, writeWorkingOn } from '@/components/catalog/SavedOrderControls'
+import type { CartItem } from '@/lib/types'
 
 // "Start an order" on /rep/customers/[listId]: an empty cart whose checkout
 // form already holds this customer's details (the cart page picks them up from
@@ -16,13 +17,18 @@ export default function StartOrderForCustomer({
   customerLabel,
   start,
   tierCode,
+  items: startItems,
+  buttonLabel,
 }: {
   customerLabel: string
   start: StartForPayload
   tierCode: string | null
+  /** "Usually buys" (lib/usually-buys.ts): lines the new cart starts with; then it opens the cart. */
+  items?: CartItem[]
+  buttonLabel?: string
 }) {
   const router = useRouter()
-  const { items, clear, hydrated } = useCart()
+  const { items, clear, addItem, hydrated } = useCart()
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -39,6 +45,7 @@ export default function StartOrderForCustomer({
         }
       }
       clear()
+      for (const { qty, ...line } of startItems ?? []) addItem(line, qty)
       writeWorkingOn(null)
       try {
         window.localStorage.removeItem(LS_RESUME_KEY)
@@ -51,7 +58,7 @@ export default function StartOrderForCustomer({
         document.cookie = `${TIER_COOKIE}=${encodeURIComponent(tierCode)}; path=/; max-age=${60 * 60 * 24 * 30}`
         window.dispatchEvent(new Event(TIER_CHANGE_EVENT))
       }
-      router.push('/')
+      router.push(startItems?.length ? '/cart' : '/')
     } finally {
       setBusy(false)
       setAsk(false)
@@ -82,11 +89,11 @@ export default function StartOrderForCustomer({
       ) : (
         <button
           type="button"
-          disabled={busy || !hydrated}
+          disabled={busy || !hydrated || (startItems !== undefined && startItems.length === 0)}
           onClick={() => (items.length > 0 ? setAsk(true) : go(false))}
           className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
         >
-          Start an order for {customerLabel}
+          {buttonLabel ?? `Start an order for ${customerLabel}`}
         </button>
       )}
       <p role="status" aria-live="polite" className="mt-2 text-sm text-red-700">{error ?? ''}</p>

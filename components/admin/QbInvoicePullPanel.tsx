@@ -26,9 +26,27 @@ const LABEL: Record<InvoicePull['status'], string> = {
 
 const fmt = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
-export default function QbInvoicePullPanel({ initialPull, initialCount, unavailable }: { initialPull: InvoicePull | null; initialCount: number; unavailable?: boolean }) {
+/** Invoice line items for reps' "Usually buys" (migration 0111). lineCount null = not set up. */
+export interface InvoiceLinesStatus {
+  lineCount: number | null
+  withLines: boolean
+  linesError: string | null
+}
+
+export default function QbInvoicePullPanel({
+  initialPull,
+  initialCount,
+  initialLines,
+  unavailable,
+}: {
+  initialPull: InvoicePull | null
+  initialCount: number
+  initialLines?: InvoiceLinesStatus
+  unavailable?: boolean
+}) {
   const [pull, setPull] = useState<InvoicePull | null>(initialPull)
   const [count, setCount] = useState(initialCount)
+  const [lines, setLines] = useState<InvoiceLinesStatus | undefined>(initialLines)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const polling = pull?.status === 'requested' || pull?.status === 'in_progress'
@@ -42,6 +60,7 @@ export default function QbInvoicePullPanel({ initialPull, initialCount, unavaila
           const json = await res.json()
           setPull(json.pull)
           setCount(json.invoiceCount)
+          if (json.lines) setLines(json.lines)
         }
       } catch {
         /* transient: next tick retries */
@@ -83,6 +102,14 @@ export default function QbInvoicePullPanel({ initialPull, initialCount, unavaila
                 {count.toLocaleString()} invoice{count === 1 ? '' : 's'} stored
                 {pull?.completed_at ? ` · last completed ${fmt(pull.completed_at)}` : ''} · re-pulls itself weekly
               </p>
+              {lines && lines.lineCount !== null && (
+                <p className="mt-0.5 text-xs text-gray-600">
+                  {lines.lineCount.toLocaleString()} invoice line{lines.lineCount === 1 ? '' : 's'} stored for reps&apos; &ldquo;Usually buys&rdquo;
+                  {lines.linesError && !lines.withLines && (
+                    <span className="text-amber-800"> · this pull skipped lines after QuickBooks refused them ({lines.linesError}); the next pull tries again</span>
+                  )}
+                </p>
+              )}
             </>
           )}
         </div>
