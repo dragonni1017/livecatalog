@@ -261,6 +261,15 @@ try {
       check('removing one leaves the other', await page.locator('thead th[scope="col"]').count() === 1)
       await page.goto(HOST + '/compare?ids=nope-not-real', { waitUntil: 'load' }); await settle(page)
       check('a link with unknown ids shows the empty state', await page.getByText('No products to compare yet.').count() === 1)
+      // From the listing: the Compare checkbox on two product cards.
+      await page.evaluate(() => localStorage.removeItem('compare_v1'))
+      await page.goto(HOST + '/?q=bow', { waitUntil: 'load' }); await settle(page, 1500)
+      const boxes = page.getByRole('checkbox', { name: /^Compare / })
+      await boxes.nth(0).check(); await boxes.nth(1).check()
+      check('product cards: two Compare boxes ticked', await boxes.nth(0).isChecked() && await boxes.nth(1).isChecked())
+      await page.getByRole('link', { name: /^View 2/ }).first().click()
+      await page.waitForURL(/\/compare\?ids=/, { timeout: 30000 }).catch(() => {}); await settle(page)
+      check('the card link opens both products side by side', await page.locator('thead th[scope="col"]').count() === 2)
       check('no page errors (compare)', errors.length === 0, errors.join(' | '))
       await ctx.close()
       const [deviceName, device] = PHONES[0]
