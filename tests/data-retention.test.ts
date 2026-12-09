@@ -41,7 +41,7 @@ const now = new Date('2026-12-09T11:00:00Z')
 beforeEach(() => {
   st.deletes = []
   st.failTable = ''
-  st.counts = { qb_sessions: 6412, analytics_events: 0, audit_log: 12 }
+  st.counts = { qb_sessions: 6412, analytics_events: 0, webhook_deliveries: 3, audit_log: 12 }
   st.backup = 'ok'
   st.audits = []
   delete process.env.DATA_RETENTION
@@ -49,15 +49,16 @@ beforeEach(() => {
 })
 
 describe('runRetention', () => {
-  it('keeps 30 days of Web Connector visits, 6 months of analytics, 1 year of change history', async () => {
+  it('keeps 30 days of Web Connector visits, 6 months of analytics, 30 days of webhook deliveries, 1 year of change history', async () => {
     const r = await runRetention(fakeDb, now)
     expect(st.deletes.map((d) => [d.table, d.filters[0]])).toEqual([
       ['qb_sessions', 'opened_at<2026-11-09T11:00:00.000Z'],
       ['analytics_events', 'created_at<2026-06-09T11:00:00.000Z'],
+      ['webhook_deliveries', 'created_at<2026-11-09T11:00:00.000Z'],
       ['audit_log', 'created_at<2025-12-09T11:00:00.000Z'],
     ])
-    expect(r).toEqual([{ table: 'qb_sessions', deleted: 6412 }, { table: 'analytics_events', deleted: 0 }, { table: 'audit_log', deleted: 12 }])
-    expect(retentionSummary(r)).toBe('qb_sessions 6,412; analytics_events 0; audit_log 12')
+    expect(r).toEqual([{ table: 'qb_sessions', deleted: 6412 }, { table: 'analytics_events', deleted: 0 }, { table: 'webhook_deliveries', deleted: 3 }, { table: 'audit_log', deleted: 12 }])
+    expect(retentionSummary(r)).toBe('qb_sessions 6,412; analytics_events 0; webhook_deliveries 3; audit_log 12')
   })
 
   it('never deletes the hide / keep-hidden decisions /admin/show-review reads', async () => {
@@ -70,7 +71,7 @@ describe('runRetention', () => {
   it('one table failing does not stop the others', async () => {
     st.failTable = 'analytics_events'
     const r = await runRetention(fakeDb, now)
-    expect(r.map((x) => x.deleted)).toEqual([6412, null, 12])
+    expect(r.map((x) => x.deleted)).toEqual([6412, null, 3, 12])
     expect(retentionSummary(r)).toContain('analytics_events failed (timeout)')
   })
 })
@@ -80,8 +81,8 @@ describe('/api/cron/backup runs the clean-up only after a good backup', () => {
 
   it('good backup: cleans up and records it in the change history', async () => {
     const json = await (await call()).json()
-    expect(json).toMatchObject({ ok: true, retention: 'qb_sessions 6,412; analytics_events 0; audit_log 12' })
-    expect(st.audits).toEqual([expect.objectContaining({ action: 'data_retention', new_value: 'qb_sessions 6,412; analytics_events 0; audit_log 12' })])
+    expect(json).toMatchObject({ ok: true, retention: 'qb_sessions 6,412; analytics_events 0; webhook_deliveries 3; audit_log 12' })
+    expect(st.audits).toEqual([expect.objectContaining({ action: 'data_retention', new_value: 'qb_sessions 6,412; analytics_events 0; webhook_deliveries 3; audit_log 12' })])
   })
 
   it('failed or skipped backup: nothing is deleted', async () => {

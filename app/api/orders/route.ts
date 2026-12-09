@@ -7,6 +7,7 @@ import { isSignedInAsOrderEmail, tierLabel, usesCasePrice } from '@/lib/order-ru
 import { buildLineItems, insertOrder, saveBackorders, saveOrderUnits } from '@/lib/order-submission'
 import { autoAssignOrder } from '@/lib/order-auto-assign'
 import { markNeedsApproval, type CustomPriceLine } from '@/lib/manager-approval'
+import { emitOrderEventLater } from '@/lib/webhooks'
 import { TIER_COOKIE } from '@/lib/rep-tier-shared'
 import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing'
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
@@ -288,6 +289,9 @@ export async function POST(request: NextRequest) {
         if (r.status === 'rejected') console.error(`[orders] ${labels[i]} failed (order still saved):`, r.reason)
       })
     })
+
+    // Outbound webhooks (migration 0113), after the response is sent.
+    emitOrderEventLater(db, 'order.created', orderId)
 
     return NextResponse.json({ referenceCode, orderId })
   } catch (err) {

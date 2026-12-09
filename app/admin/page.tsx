@@ -296,6 +296,7 @@ export default async function AdminDashboard() {
         { href: '/admin/erply-readiness', title: 'Erply readiness', note: 'Weekly Erply check; products the register cannot sell' },
         { href: '/admin/customer-tiers', title: 'Customer tiers', note: 'Which price each customer gets (Erply groups)' },
         { href: '/admin/emails', title: 'Emails', note: 'What the site sent, what failed, send a test' },
+        { href: '/admin/webhooks', title: 'Webhooks', note: 'Send order events to another system' },
         { href: '/admin/errors', title: 'Server errors', note: 'Errors from the live site, kept 90 days' },
         { href: '/admin/backups', title: 'Backups', note: 'Nightly copy of orders, customers, products and settings' },
         { href: '/admin/database', title: 'Database size', note: dbUsage ? `${mb(dbUsage.databaseBytes)} of ${mb(dbUsage.limitBytes)} (${dbUsage.percent}%)` : 'How full the database is (Supabase plan)' },

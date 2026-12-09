@@ -90,7 +90,8 @@ Future Brainstorm below.
 
 **Integrations**
 - EDI for large retail customers
-- Outbound webhook for order events
+- ~~Outbound webhook for order events~~ built 2026-12-09 (migration 0113,
+  `/admin/webhooks`); sends nothing until a URL is added there.
 - QuickBooks Online API (vs. current manual QB Desktop entry)
 
 **Marketing & growth**
