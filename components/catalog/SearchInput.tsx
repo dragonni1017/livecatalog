@@ -2,10 +2,20 @@
 
 import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import BarcodeScanner from './BarcodeScanner'
 import { resolveCdnImage } from '@/lib/image'
 import { track } from '@/lib/track'
+
+// The full hint ("Search by name or SKU...") is cut to "Search b" on a phone,
+// where the box is narrow; phones get "Search..." (the aria-label stays full).
+const WIDE = '(min-width: 640px)'
+const subscribeWide = (cb: () => void) => {
+  const m = window.matchMedia(WIDE)
+  m.addEventListener('change', cb)
+  return () => m.removeEventListener('change', cb)
+}
+const isWide = () => window.matchMedia(WIDE).matches
 
 interface SuggestResult {
   id: string
@@ -20,6 +30,8 @@ interface SuggestResult {
 export default function SearchInput() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  // Server render assumes a wide screen; a phone switches to the short hint on hydration.
+  const wide = useSyncExternalStore(subscribeWide, isWide, () => true)
 
   // Controlled input value — initialized from URL on mount
   const [value, setValue] = useState(searchParams.get('q') ?? '')
@@ -204,7 +216,7 @@ export default function SearchInput() {
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             onFocus={() => { if (results.length > 0) setOpen(true) }}
-            placeholder="Search by name or SKU..."
+            placeholder={wide ? 'Search by name or SKU...' : 'Search...'}
             aria-label="Search products by name or SKU"
             autoComplete="off"
             className="block w-full rounded-md border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder-gray-400 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
