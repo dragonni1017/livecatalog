@@ -457,8 +457,11 @@ try {
     check('suggest box says the phone is missing', await page.getByText('QuickBooks is missing one detail for this customer.').count() > 0)
     await page.getByLabel('Phone').fill('559-010-0142')
     await page.getByRole('button', { name: 'Send to the office' }).click()
-    await page.getByText(/Sent to the office/).waitFor({ timeout: 15000 }).catch(() => {}); await settle(page, 1500)
-    check('suggestion listed as waiting for the office', await page.getByRole('list', { name: 'Your suggestions for this customer' }).getByText(/Waiting for the office/).count() === 1)
+    // Wait for the list itself (the page re-renders on the server after the
+    // send), not a fixed pause: a slower render made this flaky (2026-12-09).
+    const waiting = page.getByRole('list', { name: 'Your suggestions for this customer' }).getByText(/Waiting for the office/)
+    await waiting.first().waitFor({ timeout: 20000 }).catch(() => {})
+    check('suggestion listed as waiting for the office', await waiting.count() === 1)
 
     // Start an order for them, save it, start again with a full cart.
     await page.getByRole('button', { name: `Start an order for ${company}` }).click()
