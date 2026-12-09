@@ -289,6 +289,8 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
 
 Verified against code 2026-07-02 — see `docs/DESIGN-BRIEF.md` for original rationale.
 
+- ✅ **5. Homepage hero / trust signals** (2026-12-08) — `components/catalog/HomeHero.tsx` on the plain landing view only: "Wholesale for stores and resellers", how quote requests work, See new arrivals / Apply for net terms / call, and four reasons (live product count, piece/pack/case, net terms, Vernon warehouse + LA store). Only claims the site already makes; years in business / customer counts wait on real figures. Compact on phones so department tiles still show on the first screen.
+
 - ✅ **Duplicate homepage / missing footer (structural bug)** — `app/page.tsx` and `app/(catalog)/page.tsx` both resolved to `/`; only the former had the footer, phone number, and "Product Catalog 2026" tagline, so every other page on the site (product, cart, account, login, category, etc.) was missing them. Fixed: merged the richer homepage logic into `app/(catalog)/page.tsx`, deleted the stray `app/page.tsx`, extracted `components/catalog/Footer.tsx`, and now render it (plus the tagline/contact info) from the shared `app/(catalog)/layout.tsx` so it's consistent site-wide.
 - ✅ **1. Typography** — wired Inter via `next/font/google` in `app/layout.tsx`; `--font-sans` now points to `--font-inter`; removed hardcoded Arial override from `globals.css`.
 - ✅ **2. Loading states are blank, not skeletons** — replaced `fallback={null}` on `CategoryNav` (pill strip on mobile, sidebar list on desktop) and `CatalogControls` (checkbox + two selects) with `animate-pulse` skeletons matching each component's footprint; applied to both `(catalog)/page.tsx` and `new-arrivals/page.tsx`.

@@ -3,7 +3,7 @@
 Split out from `docs/ROADMAP.md` on 2026-07-02.
 Companion file: `docs/ROADMAP-COMPLETED.md` (everything already shipped).
 
-**Updated 2026-12-08.** No open code items in the backlog. 3 design items
+**Updated 2026-12-08.** No open code items in the backlog. 2 design items
 awaiting design input, 5 items blocked on a setting or an outside answer, 9
 items on your side, and the unscoped brainstorm ideas below. The dashboard's
 **Background jobs** panel (lib/job-health.ts) shows whether each scheduled
@@ -45,7 +45,6 @@ or any other provider. Recorded rather than deleted so it stops resurfacing as
 Priority order agreed 2026-07-02. Full direction/rationale in `docs/DESIGN-BRIEF.md`.
 
 - [ ] **4. Logo & secondary accent color** — no real logo asset (it's a CSS-built 40×40px box with 9–10px text); only one brand color (`--brand-red`) exists, so status badges ("low stock," "new arrival") compete with CTAs for attention. Needs actual design input (asset + accent color choice) before code. Logo swap happens once in the shared `app/(catalog)/layout.tsx` + `Footer.tsx`.
-- [ ] **5. Homepage hero / trust signals** — goes straight from header to best-sellers grid; no banner, no "why buy wholesale from us" trust signals (years in business, customer count, certifications). Blocked on trust-signal copy/numbers — sequence last.
 - [ ] **5. Visual merchandising is thin** — no category banner images or lifestyle photography; the only imagery on the site is individual product shots. Blocked on sourcing photography — sequence last, same tier as hero/trust signals.
 
 ---
@@ -99,6 +98,10 @@ Future Brainstorm below.
       "Use all" there covers 12 codes at once. Two pairs of codes are two
       different people sharing a first name; two codes are people with no
       login.
+- [ ] **Homepage trust numbers (optional):** the homepage banner (2026-12-08)
+      only says what the site already states. Years in business, how many
+      stores buy from you, or certifications would make it stronger: send
+      the real figures and they go in `components/catalog/HomeHero.tsx`.
 - [ ] **Apply the missing-info suggestions from Erply**: run
       `node data/suggest-missing-info-from-erply-20261208.mjs --apply`
       (preview found 71; it writes a log, an audit row and supports
