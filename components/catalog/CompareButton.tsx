@@ -29,6 +29,43 @@ export function useCompareList(): string[] {
   return useMemo(() => parseCompare(stored), [stored])
 }
 
+/**
+ * Product card: a small "Compare" checkbox. Once the product is in the list,
+ * a link opens the comparison. A full list leaves the box unticked and says so.
+ */
+export function CompareCheckbox({ productId, name }: { productId: string; name: string }) {
+  const list = useCompareList()
+  const [full, setFull] = useState(false)
+  const inList = list.includes(productId)
+
+  function toggle() {
+    const r = toggleId(readCompare(), productId)
+    setFull(r.full)
+    if (!r.full) saveCompare(r.list)
+  }
+
+  return (
+    <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-2 text-xs">
+      <label className="inline-flex cursor-pointer items-center gap-1.5 py-1 text-gray-700">
+        <input
+          type="checkbox"
+          checked={inList}
+          onChange={toggle}
+          aria-label={`Compare ${name}`}
+          className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+        />
+        Compare
+      </label>
+      {inList && list.length > 1 && (
+        <Link href={compareHref(list)} className="py-1 font-medium text-red-700 underline hover:text-red-800">
+          View {list.length} →
+        </Link>
+      )}
+      {full && !inList && <span role="status" className="text-amber-800">Up to {COMPARE_MAX}</span>}
+    </div>
+  )
+}
+
 /** Product page: add this product to (or take it off) the comparison. */
 export default function CompareButton({ productId }: { productId: string }) {
   const list = useCompareList()

@@ -291,7 +291,9 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   `/compare?ids=` (shareable) shows photo, price, pack, order-by units,
   stock, SKU, category, description and Add to cart side by side, following
   the display settings and the approved-customers price rule. Hidden or
-  inactive products are left out; not indexed by search engines.
+  inactive products are left out; not indexed by search engines. Product
+  cards in listings have a Compare checkbox too, with "View N →" once two
+  are ticked.
 
 ## Backlog items completed
 

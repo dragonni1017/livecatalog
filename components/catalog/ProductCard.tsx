@@ -9,6 +9,7 @@ import { hiddenReason } from '@/lib/admin-catalog-view'
 import StockBadge from './StockBadge'
 import AddToCartButton from './AddToCartButton'
 import FavoriteButton from './FavoriteButton'
+import { CompareCheckbox } from './CompareButton'
 import ProductCardPrice from './ProductCardPrice'
 import GatedPrice from './GatedPrice'
 
@@ -135,6 +136,10 @@ export default async function ProductCard({ product, priority = false }: Product
             tiers={tiers}
             gated={gated}
           />
+        </div>
+        {/* Side-by-side comparison (/compare); above the card's stretched link. */}
+        <div className="relative z-10">
+          <CompareCheckbox productId={product.id} name={displayName} />
         </div>
       </div>
       </div>
