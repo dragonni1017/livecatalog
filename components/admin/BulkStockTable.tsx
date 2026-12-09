@@ -151,7 +151,7 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                 <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Stock</th>
                 <th
                   className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide"
-                  title="Per-product low-stock alert threshold. '—' means the global default (REORDER_THRESHOLD env var) is used."
+                  title="Per-product low-stock alert threshold. '—' means the default is used (Low-stock email → Settings, above)."
                 >
                   Threshold
                 </th>

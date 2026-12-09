@@ -82,9 +82,9 @@ Future Brainstorm below.
 
 **Inventory & fulfillment**
 - Multi-warehouse stock visibility
-- Low-stock alert settings in the admin (per-product thresholds, recipient);
-  v1 uses env vars only (`docs/LOW-STOCK-ALERTS-HANDOFF.md`). Little value
-  while most stock is the fake 1000.
+- ~~Low-stock alert settings in the admin~~ built 2026-12-09 (migration
+  0114): default threshold and recipients on /admin/products; per-product
+  thresholds were already there.
 - ~~RMA / returns tracking~~ shipped 2026-12-04 (/admin/returns, migration 0091)
 - Shipping-carrier rate quotes + label generation (UPS/FedEx)
 

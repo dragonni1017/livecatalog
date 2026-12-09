@@ -320,6 +320,12 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   order.status_changed, sent after the response; every delivery is logged
   (30 days) with Resend, plus Send test event and New secret per endpoint.
   Private / local addresses refused, redirects not followed, 8 s timeout.
+- **Low-stock alert settings in the admin** (2026-12-09, migration 0114,
+  `lib/alert-settings.ts`): next to the on/off switch on /admin/products,
+  "Settings" sets the default reorder threshold and up to 5 recipients
+  (empty = the REORDER_THRESHOLD / REORDER_ALERT_TO env vars, as before);
+  the chip shows what's in effect. Per-product thresholds (Threshold column)
+  still win. Catalog health judges "recipient set" by the effective list.
 
 ## Backlog items completed
 

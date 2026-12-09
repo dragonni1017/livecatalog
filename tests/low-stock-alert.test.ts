@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { sendMail } = vi.hoisted(() => ({ sendMail: vi.fn(async () => {}) }))
-vi.mock('@/lib/email', () => ({ isEmailConfigured: () => true, sendMail }))
+vi.mock('@/lib/email', () => ({ isEmailConfigured: () => true, isSmtpConfigured: () => true, sendMail }))
 
 import { checkLowStockAndNotify } from '@/lib/low-stock-alert'
 import { isLowStockEmailEnabled } from '@/lib/alert-settings'

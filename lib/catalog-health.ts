@@ -88,18 +88,18 @@ export interface LowStockState {
   lastResult: unknown
 }
 
-/** The low-stock email: the admin switch and the REORDER_ALERT_TO recipient. */
+/** The low-stock email: the admin switch and a recipient (admin setting, else REORDER_ALERT_TO). */
 export function lowStockEmailCheck(s: LowStockState): Check {
   const base = { key: 'low-stock-email', title: 'Low-stock email', link: { href: '/admin/products', label: 'Switch on Products & Stock' } }
   if (!s.recipientSet && s.switchOn) {
-    return { ...base, level: 'problem', summary: 'Switched on, but no recipient is set (REORDER_ALERT_TO in Vercel), so nothing is sent.' }
+    return { ...base, level: 'problem', summary: 'Switched on, but nobody is set to receive it, so nothing is sent. Add an address under Low-stock email → Settings on Products & Stock.' }
   }
   if (!s.recipientSet) {
     return {
       ...base,
       level: 'look',
       summary:
-        'Off, and no recipient is set (REORDER_ALERT_TO in Vercel). Turning the switch on would still send nothing; add the recipient back first.',
+        'Off, and nobody is set to receive it. Turning the switch on would still send nothing; add an address under Settings first.',
     }
   }
   return { ...base, level: 'ok', summary: s.switchOn ? 'On, and a recipient is set.' : 'Off (switched off in admin). A recipient is set, so switching it on works.' }
