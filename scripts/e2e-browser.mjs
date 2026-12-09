@@ -612,6 +612,8 @@ try {
         page.on('pageerror', (e) => errors.push(e.message))
         for (const [path, label] of pages) {
           await page.goto(HOST + path, { waitUntil: 'load' }); await settle(page)
+          if (label === 'home') check(`${deviceName}: homepage banner shows`, await page.getByRole('heading', { name: 'Everything for your shelves, from one catalog' }).count() === 1)
+          if (label === 'search results') check(`${deviceName}: no banner on a search`, await page.getByRole('heading', { name: 'Everything for your shelves, from one catalog' }).count() === 0)
           if (label === 'home') check(`${deviceName}: search hint fits ("Search...")`, await page.getByRole('searchbox', { name: 'Search products by name or SKU' }).getAttribute('placeholder').catch(() => null) === 'Search...')
           await phoneChecks(page, deviceName, label)
         }

@@ -9,6 +9,7 @@ import { loadCategoryCounts } from '@/lib/category-counts'
 import { departmentBySlug, departmentSlug, groupCategories } from '@/lib/category-groups'
 import { loadDepartmentPhotos } from '@/lib/department-tiles'
 import DepartmentTiles from '@/components/catalog/DepartmentTiles'
+import HomeHero from '@/components/catalog/HomeHero'
 import RecentlyViewed from '@/components/catalog/RecentlyViewed'
 import { catalogHref, filterChips, type CatalogState } from '@/lib/catalog-url'
 import CatalogControls from '@/components/catalog/CatalogControls'
@@ -270,6 +271,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         <h1 className="sr-only">
           {q?.trim() ? `Search results for “${q.trim()}”` : categoryMatch ? categoryMatch.name : department ? department.name : 'L&Y USA wholesale catalog'}
         </h1>
+        {isLandingView && <HomeHero productCount={totalProducts} />}
         {isLandingView && <DepartmentTiles departments={groupCategories(categories, categoryCounts)} photos={departmentPhotosMap} />}
         <CollectionStrip cards={stripCards} />
         {isLandingView && <RecentlyViewed />}
