@@ -304,6 +304,7 @@ export default async function AdminDashboard() {
         { href: '/admin/analytics', title: 'Analytics', note: 'Most-viewed products, top searches' },
         { href: '/admin/gone-quiet', title: 'Customers gone quiet', note: 'Bought this year, no QuickBooks invoice for 60+ days' },
         { href: '/admin/call-results', title: 'Calls that worked', note: 'Customers who ordered within 30 days of a follow-up call' },
+        { href: '/admin/rep-activity', title: 'Rep activity', note: 'Per rep: customers, gone quiet vs called, calls, saved orders' },
         { href: '/admin/zero-results', title: 'Zero-result searches', note: 'Searches that found nothing' },
         { href: '/admin/audit-log', title: 'Audit log', note: 'History of admin and script changes' },
       ],

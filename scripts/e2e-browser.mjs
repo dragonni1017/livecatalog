@@ -619,6 +619,12 @@ try {
       const row = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
       check('Calls that worked: 2 calls, 1 ordered (100%), $1,234, 1 waiting', /\t2\t1\t1 \(100%\)\t\$1,234\t1$/.test(row), JSON.stringify(row))
       await scan(ap, '/admin/call-results')
+      // Rep activity: this rep's one customer (bought 30 days ago, so not
+      // quiet), today's call this week, the 40-day-old one outside 30 days.
+      await ap.goto(HOST + '/admin/rep-activity', { waitUntil: 'load' }); await settle(ap)
+      const actRow = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
+      check('Rep activity: 1 customer, bought, not quiet, 1 call this week (will order)', /\t1\t1\t0\t0\t1\t1 \(1 will order\)\ttoday\t/.test(actRow), JSON.stringify(actRow))
+      await scan(ap, '/admin/rep-activity')
       await adminCtx.close()
     }
     check('no page errors (rep codes and calls)', errors.length === 0, errors.join(' | '))
