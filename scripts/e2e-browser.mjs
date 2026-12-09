@@ -7,7 +7,8 @@
 // order, Suggest missing info), Rep codes (a rep says a code is theirs, the
 // office approves or declines) and logging calls, and axe accessibility scans
 // of states a plain page load misses (a cart WITH items, the /rep pages), and
-// the rep pages on phone-sized screens (no sideways scroll, 24 px tap targets).
+// the rep and customer pages on phone-sized screens (no sideways scroll, 24 px
+// tap targets).
 //
 // Not covered here: submitting an order (it emails the office). Admin pages
 // only with E2E_ADMIN_TOTP set to the server's ADMIN_TOTP_SECRET (local dev
@@ -125,6 +126,34 @@ async function scan(page, label) {
   const res = await page.evaluate(async () => await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] } }))
   const detail = res.violations.map((v) => `[${v.impact}] ${v.id} x${v.nodes.length}: ${v.nodes[0]?.target.join(' ')}`).join(' | ')
   check(`accessibility: ${label}`, res.violations.length === 0, detail)
+}
+
+// Phone-sized checks on the page as it is now: nothing wider than the screen
+// (no sideways scroll), tap targets at least 24 px (WCAG 2.2 target-size), and
+// axe on the Pixel. E2E_SHOTS=<folder> saves a full-page screenshot of each.
+const PHONES = [['iPhone 13 Mini', { ...devices['iPhone 13 Mini'], defaultBrowserType: undefined }], ['Pixel 7', { ...devices['Pixel 7'], defaultBrowserType: undefined }]]
+async function phoneChecks(page, deviceName, label) {
+  const wide = await page.evaluate(() => {
+    const w = window.innerWidth
+    const out = []
+    for (const el of document.querySelectorAll('body *')) {
+      const r = el.getBoundingClientRect()
+      if (r.width && r.right > w + 1) {
+        let p = el.parentElement, clipped = false
+        // A box inside the page that scrolls or clips (a table, a truncated name) is fine;
+        // hiding overflow on body/html just cuts the content off, so it doesn't count.
+        while (p && p !== document.body && p !== document.documentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') { clipped = p.getBoundingClientRect().right <= w + 1; break } p = p.parentElement }
+        if (!clipped) out.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${(el.textContent ?? '').trim().slice(0, 30)}" right=${Math.round(r.right)}`)
+      }
+    }
+    return { scroll: document.documentElement.scrollWidth, w, out: out.slice(0, 4) }
+  })
+  check(`${deviceName}: ${label} fits the screen (no sideways scroll)`, wide.scroll <= wide.w + 1 && wide.out.length === 0, `page ${wide.scroll}px on a ${wide.w}px screen; ${wide.out.join(' | ')}`)
+  await page.addScriptTag({ content: axeSource })
+  const t = await page.evaluate(async () => await window.axe.run(document, { runOnly: { type: 'rule', values: ['target-size'] } }))
+  check(`${deviceName}: ${label} tap targets at least 24 px`, t.violations.length === 0, t.violations.flatMap((v) => v.nodes.slice(0, 4).map((x) => `${x.target.join(' ')} ${x.html.slice(0, 90)}`)).join(' | '))
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${deviceName.replace(/ /g, '-')}-${label.replace(/ /g, '-')}.png`, fullPage: true })
+  if (deviceName === 'Pixel 7') await scan(page, `phone: ${label}`)
 }
 
 async function addFirstProductToCart(page) {
@@ -505,8 +534,8 @@ try {
       ['/rep/quotes', 'My quotes'],
       ['/saved-orders', 'saved orders'],
     ]
-    for (const [deviceName, device] of [['iPhone 13 Mini', devices['iPhone 13 Mini']], ['Pixel 7', devices['Pixel 7']]]) {
-      const ctx = await browser.newContext({ ...device, defaultBrowserType: undefined })
+    for (const [deviceName, device] of PHONES) {
+      const ctx = await browser.newContext(device)
       await ctx.addCookies(phoneRep.cookies)
       const page = await ctx.newPage()
       const errors = []
@@ -518,30 +547,58 @@ try {
           await page.getByRole('button', { name: `Log a call to ${company}` }).click().catch(() => {})
           await settle(page, 500)
         }
-        const wide = await page.evaluate(() => {
-          const w = window.innerWidth
-          const out = []
-          for (const el of document.querySelectorAll('body *')) {
-            const r = el.getBoundingClientRect()
-            if (r.width && r.right > w + 1) {
-              let p = el.parentElement, clipped = false
-              // A box inside the page that scrolls or clips (a table, a truncated name) is fine;
-              // hiding overflow on body/html just cuts the content off, so it doesn't count.
-              while (p && p !== document.body && p !== document.documentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') { clipped = p.getBoundingClientRect().right <= w + 1; break } p = p.parentElement }
-              if (!clipped) out.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${(el.textContent ?? '').trim().slice(0, 30)}" right=${Math.round(r.right)}`)
-            }
-          }
-          return { scroll: document.documentElement.scrollWidth, w, out: out.slice(0, 4) }
-        })
-        check(`${deviceName}: ${label} fits the screen (no sideways scroll)`, wide.scroll <= wide.w + 1 && wide.out.length === 0, `page ${wide.scroll}px on a ${wide.w}px screen; ${wide.out.join(' | ')}`)
-        await page.addScriptTag({ content: axeSource })
-        const t = await page.evaluate(async () => await window.axe.run(document, { runOnly: { type: 'rule', values: ['target-size'] } }))
-        check(`${deviceName}: ${label} tap targets at least 24 px`, t.violations.length === 0, t.violations.flatMap((v) => v.nodes.slice(0, 4).map((x) => `${x.target.join(' ')} ${x.html.slice(0, 90)}`)).join(' | '))
-        if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${deviceName.replace(/ /g, '-')}-${label.replace(/ /g, '-')}.png`, fullPage: true })
-        if (deviceName === 'Pixel 7') await scan(page, `phone: ${label}`)
+        await phoneChecks(page, deviceName, label)
       }
       check(`${deviceName}: no page errors`, errors.length === 0, errors.join(' | '))
       await ctx.close()
+    }
+  }
+
+  // ── Customer pages on a phone ──────────────────────────────────────────
+  // What a buyer uses on a phone, signed out and signed in, with the same
+  // checks as the rep pages. The cart has an item (and, signed in, the
+  // checkout form). Not here: the order status page (needs a real order).
+  section('Customer pages on a phone')
+  {
+    const { caseP } = await unitProducts()
+    const { data: cats } = await admin.from('categories').select('slug').not('slug', 'is', null).order('display_order').limit(1)
+    const phoneCust = await signIn('browser-phonecust')
+    const guestPages = [
+      ['/', 'home'],
+      [`/?category=${encodeURIComponent(cats?.[0]?.slug ?? '')}`, 'a category'],
+      ['/?q=bow', 'search results'],
+      [`/product/${encodeURIComponent(caseP?.id ?? '')}`, 'product page'],
+      ['/best-sellers', 'best sellers'],
+      ['/new-arrivals', 'new arrivals'],
+      ['/quick-order', 'quick order'],
+      ['/login', 'login'],
+      ['/register', 'register'],
+      ['/credit-application', 'net-terms application'],
+    ]
+    const signedInPages = [
+      ['/account', 'account'],
+      ['/account/settings', 'account settings'],
+      ['/account/order-guide', 'order guide'],
+      ['/my-orders', 'my orders'],
+      ['/favorites', 'favorites'],
+      ['/saved-orders', 'saved orders (customer)'],
+    ]
+    for (const [deviceName, device] of PHONES) {
+      for (const [who, cookies, pages] of [['guest', null, guestPages], ['customer', phoneCust.cookies, signedInPages]]) {
+        const ctx = await browser.newContext(device)
+        if (cookies) await ctx.addCookies(cookies)
+        const page = await ctx.newPage()
+        const errors = []
+        page.on('pageerror', (e) => errors.push(e.message))
+        for (const [path, label] of pages) {
+          await page.goto(HOST + path, { waitUntil: 'load' }); await settle(page)
+          await phoneChecks(page, deviceName, label)
+        }
+        await addFirstProductToCart(page)
+        await phoneChecks(page, deviceName, `cart with an item (${who})`)
+        check(`${deviceName}: no page errors (${who})`, errors.length === 0, errors.join(' | '))
+        await ctx.close()
+      }
     }
   }
 } finally {
