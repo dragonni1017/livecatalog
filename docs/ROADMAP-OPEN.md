@@ -76,9 +76,8 @@ Future Brainstorm below.
   pull with lines has run.
 
 **Reps**
-- Rep activity for the office: per rep, customers, calls this week, quiet
-  customers called vs not, open saved orders. Data already exists; useful
-  once Rep codes are matched.
+- ~~Rep activity for the office~~ built 2026-12-09 (`/admin/rep-activity`);
+  shows customers per rep once Rep codes are matched.
 
 **Inventory & fulfillment**
 - Multi-warehouse stock visibility
