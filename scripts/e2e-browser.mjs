@@ -10,7 +10,8 @@
 // the rep and customer pages on phone-sized screens (no sideways scroll, 24 px
 // tap targets).
 //
-// Not covered here: submitting an order (it emails the office). Admin pages
+// Not covered here: submitting an order (it emails the office); the order
+// status page is checked with a test order written straight to the database. Admin pages
 // only with E2E_ADMIN_TOTP set to the server's ADMIN_TOTP_SECRET (local dev
 // server with a throwaway secret): the dashboard tile, approving / declining
 // Rep code answers, and Calls that worked.
@@ -72,8 +73,9 @@ async function cleanupUser(id, email) {
   await admin.auth.admin.deleteUser(id)
 }
 // Test QuickBooks customers (E2E-<stamp>), Rep codes (E2E<digits>), and the
-// calls, invoices and Rep code answers made for them.
+// calls, invoices and Rep code answers made for them; test orders (E2E-ORD-…).
 async function cleanupQuickBooksRows() {
+  await admin.from('order_requests').delete().like('reference_code', 'E2E-%') // items cascade
   await admin.from('customer_followups').delete().like('qb_customer_list_id', 'E2E-%')
   await admin.from('qb_invoices').delete().like('txn_id', 'E2E-%')
   await admin.from('rep_code_answers').delete().like('code', 'E2E%')
@@ -224,6 +226,8 @@ try {
     check('no rep custom price for a customer', await page.getByRole('button', { name: 'Custom price for this order' }).count() === 0)
     check('cart offers the saved address', await page.getByLabel('Ship to a saved address').count() === 1)
     check('cart prefills the default address', await page.getByLabel('Ship to — address *').inputValue() === '12 Main St' && await page.getByLabel('City *').inputValue() === 'Austin')
+    check("customer's checkout has no rep fields", await page.getByLabel('Placed by (rep)').count() === 0 && await page.getByLabel('CC sales rep (email)').count() === 0)
+    check('the rep list is refused to a customer (401)', (await cust.call('GET', '/api/reps')).status === 401)
     await scan(page, 'signed-in cart with a saved address')
     await page.goto(HOST + '/account', { waitUntil: 'load' }); await settle(page)
     check('/account opens', new URL(page.url()).pathname === '/account', `ended at ${page.url()}`)
@@ -364,6 +368,7 @@ try {
     await page.waitForURL((u) => u.pathname === '/', { timeout: 30000 }).catch(() => {})
     await addFirstProductToCart(page)
     check('checkout starts with the customer', (await page.getByLabel('Company').inputValue()) === company && (await page.getByLabel('Email *').inputValue()) === custEmail)
+    check('a rep sees "Placed by (rep)", set to them', await page.getByLabel('Placed by (rep)').inputValue().catch(() => '') === repA.email)
     await page.getByRole('button', { name: /^Save order/ }).click()
     const label = await page.getByLabel('Name this order').inputValue()
     check('"Save order" is named after the customer', label.startsWith(company), label)
@@ -557,7 +562,7 @@ try {
   // ── Customer pages on a phone ──────────────────────────────────────────
   // What a buyer uses on a phone, signed out and signed in, with the same
   // checks as the rep pages. The cart has an item (and, signed in, the
-  // checkout form). Not here: the order status page (needs a real order).
+  // checkout form). The order status page has its own section below.
   section('Customer pages on a phone')
   {
     const { caseP } = await unitProducts()
@@ -599,6 +604,42 @@ try {
         check(`${deviceName}: no page errors (${who})`, errors.length === 0, errors.join(' | '))
         await ctx.close()
       }
+    }
+  }
+
+  // ── Order status page on a phone ───────────────────────────────────────
+  // A test order written straight to the database (nothing is submitted, so
+  // no email), already closed and dismissed so it never shows in the office's
+  // queues, opened through its private link (?t=) the way a customer does.
+  section('Order status page on a phone')
+  {
+    const { caseP, pcP } = await unitProducts()
+    const ref = `E2E-ORD-${stamp}`, token = crypto.randomUUID().replace(/-/g, '')
+    const { data: order, error } = await admin.from('order_requests').insert({
+      reference_code: ref, access_token: token, status: 'contacted', dismissed_at: new Date().toISOString(), dismissed_reason: 'test', dismissed_by: 'e2e', entered_in_qb: true,
+      customer_name: 'E2E Phone Buyer', customer_email: `${PREFIX}orderphone-${stamp}@example.com`, customer_company: 'E2E Phone Wholesale Supply Co',
+      customer_phone: '559-010-0160', po_number: 'E2E-PO-1', notes: 'e2e: a note long enough to wrap across a narrow phone screen',
+      ship_address1: '12 Main St', ship_city: 'Austin', ship_state: 'TX', ship_zip: '78701', subtotal_cents: 0,
+    }).select('id').single()
+    check('test order created', !error && !!order, error?.message)
+    if (order) {
+      const items = [caseP, pcP].filter(Boolean).map((p, i) => ({ order_id: order.id, product_id: p.id, sku: p.sku, name: p.name, unit_price_cents: 1234, qty: i ? 3 : 240, line_total_cents: 1234 * (i ? 3 : 240) }))
+      const ins = await admin.from('order_items').insert(items)
+      check('test order items created', !ins.error, ins.error?.message)
+      for (const [deviceName, device] of PHONES) {
+        const ctx = await browser.newContext(device)
+        const page = await ctx.newPage()
+        const errors = []
+        page.on('pageerror', (e) => errors.push(e.message))
+        await page.goto(HOST + `/order/${encodeURIComponent(ref)}?t=${token}`, { waitUntil: 'load' }); await settle(page)
+        const body = await page.locator('body').innerText()
+        check(`${deviceName}: order page opens with its reference and items`, body.includes(ref) && items.every((it) => body.includes(it.name)), body.slice(0, 160))
+        await phoneChecks(page, deviceName, 'order status')
+        check(`${deviceName}: no page errors (order status)`, errors.length === 0, errors.join(' | '))
+        await ctx.close()
+      }
+      const anon = await fetch(HOST + `/order/${encodeURIComponent(ref)}`, { redirect: 'manual' })
+      check('without the link the order stays private', !(await anon.text()).includes('E2E Phone Buyer'))
     }
   }
 } finally {

@@ -33,7 +33,9 @@ public**, so the route's own check is the only guard. Read-only audit of all 24
    a quote. `placedByRep` is client-trusted for non-reps. Customer pricing now applies only
    when `getSessionUser().email` matches the order email (`isSignedInAsOrderEmail`).
    At the time only 2 customers had a tier, and both had accounts. `placedByRep` is left
-   alone: the cart's "Placed by (rep)" dropdown is a deliberate guest-facing field.
+   alone: the cart's "Placed by (rep)" dropdown was a deliberate guest-facing field.
+   Since 2026-12-08 it and "CC sales rep" show to reps and admin only, and `/api/reps`
+   answers them only; a `?rep=` link still sets `placedByRep` (CCs stay real-reps-only).
 3. **FIXED 2026-10-01 (migration 0053 + lib/order-access.ts; old links need sign-in, Dragon's call).** Order references are sequential (`ORD-<yr>[-TIER]-NNNN`).
    `app/(catalog)/order/[reference]` shows a customer's name, lines and prices
    for any reference. `order-reply` lets anyone message sales as that customer. Both now need the link's `?t=` token,

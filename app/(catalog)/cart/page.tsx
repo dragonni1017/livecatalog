@@ -26,7 +26,7 @@ import { usePricesGated } from '@/lib/price-gate-context'
 import { usePriceAudience } from '@/lib/use-gated-prices'
 import type { CartItem, CheckoutContact } from '@/lib/types'
 import SavedOrderControls, { readWorkingOn, writeWorkingOn, type SavedMode, type WorkingOn } from '@/components/catalog/SavedOrderControls'
-import { LS_NOTES_DRAFT_KEY, LS_RESUME_KEY, LS_START_FOR_KEY, type ResumePayload, type StartForPayload } from '@/lib/saved-orders'
+import { LS_NOTES_DRAFT_KEY, LS_RESUME_KEY, LS_START_FOR_KEY, isStaff, type ResumePayload, type SavedOrderRole, type StartForPayload } from '@/lib/saved-orders'
 
 interface SavedContact {
   name: string
@@ -76,6 +76,9 @@ export default function CartPage() {
   // Until the server answers, and whenever it can't (guest, migration not
   // applied), the browser-only drafts below work exactly as before.
   const [savedMode, setSavedMode] = useState<SavedMode>('checking')
+  // Reps and admin see "Placed by (rep)" and "CC sales rep" (role from SavedOrderControls).
+  const [staff, setStaff] = useState(false)
+  const onRole = useCallback((r: SavedOrderRole) => setStaff(isStaff(r)), [])
   const [workingOn, setWorkingOnState] = useState<WorkingOn | null>(null)
   const [resumedNote, setResumedNote] = useState<string | null>(null)
   const [signedIn, setSignedIn] = useState(false)
@@ -340,9 +343,12 @@ export default function CartPage() {
     }
   }, [hydrated, updatePrices, qtyKey])
 
-  // "Placed by (rep)" is a dropdown of real rep accounts, not free text —
-  // fetch the list once. Public/unauthenticated endpoint, same as the
-  // ?rep= link and "CC sales rep" field already expose rep emails.
+  // "Placed by (rep)" is a dropdown of real rep accounts, not free text.
+  // It and "CC sales rep" are shown to reps and admin only (2026-12-08): a
+  // customer doesn't pick a rep. A ?rep= link still credits the rep (stashed
+  // below, sent with the order); the server only ever CCs real, active reps
+  // (lib/reps.ts withRepOnlyCc), and a signed-in rep's own session decides
+  // "placed by". /api/reps answers reps and admin only.
   //
   // A ?rep= link (or a saved value from a prior order) only pre-selects the
   // dropdown if it exactly matches a real, currently active rep — otherwise
@@ -351,6 +357,7 @@ export default function CartPage() {
   // has run), not in an effect keyed on `reps`, which would set state
   // synchronously inside an effect.
   useEffect(() => {
+    if (!staff) return
     fetch('/api/reps')
       .then((res) => res.json())
       .then((data) => {
@@ -362,7 +369,7 @@ export default function CartPage() {
         )
       })
       .catch(() => {})
-  }, [])
+  }, [staff])
 
   // Prefill the rep from a per-rep link: a ?rep= visit is stashed in
   // localStorage by RepCapture, so it survives navigation to the cart.
@@ -771,6 +778,7 @@ export default function CartPage() {
           onWorkingOn={setWorkingOn}
           mode={savedMode}
           onMode={setSavedMode}
+          onRole={onRole}
           onDraftsMoved={reloadDraftNames}
         />
         {/* Browser-only drafts: saving one is replaced by Save order once
@@ -1083,6 +1091,7 @@ export default function CartPage() {
               )}
               <Field label="Phone" type="tel" autoComplete="tel" value={contact.phone ?? ''} onChange={(v) => setContact({ ...contact, phone: v })} />
               <Field label="Company" autoComplete="organization" value={contact.company ?? ''} onChange={(v) => setContact({ ...contact, company: v })} />
+              {staff && (<>
               <div>
                 <label htmlFor="placedByRep" className="mb-1 block text-xs font-medium text-gray-600">Placed by (rep)</label>
                 <select
@@ -1098,6 +1107,7 @@ export default function CartPage() {
                 </select>
               </div>
               <Field label="CC sales rep (email)" type="email" value={contact.ccEmail ?? ''} onChange={(v) => setContact({ ...contact, ccEmail: v })} />
+              </>)}
               <Field label="PO number" value={contact.poNumber ?? ''} onChange={(v) => setContact({ ...contact, poNumber: v })} />
               {savedAddresses && savedAddresses.length > 0 && (
                 <div>
