@@ -11,6 +11,7 @@ import { listActiveRepEmails } from '@/lib/reps'
 import { loadQbRepNames } from '@/lib/qb-sales-reps'
 import { codeSummaries, loadRepCodeAnswers, repCodeQuestions, type RepCodeAnswer, type RepCodeQuestion } from '@/lib/rep-code-questions'
 import { dueCustomers, loadDue } from '@/lib/due-to-reorder'
+import { invoicesAsOf, loadInvoices, repSales, type RepSales } from '@/lib/rep-sales'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -31,6 +32,8 @@ export interface RepSummary {
   savedOrders: number | null
   suggestionsWaiting: number | null
   callNext: CallNext[]
+  /** "Your sales" from QuickBooks invoices (lib/rep-sales.ts); null before the first pull. */
+  sales: (RepSales & { asOf: string | null }) | null
   /** Customers with regular items due to reorder (lib/due-to-reorder.ts); null before 0115. */
   due: { customers: { listId: string; name: string; count: number; top: string[] }[]; totalCustomers: number } | null
   /** "Is this Rep code you?" (migration 0109); null before it or if it can't load. */
@@ -67,7 +70,7 @@ export async function loadRepSummary(db: Db, me: string, userId: string, now = n
   const mine = data.customers.filter((c) => c.rep === me)
   const ids = mine.map((c) => c.listId)
   const weekAgo = new Date(now.getTime() - 7 * 864e5).toISOString()
-  const [activity, calls, callsThisWeek, savedOrders, suggestionsWaiting, codes, dueData] = await Promise.all([
+  const [activity, calls, callsThisWeek, savedOrders, suggestionsWaiting, codes, dueData, invoices, asOf] = await Promise.all([
     ids.length ? loadActivity(db, ids).catch(() => null) : Promise.resolve(null),
     ids.length ? loadLatestFollowups(db, ids) : Promise.resolve({ available: false, byId: new Map() }),
     countOrNull(db.from('customer_followups').select('id', { count: 'exact', head: true }).eq('logged_by', me).gte('logged_at', weekAgo)),
@@ -75,6 +78,8 @@ export async function loadRepSummary(db: Db, me: string, userId: string, now = n
     countOrNull(db.from('customer_info_suggestions').select('id', { count: 'exact', head: true }).eq('suggested_by', me).eq('status', 'open')),
     loadCodeQuestions(db, me, data).catch((err) => { console.error('[rep] code questions:', err instanceof Error ? err.message : err); return null }),
     ids.length ? loadDue(db, ids, now) : Promise.resolve(null),
+    ids.length ? loadInvoices(db, ids).catch(() => null) : Promise.resolve(null),
+    ids.length ? invoicesAsOf(db) : Promise.resolve(null),
   ])
   let quiet: RepSummary['quiet'] = null
   let callNext: CallNext[] = []
@@ -90,7 +95,9 @@ export async function loadRepSummary(db: Db, me: string, userId: string, now = n
   const due: RepSummary['due'] = dueData?.ready
     ? { customers: dueCustomers(mine, dueData.byCustomer, 10), totalCustomers: mine.filter((c) => (dueData.byCustomer.get(c.listId)?.length ?? 0) > 0).length }
     : null
-  return { customers: mine.length, quiet, callsThisWeek, savedOrders, suggestionsWaiting, callNext, due, codes }
+  const names = new Map(mine.map((c) => [c.listId, c.companyName || c.fullName]))
+  const sales: RepSummary['sales'] = invoices && invoices.length > 0 ? { ...repSales(invoices, names, now), asOf } : null
+  return { customers: mine.length, quiet, callsThisWeek, savedOrders, suggestionsWaiting, callNext, sales, due, codes }
 }
 
 // Unmatched QuickBooks Rep codes that could be this rep, and their yes answers

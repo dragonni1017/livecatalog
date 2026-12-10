@@ -82,13 +82,9 @@ Future Brainstorm below.
 - ~~"Due to reorder"~~ built 2026-12-09 (`lib/due-to-reorder.ts`). Shows
   once the sales summaries are rebuilt after the first invoice pull with
   lines, and for reps once their Rep codes are matched.
-- **Rep's own numbers (scoped 2026-12-09).** "Your sales" on the rep home
-  page from `qb_invoices` (headers, already pulled): month to date vs the
-  same days last month, last 30 vs the 30 before, 12-month total; top 5
-  customers by 90 days; the 3 biggest risers and 3 biggest drops (last 90 vs
-  the 90 before), linked. "Sales, 30 days" column on Rep activity. Counts by
-  the customer's CURRENT rep (QuickBooks keeps no per-invoice rep history);
-  says "as of the last weekly pull". Needs Rep codes matched.
+- ~~Rep's own numbers~~ built 2026-12-09 (`lib/rep-sales.ts`, "Your sales"
+  on the rep home page, "Sales, 30 days" on Rep activity). Uses the invoice
+  headers already pulled; shows for a rep once their Rep codes are matched.
 
 **Sales data (QuickBooks invoice lines)**
 - ~~Best Sellers and "Customers also ordered" from real sales~~ built

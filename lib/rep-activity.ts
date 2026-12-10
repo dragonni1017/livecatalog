@@ -12,6 +12,8 @@ import { listSaved } from '@/lib/saved-orders-db'
 import { loadRepAccounts } from '@/lib/rep-accounts'
 import { readPages } from '@/lib/paged'
 import { loadDue } from '@/lib/due-to-reorder'
+import { last30ByCustomer, type InvoiceRow } from '@/lib/rep-sales'
+import { todayPacific } from '@/lib/collections'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -31,6 +33,8 @@ export interface RepRow {
   quietCalled: number
   /** Customers with regular items due to reorder (lib/due-to-reorder.ts). */
   dueCustomers: number
+  /** Invoiced (QuickBooks subtotals) to their customers in the last 30 days. */
+  sales30Cents: number
   callsWeek: number
   calls30: number
   willOrder30: number
@@ -51,12 +55,14 @@ export interface RepActivityInput {
   repLogins: string[]
   /** Due items per customer (count); missing = none. */
   dueCount?: Map<string, number>
+  /** Invoiced in the last 30 days per customer (lib/rep-sales.ts). */
+  sales30?: Map<string, number>
   quietDays: QuietDays
   now?: Date
 }
 
 const blank = (rep: string, hasLogin: boolean): RepRow => ({
-  rep, hasLogin, customers: 0, bought: 0, quiet: 0, quietCalled: 0, dueCustomers: 0, callsWeek: 0, calls30: 0, willOrder30: 0, lastCall: null, openSaved: 0, oldestSaved: null,
+  rep, hasLogin, customers: 0, bought: 0, quiet: 0, quietCalled: 0, dueCustomers: 0, sales30Cents: 0, callsWeek: 0, calls30: 0, willOrder30: 0, lastCall: null, openSaved: 0, oldestSaved: null,
 })
 
 /**
@@ -90,6 +96,7 @@ export function repActivity(input: RepActivityInput): { rows: RepRow[]; unassign
     r.customers++
     if (a && a.count > 0) r.bought++
     if ((input.dueCount?.get(c.listId) ?? 0) > 0) r.dueCustomers++
+    r.sales30Cents += input.sales30?.get(c.listId) ?? 0
     if (quiet) {
       r.quiet++
       const last = input.latestCall.get(c.listId)
@@ -144,11 +151,14 @@ export async function loadRepActivity(db: Db, quietDays: QuietDays, now = new Da
   const since = new Date(now.getTime() - CALL_WINDOW_DAYS * 864e5).toISOString()
   const quietIds = customers.filter((c) => c.rep && matchesQuiet(activity.byId.get(c.listId), String(quietDays) as '60' | '90', now)).map((c) => c.listId)
   const repIds = customers.filter((c) => c.rep).map((c) => c.listId)
-  const [calls, latest, saved, due] = await Promise.all([
+  // Last 30 days of invoices, all customers: a small read (~1 month).
+  const since30 = new Date(Date.parse(`${todayPacific(now)}T00:00:00Z`) - 29 * 864e5).toISOString().slice(0, 10)
+  const [calls, latest, saved, due, recentInvoices] = await Promise.all([
     readPages<Followup>((a, b) => db.from('customer_followups').select('id, qb_customer_list_id, outcome, note, logged_by, logged_at').gte('logged_at', since).order('logged_at', { ascending: false }).order('id').range(a, b)),
     loadLatestFollowups(db, quietIds),
     listSaved(db, null, { role: 'rep', limit: 1000 }).then((rows) => ({ ok: true as const, rows })).catch(() => ({ ok: false as const, rows: [] })),
     loadDue(db, repIds, now),
+    readPages<InvoiceRow>((a, b) => db.from('qb_invoices').select('customer_list_id, txn_date, subtotal_cents').gte('txn_date', since30).order('txn_id').range(a, b)),
   ])
   const { rows, unassigned, unassignedQuiet } = repActivity({
     customers: customers.map((c) => ({ listId: c.listId, rep: c.rep })),
@@ -158,6 +168,7 @@ export async function loadRepActivity(db: Db, quietDays: QuietDays, now = new Da
     saved: saved.rows,
     repLogins: repAccounts.map((r) => r.email),
     dueCount: new Map([...due.byCustomer].map(([id, items]) => [id, items.length])),
+    sales30: recentInvoices.error ? undefined : last30ByCustomer(recentInvoices.rows, now),
     quietDays,
     now,
   })
