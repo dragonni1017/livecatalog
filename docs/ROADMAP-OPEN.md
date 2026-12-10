@@ -96,16 +96,10 @@ Future Brainstorm below.
 - ~~SKU match report~~ built 2026-12-09 (`/admin/sku-match`): share of
   invoiced dollars matched, QuickBooks SKUs not on the site (Add via New
   products), possible SKU mix-ups, products selling but hidden.
-- **"Buy again" from full history (scoped 2026-12-09).** A "Buy again"
-  section on /my-orders for signed-in buyers: their regular items from
-  QuickBooks invoice lines plus website orders, ranked like Usually buys,
-  "ordered N times, last <month>", storefront price rules, Add (one pack or
-  piece) and Add all ticked; hidden products skipped; no quantities or
-  amounts shown. Links a buyer to QuickBooks ONLY through
-  `qb_customer_links` or a directory email belonging to exactly one
-  QuickBooks customer (202 emails are shared by 2+ customers, 2026-12-09);
-  otherwise website orders only, never anyone else's history. 22 website
-  profiles today, so few will see it yet.
+- ~~"Buy again" from full history~~ built 2026-12-10 (`lib/buy-again.ts`,
+  top of /my-orders): QuickBooks invoice lines (confirmed email tied to
+  exactly one customer, via `qb_customer_links` or the directory) plus open
+  website orders, no quantities or amounts. Website orders only until then.
 
 **Inventory & fulfillment**
 - Multi-warehouse stock visibility
