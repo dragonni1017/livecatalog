@@ -8,6 +8,8 @@ import type { OrderStatus } from '@/lib/types'
 import { getSessionUser } from '@/lib/auth-server'
 import { getPriceAudience } from '@/lib/price-access'
 import ReorderButton from '@/components/catalog/ReorderButton'
+import BuyAgain from '@/components/catalog/BuyAgain'
+import { loadBuyAgain, type BuyAgainItem } from '@/lib/buy-again'
 
 
 function statusBadge(status: OrderStatus) {
@@ -68,10 +70,12 @@ export default async function MyOrdersPage() {
   const itemsByOrder = new Map<string, { productId: string | null; sku: string; name: string; priceCents: number; qty: number; unit?: 'pc' | 'pack' | 'case'; unitSize?: number }[]>()
   // "Show prices only to approved customers" (migration 0093).
   let showPrices = true
+  let buyAgain: BuyAgainItem[] = []
 
   if (trimmedEmail) {
     const db = getAdminClient()
     showPrices = (await getPriceAudience(db, { user: sessionUser })) === 'priced'
+    buyAgain = await loadBuyAgain(db, trimmedEmail, { emailConfirmed: !!sessionUser?.email_confirmed_at })
     const { data } = await db
       .from('order_requests')
       .select('id, reference_code, status, customer_name, subtotal_cents, created_at')
@@ -145,6 +149,8 @@ export default async function MyOrdersPage() {
         </a>
       )}
 
+      {buyAgain.length > 0 && <BuyAgain items={buyAgain} />}
+
       {/* Results */}
       {orders !== null && (
         <div>
@@ -154,6 +160,7 @@ export default async function MyOrdersPage() {
             </p>
           ) : (
             <>
+              {buyAgain.length > 0 && <h2 className="mb-3 text-lg font-semibold text-gray-900">Past orders</h2>}
               <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                 <table className="w-full text-sm">
                   <thead>

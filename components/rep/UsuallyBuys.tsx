@@ -3,35 +3,13 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import StartOrderForCustomer from '@/components/rep/StartOrderForCustomer'
-import { defaultUnit, piecesPer, unitSizes } from '@/lib/order-units'
 import { stripCsSuffix } from '@/lib/pack'
+import { cartLinesFromUsual } from '@/lib/usual-cart-lines'
 import type { StartForPayload } from '@/lib/saved-orders'
-import type { CartItem } from '@/lib/types'
 import type { UsuallyBuys as UsuallyBuysData } from '@/lib/usually-buys'
 import type { DueItem } from '@/lib/due-to-reorder'
 
-type Row = UsuallyBuysData['items'][number]
-
-/**
- * Cart lines for the ticked items: one of each product's default unit (pack
- * when it has one), priced 0 until the cart reprices them for the rep's
- * session, like a resumed saved order.
- */
-export function cartLinesFromUsual(rows: { product: Pick<Row['product'], 'id' | 'sku' | 'name' | 'image_url'> }[]): CartItem[] {
-  return rows.map(({ product: p }) => {
-    const sizes = unitSizes(p.name)
-    const unit = defaultUnit(sizes)
-    return {
-      productId: p.id,
-      sku: p.sku,
-      name: stripCsSuffix(p.name),
-      priceCents: 0,
-      imageUrl: p.image_url,
-      qty: piecesPer(unit, sizes),
-      ...(unit !== 'pc' ? { unit, unitSize: piecesPer(unit, sizes) } : {}),
-    }
-  })
-}
+export { cartLinesFromUsual }
 
 function shortDate(d: string): string {
   return new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })

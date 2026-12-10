@@ -108,28 +108,37 @@ export async function loadUsuallyBuys(db: Db, customerListId: string): Promise<U
       return { ...EMPTY, ready: !any.error && (any.data ?? []).length > 0 }
     }
     const { items, invoiceCount } = aggregateUsual(lines)
-    // products.sku keeps its own case ("F286606-Wt") and has no upper-cased
-    // column, so match case-insensitively (escaped, exact ILIKE) and confirm
-    // below. SKUs with characters the filter syntax can't carry are skipped.
-    const skus = items.map((i) => i.sku).filter((s) => !/[,()"]/.test(s))
-    const products: UsualProduct[] = []
-    for (let i = 0; i < skus.length; i += 50) {
-      const chunk = skus.slice(i, i + 50)
-      const { data: rows } = await db
-        .from('products')
-        .select('id, sku, name, image_url, price_cents, case_price_cents, stock_qty')
-        .or(chunk.map((s) => `sku.ilike.${ilikeExact(s)}`).join(','))
-        .eq('is_active', true)
-        .eq('manually_hidden', false)
-      products.push(...((rows ?? []) as UsualProduct[]))
-    }
-    const bySku = new Map(products.map((p) => [p.sku.trim().toUpperCase(), p]))
-    const matched = items.flatMap((i) => {
-      const product = bySku.get(i.sku)
-      return product ? [{ ...i, product }] : []
-    })
+    const matched = await matchStorefront(db, items)
     return { ready: true, invoiceCount, items: matched.slice(0, USUAL_MAX), notInCatalog: items.length - matched.length }
   } catch {
     return EMPTY
   }
+}
+
+/**
+ * Pairs aggregated items with their storefront product (active, not hidden),
+ * keeping their order; items with no such product are dropped. Also used by
+ * "Buy again" (lib/buy-again.ts).
+ */
+export async function matchStorefront<T extends { sku: string }>(db: Db, items: T[]): Promise<(T & { product: UsualProduct })[]> {
+  // products.sku keeps its own case ("F286606-Wt") and has no upper-cased
+  // column, so match case-insensitively (escaped, exact ILIKE) and confirm
+  // below. SKUs with characters the filter syntax can't carry are skipped.
+  const skus = items.map((i) => i.sku).filter((s) => !/[,()"]/.test(s))
+  const products: UsualProduct[] = []
+  for (let i = 0; i < skus.length; i += 50) {
+    const chunk = skus.slice(i, i + 50)
+    const { data: rows } = await db
+      .from('products')
+      .select('id, sku, name, image_url, price_cents, case_price_cents, stock_qty')
+      .or(chunk.map((s) => `sku.ilike.${ilikeExact(s)}`).join(','))
+      .eq('is_active', true)
+      .eq('manually_hidden', false)
+    products.push(...((rows ?? []) as UsualProduct[]))
+  }
+  const bySku = new Map(products.map((p) => [p.sku.trim().toUpperCase(), p]))
+  return items.flatMap((i) => {
+    const product = bySku.get(i.sku)
+    return product ? [{ ...i, product }] : []
+  })
 }
