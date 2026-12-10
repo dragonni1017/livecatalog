@@ -9,7 +9,8 @@ import { extractPackSpec, extractUnitsPerCase, stripCsSuffix } from '@/lib/pack'
 import { defaultUnit, piecesPer, unitSizes } from '@/lib/order-units'
 import SaveToGuideButton from '@/components/catalog/SaveToGuideButton'
 import { meaningfulDescription } from '@/lib/product-description'
-import { rankRelated } from '@/lib/related-products'
+import { rankAlternatives, rankRelated } from '@/lib/related-products'
+import InStockAlternatives from '@/components/catalog/InStockAlternatives'
 import RecentlyViewed, { RememberViewed } from '@/components/catalog/RecentlyViewed'
 import { DEPARTMENTS, departmentOf, departmentSlug } from '@/lib/category-groups'
 import { getDisplaySettings } from '@/lib/display-settings'
@@ -101,6 +102,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
   // similar names, in stock and with a photo first (lib/related-products.ts).
   // The biggest category has 161 showing, so 200 covers it.
   let related: Product[] = []
+  // Sold out: in-stock products close to it, by name or size, next to the
+  // back-in-stock form (lib/related-products.ts rankAlternatives). Same
+  // candidates; they don't repeat in "More in this category".
+  let alternatives: Product[] = []
   if (product.category_id) {
     const { data } = await getAdminClient()
       .from('products')
@@ -111,7 +116,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
       .neq('id', product.id)
       .order('id')
       .limit(200)
-    related = rankRelated(product, (data ?? []) as Product[])
+    const candidates = (data ?? []) as Product[]
+    if (product.stock_qty <= 0) alternatives = rankAlternatives(product, candidates)
+    const shown = new Set(alternatives.map((p) => p.id))
+    related = rankRelated(product, candidates.filter((p) => !shown.has(p.id)))
   }
 
   // "Customers also ordered" — products most frequently co-purchased with this one.
@@ -275,6 +283,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             {product.stock_qty <= 0 && (
               <BackInStockForm productId={product.id} />
             )}
+            {alternatives.length > 0 && <InStockAlternatives products={alternatives} />}
 
             <AddToCartButton
               variant="detail"

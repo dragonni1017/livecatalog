@@ -49,3 +49,37 @@ export function rankRelated<T extends RelatedCandidate>(product: RelatedCandidat
     .slice(0, n)
     .map((x) => x.c)
 }
+
+/**
+ * The size in a name (`Dragon 12" - 12/pk` -> 12in, "Tumbler 40oz" -> 40oz),
+ * one spelling per unit, or null.
+ */
+export function sizeKey(name: string): string | null {
+  const m = /(\d{1,4}(?:\.\d+)?)\s?(?:-\s?)?("|''|inch(?:es)?\b|in\b|oz\b|cm\b|mm\b)/i.exec(parseProductName(name).base)
+  if (!m) return null
+  const unit = m[2].toLowerCase()
+  return `${m[1]}${unit === '"' || unit === "''" || unit.startsWith('in') ? 'in' : unit}`
+}
+
+/**
+ * "In stock and similar" on a sold-out product page: in-stock candidates that
+ * share a name word or the same size, most shared words first, then same
+ * size, then with a photo. Empty when nothing is close; the page's "More in
+ * this category" still follows. Pure.
+ */
+export function rankAlternatives<T extends RelatedCandidate>(product: RelatedCandidate, candidates: T[], n = 4): T[] {
+  const mine = nameWords(product.name)
+  const size = sizeKey(product.name)
+  return candidates
+    .filter((c) => c.id !== product.id && (c.stock_qty ?? 0) > 0)
+    .map((c) => {
+      let shared = 0
+      for (const w of nameWords(c.name)) if (mine.has(w)) shared++
+      const sameSize = !!size && sizeKey(c.name) === size
+      return { c, shared, sameSize, photo: !!(c.image_url ?? '').trim(), tie: hash(product.id + c.id) }
+    })
+    .filter((x) => x.shared > 0 || x.sameSize)
+    .sort((a, b) => b.shared - a.shared || Number(b.sameSize) - Number(a.sameSize) || Number(b.photo) - Number(a.photo) || a.tie - b.tie)
+    .slice(0, n)
+    .map((x) => x.c)
+}
