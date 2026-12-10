@@ -18,9 +18,16 @@ export default function ApprovalsTable({ initial, tiers, reps }: { initial: Wait
   const [bulkTier, setBulkTier] = useState('')
   const [bulkNotify, setBulkNotify] = useState(true)
   const [bulkMsg, setBulkMsg] = useState<string | null>(null)
+  // Search (2026-12-10): filters by name, company, email or phone as you type.
+  const [query, setQuery] = useState('')
 
   const set = (email: string, patch: Partial<RowState>) => setState((s) => ({ ...s, [email]: { ...s[email], ...patch } }))
   const open = rows.filter((r) => !state[r.email]?.done)
+  const q = query.trim().toLowerCase()
+  const shown = q ? rows.filter((r) => [r.name, r.company, r.email, r.phone].some((v) => (v ?? '').toLowerCase().includes(q))) : rows
+  const shownEmails = new Set(shown.map((r) => r.email))
+  // Only rows you can see are acted on, so a search can't hide a selection.
+  const pickedShown = [...picked].filter((e) => shownEmails.has(e))
 
   async function post(body: unknown) {
     const res = await fetch('/admin/api/approvals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -48,7 +55,7 @@ export default function ApprovalsTable({ initial, tiers, reps }: { initial: Wait
   async function approvePicked() {
     setBulkMsg(null)
     if (!bulkTier) return setBulkMsg('Choose a price tier for the selected accounts.')
-    const emails = [...picked].filter((e) => !state[e]?.done)
+    const emails = pickedShown.filter((e) => !state[e]?.done)
     if (!emails.length) return setBulkMsg('Select at least one account.')
     for (const e of emails) set(e, { busy: true, error: null })
     try {
@@ -64,10 +71,26 @@ export default function ApprovalsTable({ initial, tiers, reps }: { initial: Wait
 
   return (
     <div className="mt-6">
-      <p className="mb-3 text-sm text-gray-700">{open.length} waiting · {rows.length - open.length} done this visit</p>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-gray-700">
+          {open.length} waiting · {rows.length - open.length} done this visit
+          {q && ` · showing ${shown.length} matching “${query.trim()}”`}
+        </p>
+        <div className="flex items-center gap-2">
+          <label htmlFor="approvals-search" className="text-sm text-gray-700">Search</label>
+          <input
+            id="approvals-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Name, company, email or phone"
+            className="w-64 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 placeholder-gray-500"
+          />
+        </div>
+      </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 text-sm">
-        <span className="text-gray-700">{picked.size} selected:</span>
+        <span className="text-gray-700">{pickedShown.length} selected:</span>
         <select aria-label="Price tier for the selected accounts" value={bulkTier} onChange={(e) => setBulkTier(e.target.value)} className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm">
           <option value="">Choose a tier…</option>
           {tiers.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
@@ -94,7 +117,10 @@ export default function ApprovalsTable({ initial, tiers, reps }: { initial: Wait
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 align-top">
-            {rows.map((r) => {
+            {shown.length === 0 && (
+              <tr><td colSpan={4} className="px-3 py-6 text-center text-sm text-gray-600">No account matches “{query.trim()}”.</td></tr>
+            )}
+            {shown.map((r) => {
               const s = state[r.email]
               return (
                 <tr key={r.email} className={s.done ? 'bg-green-50' : ''}>
