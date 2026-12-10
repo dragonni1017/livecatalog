@@ -131,10 +131,12 @@ export default function BulkStockTable({ products, categories, totalCount, filte
     <>
       <div className="rounded-xl bg-white border border-gray-200 overflow-hidden">
         <div className="overflow-auto max-h-[640px]">
-          <table className="w-full text-sm text-left">
+          {/* Six wrapping columns instead of eleven side by side, so the table
+              fits the page without scrolling sideways (2026-12-10). */}
+          <table className="w-full table-fixed text-sm text-left">
             <thead className="sticky top-0 bg-gray-50 border-b border-gray-200">
               <tr>
-                <th className="px-4 py-3">
+                <th className="w-12 px-4 py-3">
                   <input
                     type="checkbox"
                     checked={pageAllSelected || selectAllMatching}
@@ -143,21 +145,16 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                     aria-label="Select all on this page"
                   />
                 </th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Image</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Name</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">SKU / Barcode</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Category</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Active</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Stock</th>
+                <th className="w-20 px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Image</th>
+                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Product</th>
                 <th
-                  className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide"
-                  title="Per-product low-stock alert threshold. '—' means the default is used (Low-stock email → Settings, above)."
+                  className="w-52 px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide"
+                  title="Stock, and the per-product low-stock alert threshold under it. '—' means the default is used (Low-stock email → Settings, above)."
                 >
-                  Threshold
+                  Stock &amp; threshold
                 </th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Visibility</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Edit</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Delete</th>
+                <th className="w-32 px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Visibility</th>
+                <th className="w-40 px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide"><span className="sr-only">Edit or delete</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -194,60 +191,57 @@ export default function BulkStockTable({ products, categories, totalCount, filte
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-gray-800 max-w-[220px] truncate">{p.name}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-600">
-                      <div>{p.sku || '—'}</div>
-                      <div className="text-gray-500" title="Barcode">{p.barcode || 'no barcode'}</div>
+                    <td className="px-4 py-3 align-top">
+                      <span className="block break-words font-medium text-gray-900">{p.name}</span>
+                      <span className="mt-0.5 block font-mono text-xs text-gray-600">
+                        {p.sku || '—'} · <span className="text-gray-500" title="Barcode">{p.barcode || 'no barcode'}</span>
+                      </span>
+                      <span className="mt-0.5 block text-xs text-gray-500">
+                        {p.categoryIds.length > 0
+                          ? p.categoryIds
+                              .map((id) => categories.find((c) => c.id === id)?.name)
+                              .filter(Boolean)
+                              .join(', ')
+                          : 'No category'}
+                        {' · '}
+                        {p.is_active ? <span className="font-medium text-green-700">Active</span> : <span className="font-medium text-gray-600">Inactive</span>}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-500">
-                      {p.categoryIds.length > 0
-                        ? p.categoryIds
-                            .map((id) => categories.find((c) => c.id === id)?.name)
-                            .filter(Boolean)
-                            .join(', ')
-                        : '—'}
-                    </td>
-                    <td className="px-4 py-3">
-                      {p.is_active ? (
-                        <span className="text-xs font-medium text-green-700">Active</span>
-                      ) : (
-                        <span className="text-xs font-medium text-gray-500">Inactive</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-4 py-3 align-top" onClick={(e) => e.stopPropagation()}>
                       <StockAdjuster id={p.id} name={p.name} stockQty={p.stock_qty} />
+                      <div className="mt-2 flex items-center gap-2 text-xs text-gray-600">
+                        <span>Alert at</span>
+                        <ThresholdCell product={p} onSaved={() => router.refresh()} />
+                      </div>
                     </td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <ThresholdCell product={p} onSaved={() => router.refresh()} />
-                    </td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-4 py-3 align-top" onClick={(e) => e.stopPropagation()}>
                       <ProductVisibilityToggle id={p.id} initialHidden={p.manually_hidden} />
                     </td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <ProductEditButton
-                        id={p.id}
-                        sku={p.sku}
-                        barcode={p.barcode}
-                        name={p.name}
-                        description={p.description}
-                        imageUrl={p.image_url}
-                        imageUrls={p.image_urls}
-                        volumeTiers={p.volume_tiers ?? []}
-                        priceCents={p.price_cents}
-                        unitType={p.unit_type}
-                        categoryIds={p.categoryIds}
-                        categories={categories}
-                      />
-                    </td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <ProductDeleteButton id={p.id} name={p.name} />
+                    <td className="px-4 py-3 align-top" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ProductEditButton
+                          id={p.id}
+                          sku={p.sku}
+                          barcode={p.barcode}
+                          name={p.name}
+                          description={p.description}
+                          imageUrl={p.image_url}
+                          imageUrls={p.image_urls}
+                          volumeTiers={p.volume_tiers ?? []}
+                          priceCents={p.price_cents}
+                          unitType={p.unit_type}
+                          categoryIds={p.categoryIds}
+                          categories={categories}
+                        />
+                        <ProductDeleteButton id={p.id} name={p.name} />
+                      </div>
                     </td>
                   </tr>
                 )
               })}
               {products.length === 0 && (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-sm text-gray-500">
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">
                     No products found.
                   </td>
                 </tr>
