@@ -641,7 +641,7 @@ try {
       // quiet), today's call this week, the 40-day-old one outside 30 days.
       await ap.goto(HOST + '/admin/rep-activity', { waitUntil: 'load' }); await settle(ap)
       const actRow = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
-      check('Rep activity: 1 customer, bought, not quiet, none due, 1 call this week (will order)', /\t1\t1\t0\t0\t(0|—)\t1\t1 \(1 will order\)\ttoday\t/.test(actRow), JSON.stringify(actRow))
+      check('Rep activity: 1 customer, bought, 30-day sales, not quiet, none due, 1 call this week (will order)', /\t1\t1\t\$[\d,]+\t0\t0\t(0|—)\t1\t1 \(1 will order\)\ttoday\t/.test(actRow), JSON.stringify(actRow))
       await scan(ap, '/admin/rep-activity')
       await adminCtx.close()
     }

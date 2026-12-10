@@ -355,6 +355,14 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   New products); possible mix-ups (a unique loose match ignoring case,
   spaces, dashes and -PK/-CS endings); and catalog products QuickBooks still
   invoices but that are hidden or inactive. CSV per list. Report only.
+- **Rep's own numbers** (2026-12-09, `lib/rep-sales.ts`,
+  `components/rep/YourSales.tsx`): "Your sales" on the rep home page from the
+  QuickBooks invoice headers for the rep's current customers: this month so
+  far vs the same days last month (Los Angeles dates, short months clamped),
+  last 30 days vs the 30 before, 12-month total; top 5 customers by 90 days;
+  the 3 biggest risers and drops (90 days vs the 90 before), linked. "Sales,
+  30 days" column on Rep activity. Says it's as of the last weekly pull and
+  counts by current rep (QuickBooks keeps no rep per invoice).
 
 ## Backlog items completed
 

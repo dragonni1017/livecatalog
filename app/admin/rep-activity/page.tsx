@@ -63,6 +63,7 @@ export default async function RepActivityPage({ searchParams }: { searchParams: 
                     <th scope="col" className={th}>Rep</th>
                     <th scope="col" className={`${th} text-right`}>Customers</th>
                     <th scope="col" className={`${th} text-right`}>Bought this year</th>
+                    <th scope="col" className={`${th} text-right`}>Sales, 30 days</th>
                     <th scope="col" className={`${th} text-right`}>Gone quiet</th>
                     <th scope="col" className={`${th} text-right`}>Quiet, not called</th>
                     <th scope="col" className={`${th} text-right`}>Due to reorder</th>
@@ -83,6 +84,7 @@ export default async function RepActivityPage({ searchParams }: { searchParams: 
                         </th>
                         <td className={`${td} text-right`}>{r.customers.toLocaleString()}</td>
                         <td className={`${td} text-right`}>{data.invoicesReady ? r.bought.toLocaleString() : '—'}</td>
+                        <td className={`${td} text-right`}>{data.invoicesReady ? '$' + Math.round(r.sales30Cents / 100).toLocaleString('en-US') : '—'}</td>
                         <td className={`${td} text-right`}>{data.invoicesReady ? r.quiet.toLocaleString() : '—'}</td>
                         <td className={`${td} text-right ${notCalled > 0 ? 'font-semibold text-red-700' : ''}`}>{data.invoicesReady ? notCalled.toLocaleString() : '—'}</td>
                         <td className={`${td} text-right`}>{data.dueReady ? r.dueCustomers.toLocaleString() : '—'}</td>
@@ -100,7 +102,7 @@ export default async function RepActivityPage({ searchParams }: { searchParams: 
                     )
                   })}
                   {data.rows.length === 0 && (
-                    <tr><td colSpan={10} className="px-3 py-6 text-center text-sm text-gray-600">No rep logins yet.</td></tr>
+                    <tr><td colSpan={11} className="px-3 py-6 text-center text-sm text-gray-600">No rep logins yet.</td></tr>
                   )}
                 </tbody>
               </table>

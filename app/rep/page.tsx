@@ -7,6 +7,7 @@ import SignOutButton from '@/components/rep/SignOutButton'
 import RepCodeQuestions from '@/components/rep/RepCodeQuestions'
 import { loadRepSummary, type RepSummary } from '@/lib/rep-summary'
 import { money, shortDate } from '@/lib/customer-activity'
+import YourSales from '@/components/rep/YourSales'
 
 export const dynamic = 'force-dynamic'
 
@@ -152,6 +153,8 @@ export default async function RepHomePage() {
             )}
           </section>
         )}
+
+        {summary?.sales && <YourSales sales={summary.sales} />}
 
         <div className="rounded-xl bg-white border border-gray-200 shadow-sm p-6">
           <h2 className="text-base font-semibold text-gray-900 mb-1">Price tiers</h2>
