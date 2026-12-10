@@ -5,6 +5,8 @@ import { getAdminClient } from '@/lib/supabase'
 import { roleOf, type SavedOrderSummary } from '@/lib/saved-orders'
 import { listSaved, SavedOrdersUnavailableError } from '@/lib/saved-orders-db'
 import SavedOrdersList from '@/components/catalog/SavedOrdersList'
+import { loadShareStates } from '@/lib/quotes'
+import type { ShareState } from '@/lib/quotes-shared'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,6 +23,9 @@ export default async function SavedOrdersPage() {
     if (!(err instanceof SavedOrdersUnavailableError)) throw err
   }
   const role = roleOf(user)
+  // Quote links and the customer's answers (migration 0117), reps and admins only.
+  let shares: Record<string, ShareState> = {}
+  if (orders && role !== 'customer') shares = Object.fromEntries(await loadShareStates(getAdminClient(), orders.map((o) => o.id)))
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -40,7 +45,7 @@ export default async function SavedOrdersPage() {
           Saved orders aren&apos;t available yet. Your cart&apos;s &quot;Save as draft&quot; still keeps drafts in this browser.
         </p>
       ) : (
-        <SavedOrdersList initial={orders} role={role} />
+        <SavedOrdersList initial={orders} role={role} shares={shares} />
       )}
     </div>
   )
