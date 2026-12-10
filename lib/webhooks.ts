@@ -199,7 +199,7 @@ export async function emitOrderEvent(
   db: Db,
   event: OrderEvent,
   orderId: string,
-  extra: { previous_status?: string | null } = {},
+  extra: EventExtra = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<number> {
   try {
@@ -209,7 +209,11 @@ export async function emitOrderEvent(
     if (!endpoints.length) return 0
     const order = await loadOrder(db, orderId)
     if (!order) return 0
-    const payloadData = { order, ...(event === 'order.status_changed' ? { previous_status: extra.previous_status ?? null } : {}) }
+    const payloadData = {
+      order,
+      ...(event === 'order.status_changed' ? { previous_status: extra.previous_status ?? null } : {}),
+      ...(event === 'order.shipped' ? { shipments: extra.shipments ?? [] } : {}),
+    }
     let sent = 0
     for (const ep of endpoints) {
       const r = await createAndDeliver(db, ep, event, orderId, payloadData, fetchImpl).catch(() => null)
@@ -227,7 +231,7 @@ export async function emitOrderEvent(
  * endpoint never delays placing or updating an order. Outside a request
  * (tests, scripts) after() throws; then it just runs without waiting.
  */
-export function emitOrderEventLater(db: Db, event: OrderEvent, orderId: string, extra: { previous_status?: string | null } = {}): void {
+export function emitOrderEventLater(db: Db, event: OrderEvent, orderId: string, extra: EventExtra = {}): void {
   const job = async () => {
     await emitOrderEvent(db, event, orderId, extra)
   }
@@ -236,6 +240,12 @@ export function emitOrderEventLater(db: Db, event: OrderEvent, orderId: string, 
   } catch {
     void job()
   }
+}
+
+/** Event-specific fields: previous_status on order.status_changed, every package on order.shipped. */
+export interface EventExtra {
+  previous_status?: string | null
+  shipments?: unknown[]
 }
 
 /** "Send test event": a ping with no order. */

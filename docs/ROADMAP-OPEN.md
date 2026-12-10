@@ -108,6 +108,17 @@ Future Brainstorm below.
   thresholds were already there.
 - ~~RMA / returns tracking~~ shipped 2026-12-04 (/admin/returns, migration 0091)
 - Shipping-carrier rate quotes + label generation (UPS/FedEx)
+- Shipment tracking built 2026-12-10 (migration 0116, `lib/shipments.ts`):
+  packages on a converted order, carrier links on the buyer's order page,
+  "shipped" email, `order.shipped` webhook, "Converted, not shipped" filter.
+- Order approval checklist (scoped 2026-12-10, next): flags before Converted
+  (new customer, over 3x their median invoice, over stock, resale cert,
+  QuickBooks customer match, manager hold, custom prices / promo); Converted
+  asks to confirm when anything is flagged. No migration.
+- Warehouse pick list by bin (scoped 2026-12-10, waiting): no product has a
+  bin (Erply can't report it), so it needs a product-to-bin migration and a
+  way to fill it first. Open: is there a SKU-to-bin sheet, and does the
+  warehouse pick by bin code today?
 
 **Integrations**
 - EDI for large retail customers

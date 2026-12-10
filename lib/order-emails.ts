@@ -5,6 +5,7 @@ import type { CheckoutContact } from '@/lib/types'
 import { orderUrl } from '@/lib/order-access'
 import { TAX_ESTIMATE_NOTE, taxTextLines, type OrderTaxFields } from '@/lib/sales-tax'
 import { unitLabel } from '@/lib/order-units'
+import { shipmentLine, type Shipment } from '@/lib/shipments'
 
 // "Estimated sales tax ...: $x\nEstimated total: $y\n" under the subtotal, or
 // nothing when tax isn't collected for the ship-to state.
@@ -147,6 +148,70 @@ export async function notifyOrderStatusChange(args: {
     await sendMail({ kind: 'order_status', to: order.customer_email, subject, text, replyTo, from })
   } catch (mailErr) {
     console.error('[admin/orders PATCH] customer email failed:', mailErr)
+  }
+}
+
+/** Subject and body of the shipped email. Pure. */
+export function shippedEmail(o: { name: string; reference: string; url: string; packages: Shipment[]; first: boolean }): { subject: string; text: string } {
+  const n = o.packages.length
+  const lead = o.first
+    ? 'Your order is on its way.'
+    : `${n === 1 ? 'Another package' : `${n} more packages`} from your order ${n === 1 ? 'is' : 'are'} on the way.`
+  return {
+    subject: o.first ? `Your order ${o.reference} has shipped` : `Shipping update for order ${o.reference}`,
+    text: [
+      `Hi ${greetingName(o.name)},`,
+      '',
+      lead,
+      '',
+      ...o.packages.map(shipmentLine),
+      '',
+      `Your reference: ${o.reference}`,
+      `Order details: ${o.url}`,
+      '',
+      'If you have any questions, just reply to this email.',
+      '',
+      '— L & Y USA',
+    ].join('\n'),
+  }
+}
+
+/**
+ * "Your order has shipped" (migration 0116), with a line per new package.
+ * `first` = the order's first shipment; later saves say "shipping update".
+ * Best-effort: never throws.
+ */
+export async function notifyShipped(args: {
+  orderId: string
+  packages: Shipment[]
+  first: boolean
+  db: Awaited<ReturnType<typeof import('@/lib/supabase').getAdminClient>>
+}): Promise<void> {
+  if (!isSmtpConfigured() || !args.packages.length) return
+  const { data: order } = await args.db
+    .from('order_requests')
+    .select('customer_name, customer_email, reference_code, access_token')
+    .eq('id', args.orderId)
+    .single()
+  if (!order) return
+  const { subject, text } = shippedEmail({
+    name: order.customer_name,
+    reference: order.reference_code,
+    url: orderUrl(order.reference_code, order.access_token),
+    packages: args.packages,
+    first: args.first,
+  })
+  try {
+    await sendMail({
+      kind: 'order_shipped',
+      to: order.customer_email,
+      subject,
+      text,
+      replyTo: process.env.SALES_ALERT_TO,
+      from: process.env.SALES_ALERT_FROM || process.env.TITAN_SMTP_USER,
+    })
+  } catch (mailErr) {
+    console.error('[orders/shipments] shipped email failed:', mailErr)
   }
 }
 
