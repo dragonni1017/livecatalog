@@ -53,7 +53,7 @@ export default async function GoneQuietPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="mx-auto max-w-7xl px-4 py-8">
         <Link href="/admin" className="text-sm text-red-600 hover:text-red-700">← Admin</Link>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">Customers gone quiet</h1>
         <p className="mt-1 max-w-3xl text-sm text-gray-600">
@@ -134,30 +134,33 @@ export default async function GoneQuietPage({ searchParams }: { searchParams: Pr
                 <p className="mt-3 rounded-md bg-white px-4 py-6 text-center text-sm text-gray-600">No customers match.</p>
               ) : (
                 <div className="mt-2 overflow-x-auto rounded-xl border border-gray-200 bg-white">
-                  <table className="w-full text-sm">
+                  {/* Three wrapping columns instead of seven, so the list fits
+                      the page without scrolling sideways (2026-12-10). */}
+                  <table className="w-full table-fixed text-sm">
                     <caption className="sr-only">Quiet customers, biggest 12-month buyers first</caption>
                     <thead className="bg-gray-50 text-left text-xs text-gray-600">
                       <tr>
                         <th className="px-3 py-2">Customer</th>
-                        <th className="px-3 py-2">Code</th>
-                        <th className="px-3 py-2">Last invoice</th>
-                        <th className="px-3 py-2 text-right">Invoices</th>
-                        <th className="px-3 py-2 text-right">Bought (12 mo)</th>
-                        <th className="px-3 py-2">Contact</th>
-                        {calls.available && <th className="px-3 py-2">Last call</th>}
+                        <th className="w-56 px-3 py-2">Last invoice</th>
+                        {calls.available && <th className="w-[38%] px-3 py-2">Last call</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {shown.map((r) => (
                         <tr key={r.listId}>
-                          <td className="px-3 py-2 text-gray-900">{r.name}</td>
-                          <td className="px-3 py-2 font-mono text-gray-700">{r.code}</td>
-                          <td className="whitespace-nowrap px-3 py-2 text-gray-700">{shortDate(r.last)} <span className="text-gray-500">({r.days} d)</span></td>
-                          <td className="px-3 py-2 text-right tabular-nums text-gray-700">{r.count}</td>
-                          <td className="px-3 py-2 text-right tabular-nums font-medium text-gray-900">{money(r.totalCents)}</td>
-                          <td className="px-3 py-2 text-xs text-gray-700">{[r.phone, r.email].filter(Boolean).join(' · ') || <span className="text-amber-800">no contact details</span>}</td>
+                          <td className="px-3 py-2 align-top">
+                            <span className="block break-words text-gray-900">{r.name}</span>
+                            <span className="block text-xs text-gray-600">Rep code <span className="font-mono">{r.code}</span></span>
+                            <span className="block break-words text-xs text-gray-700">{[r.phone, r.email].filter(Boolean).join(' · ') || <span className="text-amber-800">no contact details</span>}</span>
+                          </td>
+                          <td className="px-3 py-2 align-top text-gray-700">
+                            <span className="block">{shortDate(r.last)} <span className="text-gray-500">({r.days} d)</span></span>
+                            <span className="block text-xs text-gray-600">
+                              {r.count} invoice{r.count === 1 ? '' : 's'} · <span className="font-medium text-gray-900">{money(r.totalCents)}</span> in 12 mo
+                            </span>
+                          </td>
                           {calls.available && (
-                            <td className="min-w-48 px-3 py-2 align-top text-xs text-gray-700">
+                            <td className="px-3 py-2 align-top text-xs text-gray-700">
                               {(() => {
                                 const f = calls.byId.get(r.listId)
                                 return f ? (
