@@ -111,7 +111,7 @@ Future Brainstorm below.
 - Shipment tracking built 2026-12-10 (migration 0116, `lib/shipments.ts`):
   packages on a converted order, carrier links on the buyer's order page,
   "shipped" email, `order.shipped` webhook, "Converted, not shipped" filter.
-- Order approval checklist (scoped 2026-12-10, next): flags before Converted
+- Order approval checklist built 2026-12-10 (`lib/order-checklist.ts`): flags before Converted
   (new customer, over 3x their median invoice, over stock, resale cert,
   QuickBooks customer match, manager hold, custom prices / promo); Converted
   asks to confirm when anything is flagged. No migration.
