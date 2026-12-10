@@ -1,5 +1,3 @@
-import { editDistance } from '@/lib/email-typo'
-
 // Storefront search helpers: plural-tolerant word matching and "Did you
 // mean" suggestions. Pure, so the catalog page and the suggest route share
 // them and tests run offline.
@@ -8,13 +6,74 @@ import { editDistance } from '@/lib/email-typo'
 // "I Love You". From the zero-result searches, 2026-11-10/11.
 const HEART = /^(?:<3?|♥|❤️?|♡|💕|💗|💖)$/u
 
-/** Words of a search, with chars that would break PostgREST's filter syntax stripped. */
+// A label pasted in front of a code ("sku: s121033", "item no: p273811-60cm"),
+// or the empty-results heading copied back into the box.
+const LABEL = /^\s*(?:(?:sku|upc|barcode)\s*[:#]|item\s*(?:no\.?|number|#)\s*:?|0 products for)\s*/i
+
+// Size units as product names write them, to one spelling: "11 inch",
+// "11-inch", '11"' and "11in" are all "11in". From the size formats in
+// visible product names (2026-12-10): 248 use 12", 55 "12inch", 91 "12cm".
+const UNITS: Record<string, string> = {
+  '"': 'in', "''": 'in', in: 'in', inch: 'in', inches: 'in',
+  oz: 'oz', ounce: 'oz', ounces: 'oz',
+  cm: 'cm', mm: 'mm',
+  yd: 'yd', yds: 'yd', yard: 'yd', yards: 'yd',
+  ft: 'ft', feet: 'ft', foot: 'ft',
+}
+// Up to 4 digits: a barcode in quotes ("737879106143") is not a size.
+// Phones type 11” for inches, so the closing curly quote counts as one.
+const NUMBER = /^\d{1,4}(?:\.\d+)?$/
+const SIZE = /^(\d{1,4}(?:\.\d+)?)-?("|''|inch(?:es)?|in|ounces?|oz|cm|mm|yards?|yds?|yd|feet|foot|ft)$/i
+
+/** A word cleaned of stray punctuation ("p;" "fan." "[p" "“123”"); '' if nothing is left. */
+function cleanWord(w: string): string {
+  if (HEART.test(w)) return 'love'
+  return w
+    .replace(/[%,()]/g, '') // would break PostgREST's filter syntax
+    .replace(/[“”„]/g, '"')
+    .replace(/[;[\]{}\\`<>!?|]/g, '')
+    .replace(/^["'.:#*~^=+_]+/, '')
+    .replace(/(?<!\d)["']+$|[.:#*~^=+_]+$/g, '')
+}
+
+/**
+ * Words of a search: label prefix and stray punctuation dropped, a number
+ * and its unit joined into one size word ("11 inch" -> "11in").
+ */
 export function searchWords(q: string | null | undefined): string[] {
-  return (q ?? '')
-    .trim()
-    .split(/\s+/)
-    .map((w) => (HEART.test(w) ? 'love' : w.replace(/[%,()]/g, '')))
-    .filter(Boolean)
+  const raw = (q ?? '').replace(LABEL, '').trim().split(/\s+/).map(cleanWord).filter(Boolean)
+  const out: string[] = []
+  for (let i = 0; i < raw.length; i++) {
+    const w = raw[i]
+    const unit = raw[i + 1] ? UNITS[raw[i + 1].toLowerCase()] : undefined
+    if (NUMBER.test(w) && unit) {
+      out.push(`${w}${unit}`)
+      i++
+      continue
+    }
+    const m = SIZE.exec(w)
+    // Not a size: a quote left after digits was just a quote.
+    const word = m ? `${m[1]}${UNITS[m[2].toLowerCase()]}` : w.replace(/["']+$/, '')
+    if (word) out.push(word)
+  }
+  return out
+}
+
+/** The ways a size word ("11in") is written in product names. */
+function sizeForms(word: string): string[] | null {
+  const m = /^(\d+(?:\.\d+)?)(in|oz|cm|mm|yd|ft)$/.exec(word)
+  if (!m) return null
+  const [, n, u] = m
+  // Substring matching: "11in" also finds "11inch", "11 in" finds "11 inch".
+  const forms: Record<string, string[]> = {
+    in: [`${n}"`, `${n}in`, `${n} in`, `${n}-in`],
+    oz: [`${n}oz`, `${n} oz`],
+    cm: [`${n}cm`, `${n} cm`],
+    mm: [`${n}mm`, `${n} mm`],
+    yd: [`${n}yd`, `${n} yd`, `${n}yard`, `${n} yard`],
+    ft: [`${n}ft`, `${n} ft`, `${n}feet`, `${n} feet`],
+  }
+  return forms[u]
 }
 
 /**
@@ -25,6 +84,8 @@ export function searchWords(q: string | null | undefined): string[] {
  */
 export function searchVariants(word: string): string[] {
   const w = word.toLowerCase()
+  const sizes = sizeForms(w)
+  if (sizes) return sizes
   const out = new Set([w])
   const add = (v: string) => { if (v.length >= 3) out.add(v) }
   if (/[^s]s$/.test(w) && w.length >= 4) add(w.slice(0, -1)) // speakers, cookies, cases
@@ -189,7 +250,10 @@ export function categoryIdsFor(word: string, categories: readonly SearchCategory
  * name contains it.
  */
 export function wordOrFilter(word: string, fields: readonly string[], categories?: readonly SearchCategory[], extra?: ExtraSynonyms): string {
-  const parts = searchTerms(word, extra).flatMap((v) => fields.map((f) => `${f}.ilike.%${v}%`))
+  // A size form like 11" carries a double quote: PostgREST reads that value
+  // only inside double quotes, with the quote backslash-escaped.
+  const val = (v: string) => (/["\\]/.test(v) ? `"%${v.replace(/["\\]/g, '\\$&')}%"` : `%${v}%`)
+  const parts = searchTerms(word, extra).flatMap((v) => fields.map((f) => `${f}.ilike.${val(v)}`))
   // Category ids are plain text ids (cat-NNN); anything that could break the filter is skipped.
   const ids = categories ? categoryIdsFor(word, categories, extra).filter((id) => /^[\w-]+$/.test(id)) : []
   if (ids.length) parts.push(`category_id.in.(${ids.join(',')})`)
@@ -215,7 +279,30 @@ function isKnown(word: string, vocab: Map<string, number>, extra?: ExtraSynonyms
 }
 
 /**
- * Closest vocabulary word within 1 edit (2 for words of 7+ letters), most
+ * Edits between two words, where two swapped neighbouring letters
+ * ("hoilday" -> "holiday") count as one edit. Stops early past `max`. Pure.
+ */
+export function typoDistance(a: string, b: string, max = 2): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    let rowMin = Infinity
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      let v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2][j - 2] + 1)
+      d[i][j] = v
+      if (v < rowMin) rowMin = v
+    }
+    if (rowMin > max) return max + 1
+  }
+  return d[a.length][b.length]
+}
+
+/**
+ * Closest vocabulary word within 1 edit (2 for words of 7+ letters; swapped
+ * letters count as one), most
  * common on ties. Short words and a different first letter are skipped:
  * replaying real empty searches, those gave glue -> blue, sock -> lock,
  * fairy -> dairy.
@@ -229,7 +316,7 @@ export function closestWord(word: string, vocab: Map<string, number>): string | 
   let bestN = 0
   for (const [v, n] of vocab) {
     if (v[0] !== w[0] || Math.abs(v.length - w.length) > max) continue
-    const d = editDistance(w, v, max)
+    const d = typoDistance(w, v, max)
     if (d === 0) return null
     if (d < bestD || (d === bestD && n > bestN)) { best = v; bestD = d; bestN = n }
   }

@@ -17,7 +17,8 @@ import { Category, Product } from '@/lib/types'
 import { parseCaseSize, parseSoldBy } from '@/lib/catalog-filters'
 import { resolveCategorySlug } from '@/lib/category-slugs'
 import { permanentRedirect } from 'next/navigation'
-import { appliedSynonyms, searchWords, suggestSearch, wordOrFilter } from '@/lib/search-terms'
+import { appliedSynonyms, searchWords, wordOrFilter } from '@/lib/search-terms'
+import { forgiveSearch, type ForgivenSearch } from '@/lib/search-forgive'
 import { loadSearchSynonyms } from '@/lib/search-synonyms'
 import { loadSearchVocabulary } from '@/lib/search-vocab'
 import { showAllProducts } from '@/lib/admin-catalog-view'
@@ -30,12 +31,13 @@ const DEFAULT_PER_PAGE = 20
 const SEARCH_FIELDS = ['name', 'description', 'sku', 'barcode'] as const
 
 interface CatalogPageProps {
-  searchParams: Promise<{ q?: string; category?: string; dept?: string; page?: string; sort?: string; instock?: string; per?: string; minPrice?: string; maxPrice?: string; soldby?: string; case?: string }>
+  searchParams: Promise<{ q?: string; exact?: string; category?: string; dept?: string; page?: string; sort?: string; instock?: string; per?: string; minPrice?: string; maxPrice?: string; soldby?: string; case?: string }>
 }
 
 export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const {
     q,
+    exact,
     category,
     dept: deptParam,
     page: pageParam,
@@ -89,12 +91,6 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const departmentPhotosMap = isLandingView ? await loadDepartmentPhotos(categories) : null
 
   // Build product query
-  let query = getAdminClient()
-    .from('products')
-    .select('*, category:categories!products_category_id_fkey(*)', { count: 'exact' })
-
-  if (!showAll) query = query.eq('is_active', true).eq('manually_hidden', false)
-
   // An old link to a renamed category (?category=christmas) moves to its
   // current slug, keeping every other filter on the URL.
   if (category) {
@@ -109,6 +105,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
 
   const categoryMatch = category ? categories.find(c => c.slug === category) : undefined
   const categoryNotFound = !!category && !categoryMatch
+  let memberIds: string[] | null = null
   if (categoryMatch) {
     // A product can now belong to more than one category (product_categories
     // join table) -- match any product carrying this category, not just
@@ -117,8 +114,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
       .from('product_categories')
       .select('product_id')
       .eq('category_id', categoryMatch.id)
-    const memberIds = (memberRows ?? []).map((r) => r.product_id)
-    query = query.in('id', memberIds.length > 0 ? memberIds : ['__none__'])
+    memberIds = (memberRows ?? []).map((r) => r.product_id)
   }
 
   // A whole department (?dept=, lib/category-groups.ts), when no single
@@ -127,21 +123,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   // (checked 2026-11-06), and it keeps the request short, where a product-id
   // list for Florals & Gifts would pass 1,000 ids.
   const department = categoryMatch ? null : departmentBySlug(deptParam)
-  if (department) {
-    const deptIds = categories.filter((c) => department.categories.includes(c.name)).map((c) => c.id)
-    query = query.in('category_id', deptIds.length > 0 ? deptIds : ['__none__'])
-  }
-
-  if (inStock) query = query.gt('stock_qty', 0)
-
-  if (minCents) query = query.gte('price_cents', minCents)
-  if (maxCents) query = query.lte('price_cents', maxCents)
-
-  // Generated columns from the name's pack spec (migration 0054). A product
-  // with no pack spec has NULLs and drops out of these filters only.
-  if (soldBy) query = query.eq('sold_by', soldBy)
-  if (caseSize?.min != null) query = query.gte('case_pieces', caseSize.min)
-  if (caseSize?.max != null) query = query.lte('case_pieces', caseSize.max)
+  const deptIds = department ? categories.filter((c) => department.categories.includes(c.name)).map((c) => c.id) : null
 
   // Multi-word search: each word must appear in name, description, SKU, or
   // barcode, so "blue widget" matches "Widget, Blue" regardless of word
@@ -152,37 +134,85 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   // Admin synonyms from /admin/zero-results (migration 0099) broaden a word
   // the same way; cached per instance, {} if the table isn't there yet.
   const extraSynonyms = q?.trim() ? await loadSearchSynonyms() : {}
-  for (const word of searchWords(q)) {
-    query = query.or(wordOrFilter(word, SEARCH_FIELDS, categories, extraSynonyms))
+
+
+  // Every filter on the page, searching for `searchQ`: the search as typed,
+  // or the forgiving fallback below when that finds nothing.
+  const runSearch = (searchQ: string | undefined) => {
+    let query = getAdminClient()
+      .from('products')
+      .select('*, category:categories!products_category_id_fkey(*)', { count: 'exact' })
+    if (!showAll) query = query.eq('is_active', true).eq('manually_hidden', false)
+    if (memberIds) query = query.in('id', memberIds.length > 0 ? memberIds : ['__none__'])
+    if (deptIds) query = query.in('category_id', deptIds.length > 0 ? deptIds : ['__none__'])
+
+    if (inStock) query = query.gt('stock_qty', 0)
+
+    if (minCents) query = query.gte('price_cents', minCents)
+    if (maxCents) query = query.lte('price_cents', maxCents)
+
+    // Generated columns from the name's pack spec (migration 0054). A product
+    // with no pack spec has NULLs and drops out of these filters only.
+    if (soldBy) query = query.eq('sold_by', soldBy)
+    if (caseSize?.min != null) query = query.gte('case_pieces', caseSize.min)
+    if (caseSize?.max != null) query = query.lte('case_pieces', caseSize.max)
+
+    // Sorting. Out-of-stock products go last in every sort (28% of product
+    // views landed on them, 2026-11-09): products.in_stock is generated from
+    // stock_qty (migration 0076), since PostgREST can't order by an expression.
+    query = query.order('in_stock', { ascending: false })
+    switch (sort) {
+      case 'price_asc':
+        query = query.order('price_cents', { ascending: true })
+        break
+      case 'price_desc':
+        query = query.order('price_cents', { ascending: false })
+        break
+      case 'newest':
+        // Most recently received first (arrived_at, set from /admin/receiving;
+        // migration 0055). Products with no recorded arrival follow, in import
+        // order: created_at is only the date a row reached Supabase.
+        query = query
+          .order('arrived_at', { ascending: false, nullsFirst: false })
+          .order('created_at', { ascending: false })
+        break
+      case 'name':
+        query = query.order('name', { ascending: true })
+        break
+      default:
+        query = query.order('sku', { ascending: true })
+    }
+
+
+    for (const word of searchWords(searchQ)) {
+      query = query.or(wordOrFilter(word, SEARCH_FIELDS, categories, extraSynonyms))
+    }
+    return query.range(pageStart, pageStart + pageSize - 1)
   }
 
-  // Sorting. Out-of-stock products go last in every sort (28% of product
-  // views landed on them, 2026-11-09): products.in_stock is generated from
-  // stock_qty (migration 0076), since PostgREST can't order by an expression.
-  query = query.order('in_stock', { ascending: false })
-  switch (sort) {
-    case 'price_asc':
-      query = query.order('price_cents', { ascending: true })
-      break
-    case 'price_desc':
-      query = query.order('price_cents', { ascending: false })
-      break
-    case 'newest':
-      // Most recently received first (arrived_at, set from /admin/receiving;
-      // migration 0055). Products with no recorded arrival follow, in import
-      // order: created_at is only the date a row reached Supabase.
-      query = query
-        .order('arrived_at', { ascending: false, nullsFirst: false })
-        .order('created_at', { ascending: false })
-      break
-    case 'name':
-      query = query.order('name', { ascending: true })
-      break
-    default:
-      query = query.order('sku', { ascending: true })
+  let { data: productsData, count } = await runSearch(q)
+  // Nothing found: show results for a corrected or relaxed search instead
+  // (lib/search-forgive.ts), with a note and a way back. ?exact=1 skips it.
+  let forgiven: ForgivenSearch | null = null
+  if (!count && q?.trim() && exact !== '1') {
+    const vocab = await loadSearchVocabulary()
+    const finds = async (candidate: string) => {
+      let check = getAdminClient().from('products').select('id')
+      if (!showAll) check = check.eq('is_active', true).eq('manually_hidden', false)
+      for (const word of searchWords(candidate)) check = check.or(wordOrFilter(word, SEARCH_FIELDS, categories, extraSynonyms))
+      const { data: hit } = await check.limit(1)
+      return !!hit?.length
+    }
+    const alt = await forgiveSearch(q, vocab, extraSynonyms, finds)
+    if (alt) {
+      const r = await runSearch(alt.q)
+      if (r.count) {
+        forgiven = alt
+        productsData = r.data
+        count = r.count
+      }
+    }
   }
-
-  const { data: productsData, count } = await query.range(pageStart, pageStart + pageSize - 1)
   const pagedProducts = (productsData ?? []) as Product[]
   const totalProducts = count ?? 0
   const totalPages = Math.ceil(totalProducts / pageSize)
@@ -204,30 +234,17 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
     return catalogHref({ ...urlState, page: p })
   }
 
-  // "Did you mean": a misspelled search ("swuishy") gets the closest words
-  // from product names, offered only if that search finds something. Must
-  // stay below urlState: pageUrl() reads it, and calling it earlier threw
-  // a ReferenceError (500) on every correctable typo (2026-11-06 to -11).
-  let didYouMean: { q: string; href: string } | null = null
-  if (totalProducts === 0 && q?.trim()) {
-    const vocab = await loadSearchVocabulary()
-    const fixed = vocab ? suggestSearch(q, vocab, extraSynonyms) : null
-    if (fixed) {
-      let check = getAdminClient().from('products').select('id')
-      if (!showAll) check = check.eq('is_active', true).eq('manually_hidden', false)
-      for (const word of searchWords(fixed)) check = check.or(wordOrFilter(word, SEARCH_FIELDS, categories, extraSynonyms))
-      const { data: hit } = await check.limit(1)
-      if (hit?.length) {
-        // Same filters as now, first page, corrected words.
-        const params = new URLSearchParams(pageUrl(1).split('?')[1] ?? '')
-        params.set('q', fixed)
-        didYouMean = { q: fixed, href: `/?${params.toString()}` }
-      }
-    }
+  // "Showing results for …": the search as typed found nothing (above). The
+  // link back keeps every filter and asks for the exact words.
+  let searchedInstead: { q: string; dropped: string[]; exactHref: string } | null = null
+  if (forgiven && q) {
+    const params = new URLSearchParams(pageUrl(1).split('?')[1] ?? '')
+    params.set('exact', '1')
+    searchedInstead = { q: forgiven.q, dropped: forgiven.dropped, exactHref: `/?${params.toString()}` }
   }
   let synonymNote: string | null = null
   const used = appliedSynonyms(q, extraSynonyms)
-  if (used.length && totalProducts > 0) {
+  if (used.length && totalProducts > 0 && !forgiven) {
     let plain = getAdminClient().from('products').select('id')
     if (!showAll) plain = plain.eq('is_active', true).eq('manually_hidden', false)
     for (const word of searchWords(q)) plain = plain.or(wordOrFilter(word, SEARCH_FIELDS, categories))
@@ -359,7 +376,17 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
             {totalProducts} {totalProducts === 1 ? 'product' : 'products'}
             {q && (
               <span>
-                {' '}for &ldquo;<span className="font-medium text-gray-900">{q}</span>&rdquo;
+                {' '}for &ldquo;<span className="font-medium text-gray-900">{searchedInstead ? searchedInstead.q : q}</span>&rdquo;
+              </span>
+            )}
+            {searchedInstead && (
+              <span className="block text-gray-600">
+                {searchedInstead.dropped.length
+                  ? <>No products match all of &ldquo;{q}&rdquo;, so these leave out &ldquo;{searchedInstead.dropped.join(' ')}&rdquo;. </>
+                  : <>Nothing found for &ldquo;{q}&rdquo;. </>}
+                <Link href={searchedInstead.exactHref} className="text-red-600 underline hover:text-red-700">
+                  Search exactly for &ldquo;{q}&rdquo;
+                </Link>
               </span>
             )}
             {synonymNote && (
@@ -384,7 +411,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           </Suspense>
         </div>
 
-        <ProductGrid products={pagedProducts} didYouMean={didYouMean} />
+        <ProductGrid products={pagedProducts} />
 
         {/* Pagination controls */}
         {totalPages > 1 && (
