@@ -19,10 +19,9 @@ export default function AdminGuidePage() {
         <h1 className="mt-2 text-2xl font-bold text-gray-900">How to use the admin</h1>
         <p className="mt-2 text-sm text-gray-600">
           Start at{' '}
-          <Link href="/admin/waiting" className="font-semibold text-red-600 hover:underline">Waiting on people</Link>: it lists
-          everything that needs someone, who it’s for, and how long it has waited (red = untouched for over a work week).
-          Click a row to go straight to the screen. Below: a daily check, the main workflows start to finish (for training
-          someone new), then what each role’s screens are for.
+          <Link href="/admin/waiting" className="font-semibold text-red-600 hover:underline">Waiting on people</Link>: everything
+          that needs someone, who it’s for and how long it has waited (red = over a work week); click a row to go there. Below: a
+          daily check, the main workflows (for training), and what each role’s screens are for.
         </p>
 
         <nav className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm print:hidden">

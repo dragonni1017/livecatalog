@@ -79,8 +79,8 @@ export default async function CustomerRepsPage({ searchParams }: { searchParams:
       <Link href="/admin" className="text-sm text-red-600 underline hover:text-red-700">← Admin</Link>
       <h1 className="mt-1 text-2xl font-bold text-gray-900">Customer sales reps</h1>
       <p className="mt-1 max-w-3xl text-sm text-gray-600">
-        Every QuickBooks customer and their sales rep. A rep comes from QuickBooks&apos; Rep field (mapped below), unless one is
-        set here, which wins. Changes here don&apos;t change QuickBooks. Reps see their customers on their rep page.
+        Every QuickBooks customer and their rep: from QuickBooks&apos; Rep field (mapped below) unless set here, which wins.
+        Changes here don&apos;t touch QuickBooks.
       </p>
 
       {data?.migrationMissing && (

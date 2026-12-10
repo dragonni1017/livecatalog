@@ -37,9 +37,8 @@ export default async function QuickBooksChangesPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">QuickBooks Changes</h1>
             <p className="mt-1 max-w-3xl text-sm text-gray-500">
-              What changed in QuickBooks since the last item pull. Approving a price change sets Erply (tier prices and retail) and the
-              catalog from the new case price: retail = case ×2 up to the quarter, tiers = case ×1.1 / ×1.2 / ×1.5 up to the nickel.
-              ly-usa.com follows once its ×2.4 price filter is removed. Flag keeps a row open with a note.
+              What changed in QuickBooks since the last item pull. Approving a price change sets Erply and the catalog from the new
+              case price (retail ×2 up to the quarter; tiers ×1.1 / ×1.2 / ×1.5 up to the nickel). Flag keeps a row open with a note.
             </p>
           </div>
           <div className="shrink-0 text-right text-xs text-gray-500">

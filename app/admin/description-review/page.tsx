@@ -22,10 +22,9 @@ export default async function DescriptionReviewPage() {
         <Link href="/admin" className="text-sm text-gray-500 hover:text-gray-700">← Back to Dashboard</Link>
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Description Review</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Each description was written from the product&apos;s photo. Check it against the photo, edit it if needed, and click Approve,
-          or Skip to leave the product without one. Rows with a note are where the photo disagreed with the product&apos;s name or details.
-          Approve only writes if the product still has no description of its own. Products on the website are listed first;
-          Approve all approves the rows without a note in one go.
+          Descriptions written from each product&apos;s photo. Check, edit if needed, then Approve, or Skip to leave it without one.
+          A note means the photo disagreed with the name or details. Approve only writes if the product still has no description;
+          Approve all takes every row without a note. Products on the website come first.
         </p>
         {error ? (
           <p className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

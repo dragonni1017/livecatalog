@@ -25,8 +25,8 @@ export default async function BackupsPage() {
         <Link href="/admin" className="text-sm text-red-600 hover:text-red-700">← Admin</Link>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">Backups</h1>
         <p className="mt-1 text-sm text-gray-600">
-          Every night at 11:00 UTC (3–4 am Pacific) orders, customers, returns, products, prices, settings and review
-          queues are saved, one file per table. Kept: the last 30 days, plus the 1st of each month for a year.
+          Nightly at 11:00 UTC (3–4 am Pacific), one file per table: orders, customers, returns, products, prices, settings
+          and review queues. Kept 30 days, plus the 1st of each month for a year.
         </p>
       </div>
 

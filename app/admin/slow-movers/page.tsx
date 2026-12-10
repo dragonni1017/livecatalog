@@ -29,9 +29,8 @@ export default async function SlowMoversPage({ searchParams }: { searchParams: P
         <Link href="/admin" className="text-sm text-red-600 hover:text-red-700">← Admin</Link>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">Slow-moving stock</h1>
         <p className="mt-1 max-w-3xl text-sm text-gray-600">
-          Products with stock on hand and no QuickBooks sale in the last 12 months, or only {SLOW_MAX_INVOICES} invoices or fewer,
-          biggest stock value (stock × list price) first. Products added in the last {NEW_PRODUCT_DAYS} days are left out. A list to
-          decide from: hiding or discounting is done on the product as usual.
+          In-stock products with at most {SLOW_MAX_INVOICES} QuickBooks invoices in 12 months, biggest stock value (stock × list
+          price) first; products added in the last {NEW_PRODUCT_DAYS} days are left out. Hide or discount on the product as usual.
         </p>
 
         {!data ? (

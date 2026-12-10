@@ -32,8 +32,8 @@ export default async function SkuMatchPage() {
         <Link href="/admin" className="text-sm text-red-600 hover:text-red-700">← Admin</Link>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">SKU match</h1>
         <p className="mt-1 max-w-3xl text-sm text-gray-600">
-          How well QuickBooks invoice lines (last 12 months) match catalog products by SKU. Best Sellers, &ldquo;Customers also
-          ordered&rdquo;, Usually buys, Due to reorder and Slow-moving stock only see matched sales. Report only: nothing here changes a product.
+          How many QuickBooks invoice lines (12 months) match a catalog SKU. Best Sellers, &ldquo;Customers also ordered&rdquo;,
+          Usually buys, Due to reorder and Slow-moving stock only count matched lines. Report only.
         </p>
 
         {failed ? (

@@ -55,9 +55,8 @@ export default async function ErplyReadinessPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Erply Readiness</h1>
             <p className="mt-1 max-w-3xl text-sm text-gray-500">
-              A read-only check of Erply every Monday: account setup, prices on every price list, stock, customers, and whether
-              lyusa.app agrees with Erply. Red on the dashboard only when the integration itself breaks (a price list out of step,
-              the catalog disagreeing with Erply); the rest is listed here as work to do.
+              A read-only Monday check of Erply: setup, price lists, stock, customers, and whether lyusa.app agrees with Erply. The
+              dashboard goes red only when the integration breaks; everything else is listed here as work to do.
             </p>
           </div>
           <RunReadinessButton />

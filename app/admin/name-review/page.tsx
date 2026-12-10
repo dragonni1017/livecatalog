@@ -21,8 +21,8 @@ export default async function NameReviewPage() {
         <Link href="/admin" className="text-sm text-gray-500 hover:text-gray-700">← Back to Dashboard</Link>
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Name Review</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Rename changes the product name in Erply, WooCommerce and the catalog, and only if the name hasn&apos;t changed since this list was made.
-          The pack part of a name (like &quot;12/pk 20bx/cs&quot;) can&apos;t be changed here. Rows with no suggestion need you to type the name.
+          Rename changes the name in Erply, WooCommerce and the catalog, only if it hasn&apos;t changed since this list was made. The
+          pack part (like &quot;12/pk 20bx/cs&quot;) can&apos;t be changed here. Rows with no suggestion need a typed name.
         </p>
         {error ? (
           <p className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

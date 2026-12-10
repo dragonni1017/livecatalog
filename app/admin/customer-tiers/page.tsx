@@ -116,10 +116,9 @@ function Shell({ children }: { children: React.ReactNode }) {
         <Link href="/admin" className="text-sm text-gray-500 hover:text-gray-700">← Back to Dashboard</Link>
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Customer Tiers</h1>
         <p className="mt-1 max-w-3xl text-sm text-gray-500">
-          Which price each customer gets. A tier is Erply&apos;s customer group: Wholesale pays case ×1.2, Distribution Chain ×1.1,
-          Exclusive ×1.5, Retail the retail price. Setting one here changes Erply (read back to confirm) and the customer&apos;s
-          lyusa.app tier for the same email; ly-usa.com&apos;s role follows with the daily customer sync. Nothing is suggested:
-          the columns show what we know about each customer.
+          Which price each customer gets. A tier is Erply&apos;s customer group: Wholesale case ×1.2, Distribution Chain ×1.1,
+          Exclusive ×1.5, Retail the retail price. Setting one updates Erply (read back to confirm) and the lyusa.app tier for the
+          same email; ly-usa.com follows with the daily customer sync.
         </p>
         {children}
       </div>

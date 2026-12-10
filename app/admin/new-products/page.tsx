@@ -25,12 +25,10 @@ export default async function AdminNewProductsPage({ searchParams }: { searchPar
           </Link>
           <h1 className="mt-2 text-2xl font-bold text-gray-900">New products</h1>
           <p className="mt-1 max-w-3xl text-sm text-gray-500">
-            Paste SKUs (with barcodes if you have them). For each one the app proposes a name, pack size, category,
-            barcode and carton size from QuickBooks, past container lists and similar SKUs. Check and fix the table,
-            then create them: each goes into Erply and the catalog, hidden and flagged for a photo. When QuickBooks has
-            its price it is priced right away (case price in Erply, retail = case ×2, tiers on Erply&apos;s price lists);
-            otherwise it waits at $0. Products on a container arrival list are easier through{' '}
-            <Link href="/admin/receiving" className="underline">Receiving</Link>.
+            Paste SKUs (barcodes optional). The app proposes name, pack size, category, barcode and carton size from
+            QuickBooks, container lists and similar SKUs; fix the table, then create. Each goes into Erply and the catalog,
+            hidden and flagged for a photo, priced from QuickBooks if it has a price (otherwise $0). Container arrivals are
+            easier through <Link href="/admin/receiving" className="underline">Receiving</Link>.
           </p>
         </div>
         <NewProductsByList initialText={initialText} />

@@ -58,8 +58,8 @@ export default async function CallResultsPage({ searchParams }: { searchParams: 
         <Link href="/admin" className="text-sm text-red-600 hover:text-red-700">← Admin</Link>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">Calls that worked</h1>
         <p className="mt-1 max-w-3xl text-sm text-gray-600">
-          For each follow-up call, whether the customer had a QuickBooks invoice within {WINDOW_DAYS} days. A call younger than
-          {` ${WINDOW_DAYS}`} days with no invoice yet is still waiting, not a miss; invoices arrive with the weekly pull
+          Whether each follow-up call was followed by a QuickBooks invoice within {WINDOW_DAYS} days. A younger call with no
+          invoice yet is still waiting, not a miss; invoices arrive with the weekly pull
           {pull?.completed_at ? ` (last ${new Date(pull.completed_at).toLocaleDateString('en-US')})` : ''}.
         </p>
         <nav aria-label="Calls from the last" className="mt-4 flex gap-2 text-sm">

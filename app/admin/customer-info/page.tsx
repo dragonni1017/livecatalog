@@ -34,9 +34,8 @@ export default async function CustomerInfoPage({ searchParams }: { searchParams:
         <Link href="/admin" className="text-sm text-red-600 hover:text-red-700">← Admin</Link>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">Customer info from reps</h1>
         <p className="mt-1 max-w-3xl text-sm text-gray-600">
-          Emails, phone numbers and company names reps filled in for their QuickBooks customers. Key them into
-          QuickBooks, then mark them done. After the next customer pull (QuickBooks → Customers) the site shows them,
-          and “In QuickBooks” turns green.
+          Contact details reps added for their QuickBooks customers. Key them into QuickBooks and mark them done; after the next
+          customer pull, &ldquo;In QuickBooks&rdquo; turns green.
         </p>
         <nav aria-label="Status" className="mt-5 flex flex-wrap gap-2 text-sm">
           {TABS.map((t) => (

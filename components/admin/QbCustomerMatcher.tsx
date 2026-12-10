@@ -185,9 +185,8 @@ export default function QbCustomerMatcher({
 
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Link QuickBooks Customers</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Match a buyer&apos;s email to their existing QuickBooks customer before their first order syncs.
-          Auto-sync looks customers up by exact name (QuickBooks has no email lookup) — an unmatched name
-          creates a brand-new customer instead, so linking known customers here first avoids duplicates.
+          Link a buyer&apos;s email to their QuickBooks customer before their first order syncs. Auto-sync matches by exact name
+          only, and an unmatched name creates a duplicate customer.
         </p>
 
         {/* Pull status */}

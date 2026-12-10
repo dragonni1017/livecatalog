@@ -24,10 +24,9 @@ export default async function OwnerQuestionsPage() {
         <Link href="/admin" className="text-sm text-gray-500 hover:text-gray-700">← Back to Dashboard</Link>
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Owner questions</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Questions only the owner can answer: QuickBooks fixes, pack layouts, and names or photos that don&apos;t match the
-          product. Type the answer and save. When the answer is a new product name, &quot;Send to Name review&quot; queues the
-          rename there (nothing is renamed until it&apos;s approved). Case-count questions are on{' '}
-          <Link href="/admin/case-count-review" className="text-red-600 underline hover:text-red-700">Case-count review</Link>.
+          Questions only the owner can answer: QuickBooks fixes, pack layouts, and names or photos that don&apos;t match. Type the
+          answer and save; a new name can go to Name review with &quot;Send to Name review&quot; (renamed only once approved).
+          Case counts are on <Link href="/admin/case-count-review" className="text-red-600 underline hover:text-red-700">Case-count review</Link>.
         </p>
         {error ? (
           <p className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

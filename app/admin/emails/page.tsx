@@ -53,9 +53,8 @@ export default async function EmailsPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Emails</h1>
             <p className="mt-1 max-w-2xl text-sm text-gray-500">
-              Every email the site sends (order confirmations, rep notices, replies, alerts) and whether the mail server took it.
-              If the server refuses the From address, the email is sent again from the mailbox itself, with replies still going to
-              the address that was asked for, and shows here as &ldquo;Sent from mailbox&rdquo;.
+              Every email the site sends and whether the mail server took it. If the server refuses the From address, it is resent
+              from the mailbox itself (replies still go to the intended address) and shows as &ldquo;Sent from mailbox&rdquo;.
             </p>
           </div>
           <SendTestEmailButton />
