@@ -10,6 +10,7 @@ import { loadCustomerShipTo } from '@/lib/customer-ship-to'
 import StartOrderForCustomer from '@/components/rep/StartOrderForCustomer'
 import UsuallyBuys from '@/components/rep/UsuallyBuys'
 import { loadUsuallyBuys } from '@/lib/usually-buys'
+import { loadDue } from '@/lib/due-to-reorder'
 import SuggestCustomerInfo from '@/components/rep/SuggestCustomerInfo'
 import { FIELD_LABEL, STATUS_LABEL, type SuggestionRow } from '@/lib/customer-info-suggestions'
 import { daysSince, loadActivity, money, shortDate, type CustomerActivity } from '@/lib/customer-activity'
@@ -79,6 +80,8 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
   // Their regular items from QuickBooks invoice lines (migration 0111); hidden
   // until the first invoice pull with lines.
   const usual = await loadUsuallyBuys(db, c.listId)
+  // Regular items they're late on (lib/due-to-reorder.ts, migration 0115).
+  const due = (await loadDue(db, [c.listId])).byCustomer.get(c.listId) ?? []
   // This rep's open saved orders for the customer (by email, or by company
   // when QuickBooks has no email for them).
   const mySaved = (await listSaved(db, user.id).catch(() => [])).filter((o) =>
@@ -129,7 +132,7 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
         {guideEmail && (
           <p className="mt-3 text-sm"><Link href={`/rep/order-guides?email=${encodeURIComponent(guideEmail)}`} className="text-red-700 underline">Order guide for this customer</Link></p>
         )}
-        {usual.ready && <UsuallyBuys data={usual} customerLabel={customerLabel} start={start} tierCode={startTier} />}
+        {usual.ready && <UsuallyBuys data={usual} due={due} customerLabel={customerLabel} start={start} tierCode={startTier} />}
 
         {/* Calls first: it's what a rep does from this page on the phone. */}
         {callHistory && (

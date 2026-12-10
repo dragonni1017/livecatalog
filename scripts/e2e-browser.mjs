@@ -79,6 +79,7 @@ async function cleanupQuickBooksRows() {
   await admin.from('customer_followups').delete().like('qb_customer_list_id', 'E2E-%')
   await admin.from('qb_invoices').delete().like('txn_id', 'E2E-%')
   await admin.from('qb_invoice_lines').delete().like('txn_id', 'E2E-%')
+  await admin.from('customer_item_cadence').delete().like('customer_list_id', 'E2E-%')
   await admin.from('rep_code_answers').delete().like('code', 'E2E%')
   await admin.from('qb_sales_reps').delete().like('initial', 'E2E%')
   await admin.from('customer_info_suggestions').delete().like('qb_customer_list_id', 'E2E-%')
@@ -440,6 +441,14 @@ try {
       invLine(`E2E-INV2-${stamp}`, 1, '2026-11-01', usual.caseP, 3),
     ])
     check('test QuickBooks invoice lines created', !linesIns.error, linesIns.error?.message)
+    // Their reorder rhythms (0115): the pack/case product every 30 days, last
+    // bought 50 days ago (due); the pieces one last bought 10 days ago (not).
+    const dayAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
+    const cadenceIns = await admin.from('customer_item_cadence').insert([
+      { customer_list_id: listId, product_id: usual.caseP.id, purchases: 4, median_gap_days: 30, last_date: dayAgo(50) },
+      { customer_list_id: listId, product_id: usual.pcP.id, purchases: 3, median_gap_days: 30, last_date: dayAgo(10) },
+    ])
+    check('test reorder rhythms created', !cadenceIns.error, cadenceIns.error?.message)
     const custPath = `/rep/customers/${encodeURIComponent(listId)}`
     const ctx = await browser.newContext(desktop)
     await ctx.addCookies(repA.cookies)
@@ -490,10 +499,19 @@ try {
     const { data: savedRows } = await admin.from('saved_orders').select('id').eq('owner_user_id', repA.id)
     check('the first order was updated, not duplicated', savedRows?.length === 1, `${savedRows?.length} saved`)
 
+    // "Due to reorder" (lib/due-to-reorder.ts): the rep home lists them, the
+    // customer page flags the due item. Rhythm rows only feed rep pages, so
+    // seeding them is safe.
+    await page.goto(HOST + '/rep', { waitUntil: 'load' }); await settle(page)
+    const dueList = await page.getByRole('list', { name: 'Customers due to reorder' }).innerText().catch(() => '')
+    check('rep home: "Due to reorder" lists the customer with 1 item due', dueList.includes(company) && dueList.includes('1 item due'), JSON.stringify(dueList.slice(0, 200)))
+
     // "Usually buys": most-invoiced first, then start an order with them.
     await page.goto(HOST + custPath, { waitUntil: 'load' }); await settle(page)
     const usualRows = page.getByRole('region', { name: 'Usually buys' }).locator('tbody tr')
     check('"Usually buys" lists their two invoiced items, most often first', await usualRows.count() === 2 && (await usualRows.first().innerText()).includes('2 of 2'), await usualRows.first().innerText().catch(() => ''))
+    check('only the late item is marked due, with its rhythm', (await usualRows.first().innerText()).includes('Due: usually every 30 days, last 50 days ago') && !(await usualRows.nth(1).innerText()).includes('Due:'))
+    check('a button starts an order with just the due item', await page.getByRole('button', { name: 'Start an order with the 1 due item' }).count() === 1)
     await scan(page, 'rep customer page with Usually buys')
     await page.getByRole('button', { name: 'Start an order with 2 items' }).click()
     await page.waitForURL((u) => u.pathname === '/cart', { timeout: 30000 }).catch(() => {}); await settle(page, 2500)
@@ -623,7 +641,7 @@ try {
       // quiet), today's call this week, the 40-day-old one outside 30 days.
       await ap.goto(HOST + '/admin/rep-activity', { waitUntil: 'load' }); await settle(ap)
       const actRow = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
-      check('Rep activity: 1 customer, bought, not quiet, 1 call this week (will order)', /\t1\t1\t0\t0\t1\t1 \(1 will order\)\ttoday\t/.test(actRow), JSON.stringify(actRow))
+      check('Rep activity: 1 customer, bought, not quiet, none due, 1 call this week (will order)', /\t1\t1\t0\t0\t(0|—)\t1\t1 \(1 will order\)\ttoday\t/.test(actRow), JSON.stringify(actRow))
       await scan(ap, '/admin/rep-activity')
       await adminCtx.close()
     }

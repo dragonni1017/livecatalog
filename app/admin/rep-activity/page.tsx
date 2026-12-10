@@ -65,6 +65,7 @@ export default async function RepActivityPage({ searchParams }: { searchParams: 
                     <th scope="col" className={`${th} text-right`}>Bought this year</th>
                     <th scope="col" className={`${th} text-right`}>Gone quiet</th>
                     <th scope="col" className={`${th} text-right`}>Quiet, not called</th>
+                    <th scope="col" className={`${th} text-right`}>Due to reorder</th>
                     <th scope="col" className={`${th} text-right`}>Calls this week</th>
                     <th scope="col" className={`${th} text-right`}>Calls ({CALL_WINDOW_DAYS} days)</th>
                     <th scope="col" className={th}>Last call</th>
@@ -84,6 +85,7 @@ export default async function RepActivityPage({ searchParams }: { searchParams: 
                         <td className={`${td} text-right`}>{data.invoicesReady ? r.bought.toLocaleString() : '—'}</td>
                         <td className={`${td} text-right`}>{data.invoicesReady ? r.quiet.toLocaleString() : '—'}</td>
                         <td className={`${td} text-right ${notCalled > 0 ? 'font-semibold text-red-700' : ''}`}>{data.invoicesReady ? notCalled.toLocaleString() : '—'}</td>
+                        <td className={`${td} text-right`}>{data.dueReady ? r.dueCustomers.toLocaleString() : '—'}</td>
                         <td className={`${td} text-right`}>{r.callsWeek}</td>
                         <td className={`${td} text-right`}>
                           {r.calls30}
@@ -98,7 +100,7 @@ export default async function RepActivityPage({ searchParams }: { searchParams: 
                     )
                   })}
                   {data.rows.length === 0 && (
-                    <tr><td colSpan={9} className="px-3 py-6 text-center text-sm text-gray-600">No rep logins yet.</td></tr>
+                    <tr><td colSpan={10} className="px-3 py-6 text-center text-sm text-gray-600">No rep logins yet.</td></tr>
                   )}
                 </tbody>
               </table>

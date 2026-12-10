@@ -79,14 +79,9 @@ Future Brainstorm below.
 **Reps**
 - ~~Rep activity for the office~~ built 2026-12-09 (`/admin/rep-activity`);
   shows customers per rep once Rep codes are matched.
-- **"Due to reorder" (scoped 2026-12-09, next to build).** From
-  `customer_item_cadence` (0115, already rebuilt nightly): a customer-item
-  with 3+ purchases is due when days since the last one pass 1.25 x its
-  median gap, and drops off after 3 x (likely lost, not late); gaps over 120
-  days are left out (seasonal). Rep home "Due to reorder" list (customers
-  with overdue items, most first), a "Due" badge in Usually buys plus "Start
-  an order with the due items", a due count per rep on Rep activity.
-  Quantities stay a hint (QuickBooks units). Needs Rep codes matched.
+- ~~"Due to reorder"~~ built 2026-12-09 (`lib/due-to-reorder.ts`). Shows
+  once the sales summaries are rebuilt after the first invoice pull with
+  lines, and for reps once their Rep codes are matched.
 
 **Sales data (QuickBooks invoice lines)**
 - ~~Best Sellers and "Customers also ordered" from real sales~~ built

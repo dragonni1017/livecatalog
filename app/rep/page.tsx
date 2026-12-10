@@ -129,6 +129,25 @@ export default async function RepHomePage() {
                     </ul>
                   </div>
                 )}
+                {summary.due && summary.due.customers.length > 0 && (
+                  <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
+                    <h3 className="text-sm font-semibold text-gray-900">Due to reorder</h3>
+                    <p className="text-xs text-gray-600">
+                      {summary.due.totalCustomers.toLocaleString()} of your customers are late on items they buy regularly (from their QuickBooks invoices).
+                      Open one to start an order with the due items.
+                    </p>
+                    <ul aria-label="Customers due to reorder" className="mt-2 divide-y divide-gray-100 text-sm">
+                      {summary.due.customers.map((c) => (
+                        <li key={c.listId} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+                          <Link href={`/rep/customers/${encodeURIComponent(c.listId)}`} className="font-medium text-red-700 underline">{c.name}</Link>
+                          <span className="text-xs text-gray-600">
+                            {c.count} item{c.count === 1 ? '' : 's'} due: {c.top.join(', ')}{c.count > c.top.length ? '…' : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </>
             )}
           </section>
