@@ -132,9 +132,8 @@ function RepPerformanceView({
           </span>
         </div>
         <p className="mb-4 text-sm text-gray-500">
-          {repOrders} of {totalOrders} quotes in this period credited to a rep. A quote is credited to the rep chosen in
-          &quot;Placed by (rep)&quot; (or their ?rep= link), else to the rep signed in when it was placed. &quot;Open&quot; = new or
-          contacted.
+          {repOrders} of {totalOrders} quotes in this period credited to a rep: the one in &quot;Placed by (rep)&quot; (or their ?rep= link),
+          else the rep signed in. &quot;Open&quot; = new or contacted.
         </p>
         <div className="mb-6 flex gap-2">
           {PERIODS.map((p) => (

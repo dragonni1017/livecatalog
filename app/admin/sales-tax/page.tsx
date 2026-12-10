@@ -16,9 +16,8 @@ export default async function AdminSalesTaxPage() {
         <Link href="/admin" className="text-sm text-red-600 hover:text-red-700">← Admin</Link>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">Sales tax</h1>
         <p className="mt-1 text-sm text-gray-500">
-          One estimated rate per ship-to state. Quotes show it as an estimate; QuickBooks still charges the real tax on
-          the invoice, and no tax amount is sent to it. A state that isn&apos;t listed, or is switched off, isn&apos;t
-          collected. Buyers with a verified resale certificate for the ship-to state are exempt.
+          One estimated rate per ship-to state, shown on quotes. QuickBooks charges the real tax on the invoice (no tax amount is
+          sent to it). Unlisted or switched-off states aren&apos;t collected; a verified resale certificate for the state exempts the buyer.
         </p>
       </div>
       {error ? (

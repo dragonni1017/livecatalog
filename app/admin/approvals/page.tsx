@@ -20,10 +20,9 @@ export default async function ApprovalsPage() {
       <Link href="/admin" className="text-sm text-red-700 underline hover:text-red-800">← Admin</Link>
       <h1 className="mt-1 text-2xl font-bold text-gray-900">New accounts waiting for approval</h1>
       <p className="mt-1 max-w-3xl text-sm text-gray-600">
-        Customers who signed up on the website but have no customer profile yet. Until they have one with a price tier,
-        they see &ldquo;Pricing available once your account is approved&rdquo; instead of prices. Approve gives them a tier
-        (and optionally a sales rep) and can email them; &ldquo;Keep at standard pricing&rdquo; just takes them off this list.
-        To change someone later, use <Link href="/admin/customers" className="underline">Customers</Link>.
+        Website sign-ups with no customer profile yet; until they get a tier they see no prices. Approve gives a tier (and
+        optionally a rep) and can email them; &ldquo;Keep at standard pricing&rdquo; just takes them off this list. Later changes:{' '}
+        <Link href="/admin/customers" className="underline">Customers</Link>.
       </p>
       {!data ? (
         <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Couldn&apos;t load the list. Please reload.</p>

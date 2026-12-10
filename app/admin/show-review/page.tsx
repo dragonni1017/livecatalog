@@ -60,9 +60,9 @@ export default async function ShowReviewPage() {
         <Link href="/admin" className="text-sm text-gray-500 hover:text-gray-700">← Back to Dashboard</Link>
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Show these?</h1>
         <p className="mt-1 text-sm text-gray-500">
-          {toDecide.length} hidden product{toDecide.length === 1 ? ' has' : 's have'} everything a shown product needs: a photo, a
-          price, a category and a description. Only the decision is left. Most searched first. Show puts it on the storefront
-          (and in the WooCommerce export); Keep hidden takes it off this list. Both are logged and can be undone.
+          {toDecide.length} hidden product{toDecide.length === 1 ? ' has' : 's have'} a photo, price, category and description;
+          only the decision is left. Most searched first. Show puts it on the storefront (and the WooCommerce export); Keep hidden
+          takes it off this list. Both are logged and can be undone.
           {soldOut.size > 0 && ` ${soldOut.size} more ${soldOut.size === 1 ? 'was' : 'were'} hidden as sold out and ${soldOut.size === 1 ? "isn't" : "aren't"} listed.`}
         </p>
         <div className="mt-6">

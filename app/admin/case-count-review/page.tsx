@@ -25,10 +25,8 @@ export default async function CaseCountReviewPage() {
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Case-count Review</h1>
         <p className="mt-1 text-sm text-gray-500">
           Products whose case count in the name (&quot;12/pk 20bx/cs cs.240&quot; = 240 per case) disagrees with a shipment,
-          QuickBooks or the label. Shipments differ from each other too, and older stock may still be on the shelf, so pick
-          the count the warehouse actually has. Changing it renames the product in Erply, WooCommerce and the catalog; only
-          the case part can change, and only if the name hasn&apos;t changed since this list was made. Prices are per piece or
-          pack, so they don&apos;t change.
+          QuickBooks or the label. Pick the count the warehouse actually has. Changing it renames only the case part, in
+          Erply, WooCommerce and the catalog, and only if the name hasn&apos;t changed since this list was made. Prices don&apos;t change.
         </p>
         {error ? (
           <p className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

@@ -30,8 +30,8 @@ export default async function RepActivityPage({ searchParams }: { searchParams: 
         <Link href="/admin" className="text-sm text-red-600 hover:text-red-700">← Admin</Link>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">Rep activity</h1>
         <p className="mt-1 max-w-3xl text-sm text-gray-600">
-          Each rep&apos;s customers, who has gone quiet (bought in the last 12 months, no QuickBooks invoice for {days}+ days) and
-          whether anyone called them in the last {RECENT_DAYS} days, the rep&apos;s own calls, and their saved orders not yet sent.
+          Per rep: customers, who has gone quiet (no invoice for {days}+ days) and whether they were called in the last
+          {' '}{RECENT_DAYS} days, the rep&apos;s calls, and unsent saved orders.
         </p>
         <nav aria-label="Gone quiet for" className="mt-4 flex flex-wrap gap-2 text-sm">
           <Link href="/admin/rep-activity" className={chip(days === 60)} aria-current={days === 60 ? 'page' : undefined}>Quiet 60+ days</Link>

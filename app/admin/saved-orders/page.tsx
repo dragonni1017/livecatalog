@@ -23,9 +23,8 @@ export default async function AdminSavedOrdersPage() {
       <Link href="/admin" className="text-sm text-red-700 underline hover:text-red-800">← Admin</Link>
       <h1 className="mt-1 text-2xl font-bold text-gray-900">Saved orders</h1>
       <p className="mt-1 max-w-3xl text-sm text-gray-600">
-        Carts that customers and reps saved to finish later. They are not orders and never reach QuickBooks; one
-        becomes an order only when its owner resumes it from <span className="font-mono">/saved-orders</span> and
-        submits. Kept until deleted.
+        Carts saved to finish later. Not orders and never sent to QuickBooks unless the owner resumes one from{' '}
+        <span className="font-mono">/saved-orders</span> and submits it. Kept until deleted.
       </p>
       {unavailable ? (
         <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">

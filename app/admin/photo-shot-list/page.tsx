@@ -113,12 +113,10 @@ export default async function PhotoShotListPage({
           </Link>
           <h1 className="mt-2 text-2xl font-bold text-gray-900">Photo shot list</h1>
           <p className="mt-1 text-sm text-gray-500">
-            {ranked.length} in-stock product{ranked.length === 1 ? '' : 's'} still need a photo ({priced} priced, so
-            ready to sell once photographed). Most worth shooting first: holiday coming up, then SKUs customers
-            searched for, then newest arrivals. Use <span className="font-medium">Add photo</span> on a row (on a phone it can
-            open the camera; pick several for extra views), or name photos by SKU (SKU, SKU-2, …) and drop a whole folder on{' '}
-            <Link href="/admin/cleanup" className="text-red-600 underline hover:text-red-700">Cleanup → Needs photo</Link>. A
-            priced product hidden only for want of a photo goes on the storefront as soon as its photo is saved.
+            {ranked.length} in-stock product{ranked.length === 1 ? '' : 's'} still need a photo ({priced} priced), most worth
+            shooting first. Use <span className="font-medium">Add photo</span> on a row, or name photos by SKU (SKU, SKU-2, …) and drop a folder on{' '}
+            <Link href="/admin/cleanup" className="text-red-600 underline hover:text-red-700">Cleanup → Needs photo</Link>. A priced product hidden only for want of a photo goes
+            on the storefront once its photo is saved.
           </p>
         </div>
 
