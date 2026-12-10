@@ -66,6 +66,8 @@ Future Brainstorm below.
 ## Future Brainstorm (unscoped)
 
 **Catalog & browsing**
+- ~~"Out of stock? Try these"~~ shipped 2026-12-10 (`rankAlternatives` in
+  lib/related-products.ts): sold-out product pages list up to 4 in-stock similar items
 - ~~Typo-forgiving search~~ shipped 2026-12-10 (`lib/search-forgive.ts`):
   an empty search shows corrected or shortened results; sizes as one word
 - ~~Product comparison (side-by-side spec view)~~ shipped 2026-12-09
