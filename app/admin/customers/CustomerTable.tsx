@@ -57,6 +57,14 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
   const [editError, setEditError] = useState<string | null>(null)
   const [editSaving, setEditSaving] = useState(false)
 
+  // Search (2026-12-10): company, name, email, tier, rep or notes, as you type.
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const tierLabel = (code: string | null) => (code ? tiers.find(t => t.code === code)?.label ?? code : '')
+  const shown = q
+    ? customers.filter(c => [c.company, c.name, c.email, c.assigned_rep_email, c.notes, tierLabel(c.price_tier_code)].some(v => (v ?? '').toLowerCase().includes(q)))
+    : customers
+
   // ---- Add ----------------------------------------------------------------
 
   async function handleAdd() {
@@ -180,7 +188,7 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="max-w-5xl mx-auto px-4 py-10">
+      <div className="max-w-7xl mx-auto px-4 py-10">
         {/* Back link */}
         <Link
           href="/admin"
@@ -325,85 +333,101 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+            <>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <label htmlFor={`${fid}-search`} className="text-sm text-gray-700">Search</label>
+                <input
+                  id={`${fid}-search`}
+                  type="search"
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                  placeholder="Name, company, email, tier or rep"
+                  className="w-72 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 placeholder-gray-500"
+                />
+              </div>
+              {q && <p className="text-sm text-gray-600">Showing {shown.length} of {customers.length} matching “{query.trim()}”</p>}
+            </div>
+            {/* Five wrapping columns instead of nine side by side, so the table
+                fits the page without scrolling sideways (2026-12-10). */}
+              <table className="w-full table-fixed text-sm">
                 <thead>
                   <tr className="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    <th className="px-4 py-3">Company</th>
-                    <th className="px-4 py-3">Name</th>
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-4 py-3">Website account</th>
-                    <th className="px-4 py-3">Price Tier</th>
-                    <th className="px-4 py-3">Sales rep</th>
-                    <th className="px-4 py-3">Orders</th>
-                    <th className="px-4 py-3">Notes</th>
+                    <th className="w-[34%] px-4 py-3">Customer</th>
+                    <th className="w-[20%] px-4 py-3">Website account</th>
+                    <th className="w-[20%] px-4 py-3">Price tier &amp; rep</th>
+                    <th className="w-[10%] px-4 py-3">Orders</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {customers.map(c =>
+                <tbody className="divide-y divide-gray-100 align-top">
+                  {shown.length === 0 && (
+                    <tr><td colSpan={5} className="px-4 py-6 text-center text-sm text-gray-600">No customer matches “{query.trim()}”.</td></tr>
+                  )}
+                  {shown.map(c =>
                     editingId === c.id ? (
                       <tr key={c.id} className="bg-red-50">
                         <td className="px-4 py-3">
-                          <input
-                            type="text"
-                            aria-label={`Company for ${c.email}`}
-                            value={editForm.company ?? ''}
-                            onChange={e => setEditForm(f => ({ ...f, company: e.target.value }))}
-                            className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-                          />
+                          <div className="flex flex-col gap-1.5">
+                            <input
+                              type="text"
+                              aria-label={`Company for ${c.email}`}
+                              placeholder="Company"
+                              value={editForm.company ?? ''}
+                              onChange={e => setEditForm(f => ({ ...f, company: e.target.value }))}
+                              className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                            />
+                            <input
+                              type="text"
+                              aria-label={`Name for ${c.email}`}
+                              placeholder="Name"
+                              value={editForm.name ?? ''}
+                              onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
+                              className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                            />
+                            <span className="break-words text-xs text-gray-500">{c.email}</span>
+                            <input
+                              type="text"
+                              aria-label={`Notes for ${c.email}`}
+                              placeholder="Notes"
+                              value={editForm.notes ?? ''}
+                              onChange={e => setEditForm(f => ({ ...f, notes: e.target.value }))}
+                              className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                            />
+                          </div>
                         </td>
-                        <td className="px-4 py-3">
-                          <input
-                            type="text"
-                            aria-label={`Name for ${c.email}`}
-                            value={editForm.name ?? ''}
-                            onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
-                            className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-                          />
-                        </td>
-                        <td className="px-4 py-3 text-gray-500">{c.email}</td>
                         <td className="px-4 py-3">
                           <InviteCell compact email={c.email} account={accounts[c.email.toLowerCase()] ?? null} lastInviteAt={invites[c.email.toLowerCase()] ?? null} />
                         </td>
                         <td className="px-4 py-3">
-                          <select
-                            aria-label={`Price tier for ${c.email}`}
-                            value={editForm.price_tier_code ?? ''}
-                            onChange={e => setEditForm(f => ({ ...f, price_tier_code: e.target.value }))}
-                            className="w-32 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-                          >
-                            <option value="">None</option>
-                            {tiers.map(t => (
-                              <option key={t.code} value={t.code}>{t.label}</option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className="px-4 py-3">
-                          <select 
-                                    aria-label={`Sales rep for ${c.email}`}
-                          value={editForm.assigned_rep_email ?? ''}
-                          onChange={e => setEditForm(f => ({ ...f, assigned_rep_email: e.target.value }))}
-                          className="w-40 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-                >
-                          <option value="">None</option>
-                          {reps.map(r => (
-                            <option key={r} value={r}>{r}</option>
-                          ))}
-                          {/* A rep whose account was removed still shows, so saving doesn't silently clear it. */}
-                          {editForm.assigned_rep_email && !reps.includes(editForm.assigned_rep_email) && <option value={editForm.assigned_rep_email}>{editForm.assigned_rep_email} (not an active rep)</option>}
-                </select>
+                          <div className="flex flex-col gap-1.5">
+                            <select
+                              aria-label={`Price tier for ${c.email}`}
+                              value={editForm.price_tier_code ?? ''}
+                              onChange={e => setEditForm(f => ({ ...f, price_tier_code: e.target.value }))}
+                              className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                            >
+                              <option value="">No tier</option>
+                              {tiers.map(t => (
+                                <option key={t.code} value={t.code}>{t.label}</option>
+                              ))}
+                            </select>
+                            <select
+                              aria-label={`Sales rep for ${c.email}`}
+                              value={editForm.assigned_rep_email ?? ''}
+                              onChange={e => setEditForm(f => ({ ...f, assigned_rep_email: e.target.value }))}
+                              className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                            >
+                              <option value="">No sales rep</option>
+                              {reps.map(r => (
+                                <option key={r} value={r}>{r}</option>
+                              ))}
+                              {/* A rep whose account was removed still shows, so saving doesn't silently clear it. */}
+                              {editForm.assigned_rep_email && !reps.includes(editForm.assigned_rep_email) && <option value={editForm.assigned_rep_email}>{editForm.assigned_rep_email} (not an active rep)</option>}
+                            </select>
+                          </div>
                         </td>
                         <td className="px-4 py-3 text-gray-500 text-xs">{c.order_count}</td>
-                        <td className="px-4 py-3">
-                          <input
-                            type="text"
-                            aria-label={`Notes for ${c.email}`}
-                            value={editForm.notes ?? ''}
-                            onChange={e => setEditForm(f => ({ ...f, notes: e.target.value }))}
-                            className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-                          />
-                        </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-2 flex-wrap">
                             {editError && (
@@ -427,9 +451,12 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                       </tr>
                     ) : (
                       <tr key={c.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-4 py-3 font-medium text-gray-900">{c.company ?? <span className="text-gray-500">—</span>}</td>
-                        <td className="px-4 py-3 text-gray-700">{c.name ?? <span className="text-gray-500">—</span>}</td>
-                        <td className="px-4 py-3 text-gray-600">{c.email}</td>
+                        <td className="px-4 py-3">
+                          <span className="block font-medium text-gray-900">{c.company ?? c.name ?? c.email}</span>
+                          {c.company && c.name && <span className="block text-gray-700">{c.name}</span>}
+                          <span className="block break-words text-xs text-gray-600">{c.email}</span>
+                          {c.notes && <span className="mt-1 block break-words text-xs text-gray-500">{c.notes}</span>}
+                        </td>
                         <td className="px-4 py-3">
                           <InviteCell email={c.email} account={accounts[c.email.toLowerCase()] ?? null} lastInviteAt={invites[c.email.toLowerCase()] ?? null} />
                           <Link
@@ -442,18 +469,18 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                         <td className="px-4 py-3">
                           {c.price_tier_code ? (
                             <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                              {tiers.find(t => t.code === c.price_tier_code)?.label ?? c.price_tier_code}
+                              {tierLabel(c.price_tier_code)}
                             </span>
                           ) : (
-                            <span className="text-gray-500">—</span>
+                            <span className="text-xs text-gray-500">No tier</span>
                           )}
+                          <span className="mt-1 block break-words text-xs text-gray-700">{c.assigned_rep_email ? `Rep: ${c.assigned_rep_email}` : 'No sales rep'}</span>
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-700">{c.assigned_rep_email ?? <span className="text-gray-500">—</span>}</td>
                         <td className="px-4 py-3">
                           {c.order_count > 0 ? (
                             <Link
                               href={`/admin/orders?email=${encodeURIComponent(c.email)}`}
-                              className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
                             >
                               {c.order_count} order{c.order_count !== 1 ? 's' : ''}
                             </Link>
@@ -461,9 +488,8 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                             <span className="text-gray-500 text-xs">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-gray-600 max-w-xs truncate">{c.notes ?? <span className="text-gray-500">—</span>}</td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex flex-wrap items-center justify-end gap-2">
                             <button
                               onClick={() => startEdit(c)}
                               className="rounded border border-gray-300 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors"
@@ -483,7 +509,7 @@ export default function CustomerTable({ initialCustomers, tiers, reps = [], topP
                   )}
                 </tbody>
               </table>
-            </div>
+            </>
           )}
         </div>
       </div>
