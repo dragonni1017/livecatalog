@@ -15,9 +15,11 @@ const OPTIONS: { value: OrderStatus; label: string; active: string }[] = [
 interface Props {
   id: string
   initialStatus: OrderStatus
+  /** Flagged "Before converting" rows (lib/order-checklist.ts): Converted asks to confirm when there are any. */
+  convertFlags?: string[]
 }
 
-export default function OrderStatusControls({ id, initialStatus }: Props) {
+export default function OrderStatusControls({ id, initialStatus, convertFlags = [] }: Props) {
   const router = useRouter()
   const [status, setStatus] = useState<OrderStatus>(initialStatus)
   const [pending, setPending] = useState<OrderStatus | null>(null)
@@ -25,6 +27,20 @@ export default function OrderStatusControls({ id, initialStatus }: Props) {
 
   async function update(next: OrderStatus) {
     if (next === status || pending) return
+    if (
+      next === 'converted' &&
+      convertFlags.length > 0 &&
+      !window.confirm(
+        [
+          `Before converting, ${convertFlags.length === 1 ? 'this was' : 'these were'} flagged:`,
+          ...convertFlags.map((f) => `• ${f}`),
+          '',
+          'Converting takes the stock out and sends the order to QuickBooks. Convert anyway?',
+        ].join('\n'),
+      )
+    ) {
+      return
+    }
     const prev = status
     setPending(next)
     setError(null)

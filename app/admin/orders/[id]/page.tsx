@@ -6,6 +6,8 @@ import EnteredInQbToggle from '@/components/admin/EnteredInQbToggle'
 import ManagerApprovalPanel from '@/components/admin/ManagerApprovalPanel'
 import ShipmentControls from '@/components/admin/ShipmentControls'
 import { loadShipping } from '@/lib/shipments'
+import OrderChecklist from '@/components/admin/OrderChecklist'
+import { buildChecklist, loadChecklistInput, type CheckItem } from '@/lib/order-checklist'
 import { holdFromRow } from '@/lib/manager-approval'
 import OrderDismissControls from '@/components/admin/OrderDismissControls'
 import OrderOwnerControl from '@/components/admin/OrderOwnerControl'
@@ -92,6 +94,13 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
   const repEmails = (await loadRepAccounts(db)).map((r) => r.email)
   // Packages (migration 0116); its own query, so the page never depends on it.
   const shipping = await loadShipping(db, id)
+  // "Before converting" (lib/order-checklist.ts): only while it can still be converted.
+  let checklist: CheckItem[] | null = null
+  if (order.status === 'new' || order.status === 'contacted') {
+    checklist = buildChecklist(
+      await loadChecklistInput(db, order, items, hold, cert ? { status: cert.status, expires_on: cert.expires_on, state: cert.state } : null),
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -138,10 +147,16 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
         {/* Rep custom prices waiting for / given manager approval (migration 0112). */}
         {hold.needsApproval && <ManagerApprovalPanel id={order.id} hold={hold} placedBy={order.placed_by_rep} />}
 
+        {checklist && <OrderChecklist items={checklist} />}
+
         {/* Status controls */}
         <section className="mb-6 rounded-xl bg-white border border-gray-200 p-5 shadow-sm">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Status</h2>
-          <OrderStatusControls id={order.id} initialStatus={order.status} />
+          <OrderStatusControls
+            id={order.id}
+            initialStatus={order.status}
+            convertFlags={(checklist ?? []).filter((c) => c.level === 'warn').map((c) => c.title)}
+          />
           {order.status_changed_at && (
             <p className="mt-3 text-xs text-gray-500">
               Last changed {formatDate(order.status_changed_at)}
