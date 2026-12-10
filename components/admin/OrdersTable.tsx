@@ -188,25 +188,23 @@ export default function OrdersTable({
       {/* Table */}
       <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
         <div className="overflow-auto max-h-[640px]">
-          <table className="w-full text-left text-sm">
+          {/* Five wrapping columns instead of nine side by side, so the table
+              fits the page without scrolling sideways (2026-12-10). */}
+          <table className="w-full table-fixed text-left text-sm">
             <thead className="sticky top-0 border-b border-gray-200 bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Reference</th>
+                <th className="w-[26%] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Order</th>
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Customer</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Items</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Total</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Status</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Owner</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Submitted</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">QuickBooks</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Sales order</th>
+                <th className="w-[24%] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Status &amp; owner</th>
+                <th className="w-28 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">QuickBooks</th>
+                <th className="w-36 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Sales order</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filtered.map((o) => (
                 <tr key={o.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5">
+                  <td className="px-4 py-3 align-top">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Link
                         href={`/admin/orders/${o.id}`}
                         className="font-mono text-xs font-semibold text-red-600 hover:text-red-700"
@@ -230,17 +228,19 @@ export default function OrdersTable({
                         </span>
                       )}
                     </div>
+                    <div className="mt-1 text-xs text-gray-600">
+                      {formatDate(o.created_at)} · {o.order_items?.[0]?.count ?? 0} item{(o.order_items?.[0]?.count ?? 0) === 1 ? '' : 's'} ·{' '}
+                      <span className="font-semibold text-gray-900">{formatPrice(o.subtotal_cents)}</span>
+                    </div>
                   </td>
-                  <td className="px-4 py-3 text-gray-800">
-                    <div className="font-medium">{o.customer_company || o.customer_name}</div>
+                  <td className="px-4 py-3 align-top text-gray-800">
+                    <div className="break-words font-medium">{o.customer_company || o.customer_name}</div>
                     {o.customer_company && <div className="text-xs text-gray-500">{o.customer_name}</div>}
                     {isWaiting(o) && describeHint(hints.get(o.id)) && (
-                      <div className="mt-1 max-w-[16rem] text-xs text-amber-700">{describeHint(hints.get(o.id))}</div>
+                      <div className="mt-1 text-xs text-amber-700">{describeHint(hints.get(o.id))}</div>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-gray-600">{o.order_items?.[0]?.count ?? 0}</td>
-                  <td className="px-4 py-3 font-semibold text-gray-900">{formatPrice(o.subtotal_cents)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 align-top">
                     {o.dismissed_at ? (
                       <span className="inline-flex rounded-full bg-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-600">
                         Dismissed: {isDismissReason(o.dismissed_reason) ? DISMISS_REASON_LABELS[o.dismissed_reason] : o.dismissed_reason}
@@ -259,16 +259,15 @@ export default function OrdersTable({
                         )}
                       </div>
                     )}
+                    <div className="mt-1.5 text-xs text-gray-600" title={o.assigned_rep_email ?? undefined}>
+                      {o.assigned_rep_email ? `Owner: ${o.assigned_rep_email.split('@')[0]}` : <span className="text-gray-500">Unassigned</span>}
+                    </div>
                   </td>
-                  <td className="px-4 py-3 text-xs text-gray-600" title={o.assigned_rep_email ?? undefined}>
-                    {o.assigned_rep_email ? o.assigned_rep_email.split('@')[0] : <span className="text-gray-500">Unassigned</span>}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-gray-500">{formatDate(o.created_at)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 align-top">
                     <EnteredInQbToggle id={o.id} initial={o.entered_in_qb} variant="cell" />
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
+                  <td className="px-4 py-3 align-top">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/admin/orders/${o.id}/print`}
                         target="_blank"
@@ -288,7 +287,7 @@ export default function OrdersTable({
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-sm text-gray-500">
+                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-gray-500">
                     {orders.length === 0 ? 'No order requests yet.' : 'No orders match your filters.'}
                   </td>
                 </tr>
