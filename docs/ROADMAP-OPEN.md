@@ -66,6 +66,8 @@ Future Brainstorm below.
 ## Future Brainstorm (unscoped)
 
 **Catalog & browsing**
+- ~~Duplicate product finder~~ shipped 2026-12-10 (/admin/duplicates,
+  lib/duplicates.ts): same name under different SKUs; Hide or Not duplicates
 - ~~"Out of stock? Try these"~~ shipped 2026-12-10 (`rankAlternatives` in
   lib/related-products.ts): sold-out product pages list up to 4 in-stock similar items
 - ~~Typo-forgiving search~~ shipped 2026-12-10 (`lib/search-forgive.ts`):
