@@ -80,18 +80,17 @@ export default function ApprovalsTable({ initial, tiers, reps }: { initial: Wait
         {bulkMsg && <span className="text-gray-700" role="status">{bulkMsg}</span>}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      {/* Four columns that wrap instead of seven side by side, so the table
+          fits the page without scrolling sideways (2026-12-10). */}
+      <div className="rounded-lg border border-gray-200 bg-white">
+        <table className="w-full table-fixed text-sm">
           <caption className="sr-only">New accounts waiting for approval</caption>
           <thead className="bg-gray-50 text-left text-xs text-gray-600">
             <tr>
-              <th className="px-3 py-2"><span className="sr-only">Select</span></th>
-              <th className="px-3 py-2">Account</th>
-              <th className="px-3 py-2">Signed up / last in</th>
-              <th className="px-3 py-2">Orders</th>
+              <th className="w-10 px-3 py-2"><span className="sr-only">Select</span></th>
+              <th className="w-[34%] px-3 py-2">Account</th>
               <th className="px-3 py-2">Likely Erply customer</th>
-              <th className="px-3 py-2">Approve as</th>
-              <th className="px-3 py-2"><span className="sr-only">Actions</span></th>
+              <th className="w-[30%] px-3 py-2">Approve as</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 align-top">
@@ -108,11 +107,13 @@ export default function ApprovalsTable({ initial, tiers, reps }: { initial: Wait
                   <td className="px-3 py-3">
                     <span className="block font-medium text-gray-900">{r.company || r.name || r.email}</span>
                     {(r.company && r.name) && <span className="block text-gray-700">{r.name}</span>}
-                    <span className="block text-xs text-gray-600">{r.email}{r.phone ? ` · ${r.phone}` : ''}</span>
+                    <span className="block break-words text-xs text-gray-600">{r.email}{r.phone ? ` · ${r.phone}` : ''}</span>
+                    <span className="mt-1 block text-xs text-gray-600">
+                      Signed up {fmtDate(r.signedUpAt)} · {r.lastSignInAt ? `last in ${fmtDate(r.lastSignInAt)}` : 'never signed in'} ·{' '}
+                      {r.orderCount ? `${r.orderCount} order${r.orderCount === 1 ? '' : 's'}, ${money(r.orderTotalCents)}` : 'no orders'}
+                    </span>
                   </td>
-                  <td className="px-3 py-3 text-xs text-gray-700">{fmtDate(r.signedUpAt)}<br />{r.lastSignInAt ? `last in ${fmtDate(r.lastSignInAt)}` : 'never signed in'}</td>
-                  <td className="px-3 py-3 text-xs text-gray-700">{r.orderCount ? `${r.orderCount} · ${money(r.orderTotalCents)}` : 'none'}</td>
-                  <td className="px-3 py-3 text-xs">
+                  <td className="break-words px-3 py-3 text-xs">
                     {r.erply ? (
                       <>
                         <span className="block font-medium text-gray-900">{r.erply.label} <span className="font-normal text-gray-600">#{r.erply.customerId}</span></span>
@@ -126,12 +127,12 @@ export default function ApprovalsTable({ initial, tiers, reps }: { initial: Wait
                       <span className="text-sm font-medium text-green-800" role="status">{s.done}</span>
                     ) : (
                       <div className="flex flex-col gap-1.5">
-                        <select aria-label={`Price tier for ${r.email}`} value={s.tier} onChange={(e) => set(r.email, { tier: e.target.value })} className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm">
+                        <select aria-label={`Price tier for ${r.email}`} value={s.tier} onChange={(e) => set(r.email, { tier: e.target.value })} className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm">
                           <option value="">Choose a tier…</option>
                           {tiers.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
                         </select>
                         {r.suggestedTierWhy && <span className="text-xs text-gray-600">Suggested: {r.suggestedTierWhy}</span>}
-                        <select aria-label={`Sales rep for ${r.email}`} value={s.rep} onChange={(e) => set(r.email, { rep: e.target.value })} className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm">
+                        <select aria-label={`Sales rep for ${r.email}`} value={s.rep} onChange={(e) => set(r.email, { rep: e.target.value })} className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm">
                           <option value="">No sales rep</option>
                           {reps.map((e) => <option key={e} value={e}>{e}</option>)}
                         </select>
@@ -139,14 +140,10 @@ export default function ApprovalsTable({ initial, tiers, reps }: { initial: Wait
                           <input type="checkbox" checked={s.notify} onChange={(e) => set(r.email, { notify: e.target.checked })} className="h-4 w-4 rounded border-gray-300" />
                           Email them that they&apos;re approved
                         </label>
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-3 py-3">
-                    {!s.done && (
-                      <div className="flex flex-col gap-1.5">
-                        <button type="button" disabled={s.busy} onClick={() => approveOne(r)} className="rounded-md bg-green-700 px-3 py-1 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-50">Approve</button>
-                        <button type="button" disabled={s.busy} onClick={() => standardOne(r)} className="rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">Keep at standard pricing</button>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          <button type="button" disabled={s.busy} onClick={() => approveOne(r)} className="rounded-md bg-green-700 px-3 py-1 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-50">Approve</button>
+                          <button type="button" disabled={s.busy} onClick={() => standardOne(r)} className="rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">Keep at standard pricing</button>
+                        </div>
                       </div>
                     )}
                     {s.error && <p className="mt-1 text-xs text-red-700" role="alert">{s.error}</p>}
