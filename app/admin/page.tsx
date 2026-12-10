@@ -235,13 +235,16 @@ export default async function AdminDashboard() {
     ...(qbChangesToReview > 0 ? [{ href: '/admin/quickbooks-changes', title: 'QuickBooks changes', tone: 'amber' as const, note: `${plural(qbChangesToReview, 'change')} from QuickBooks to review`, age: qbChangesAge }] : []),
     ...(pricesToReview > 0 ? [{ href: '/admin/price-review', title: 'Price review', tone: 'amber' as const, note: `${plural(pricesToReview, 'price')} to decide, each with a suggestion`, age: pricesAge }] : []),
     ...(stagedShipments > 0 ? [{ href: '/admin/receiving', title: 'Receiving', tone: 'amber' as const, note: `${plural(stagedShipments, 'shipment')} staged, not yet applied` }] : []),
-    ...(hiddenSearched.products > 0
-      ? [{ href: '/admin/zero-results#hidden', title: 'Hidden products customers searched for', tone: 'amber' as const, note: `${plural(hiddenSearched.products, 'hidden product')} searched by SKU ${plural(hiddenSearched.searches, 'time')}${hiddenSearched.last ? ` · last ${hiddenSearched.last}` : ''}` }]
-      : []),
-    ...(descriptionsToReview > 0 ? [{ href: '/admin/description-review', title: 'Description review', tone: 'amber' as const, note: `${plural(descriptionsToReview, 'description')} written from photos to check`, age: descriptionsAge }] : []),
-    ...(caseCountsToReview > 0 ? [{ href: '/admin/case-count-review', title: 'Case-count review', tone: 'amber' as const, note: `${plural(caseCountsToReview, 'case count')} that disagree with a shipment or QuickBooks`, age: caseCountsAge }] : []),
-    ...(namesToReview > 0 ? [{ href: '/admin/name-review', title: 'Name review', tone: 'amber' as const, note: `${plural(namesToReview, 'suggested rename')} to decide`, age: namesAge }] : []),
-    ...(pricesForErply > 0 ? [{ href: '/admin/price-review', title: 'Prices to enter in Erply', tone: 'amber' as const, note: `${plural(pricesForErply, 'price')} set on the website, not yet in Erply` }] : []),
+  ]
+
+  // Catalog review queues, grouped into one "Catalog reviews" tile with a
+  // line (count + link) per queue that has something waiting (2026-12-10).
+  const reviews: { href: string; label: string; age?: QueueAge | null }[] = [
+    ...(descriptionsToReview > 0 ? [{ href: '/admin/description-review', label: `${plural(descriptionsToReview, 'description')} written from photos to check`, age: descriptionsAge }] : []),
+    ...(namesToReview > 0 ? [{ href: '/admin/name-review', label: `${plural(namesToReview, 'suggested rename')} to decide`, age: namesAge }] : []),
+    ...(caseCountsToReview > 0 ? [{ href: '/admin/case-count-review', label: `${plural(caseCountsToReview, 'case count')} that disagree with a shipment or QuickBooks`, age: caseCountsAge }] : []),
+    ...(hiddenSearched.products > 0 ? [{ href: '/admin/zero-results#hidden', label: `${plural(hiddenSearched.products, 'hidden product')} customers searched for by SKU` }] : []),
+    ...(pricesForErply > 0 ? [{ href: '/admin/price-review', label: `${plural(pricesForErply, 'price')} set on the website, not yet in Erply` }] : []),
   ]
 
   // The pages used most, as big tiles (2026-12-10, chosen with the user).
@@ -361,9 +364,9 @@ export default async function AdminDashboard() {
         {steps.length > 0 && <SetupSteps steps={steps} />}
 
         <Section title="To do">
-          {todo.length > 0 ? (
-            todo.map((t) => <Tile key={t.href + t.title} {...t} />)
-          ) : (
+          {todo.map((t) => <Tile key={t.href + t.title} {...t} />)}
+          {reviews.length > 0 && <ReviewsTile items={reviews} />}
+          {todo.length === 0 && reviews.length === 0 && (
             <p className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 sm:col-span-2 lg:col-span-3">Nothing waiting.</p>
           )}
         </Section>
@@ -435,6 +438,24 @@ const TONES = {
   plain: 'border-gray-200 bg-white hover:border-red-300',
   amber: 'border-amber-200 bg-amber-50 hover:border-amber-400',
   red: 'border-red-200 bg-red-50 hover:border-red-400',
+}
+
+// One amber tile for all catalog review queues: a linked line per queue.
+// Not a single link itself, so each queue keeps its own one-click link.
+function ReviewsTile({ items }: { items: { href: string; label: string; age?: QueueAge | null }[] }) {
+  return (
+    <section aria-labelledby="catalog-reviews-h" className={`rounded-lg border px-4 py-3 shadow-sm ${TONES.amber}`}>
+      <h3 id="catalog-reviews-h" className="text-sm font-semibold text-amber-900">Catalog reviews</h3>
+      <ul className="mt-1 space-y-1 text-xs text-amber-800">
+        {items.map((i) => (
+          <li key={i.href + i.label}>
+            <Link href={i.href} className="underline decoration-amber-400 underline-offset-2 hover:text-amber-950">{i.label}</Link>
+            <AgeNote age={i.age ?? null} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 function Tile({ href, title, note, tone, age }: TileProps) {
