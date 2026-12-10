@@ -269,7 +269,7 @@ export default function UsersTable({
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="max-w-6xl mx-auto px-4 py-10">
+      <div className="max-w-7xl mx-auto px-4 py-10">
         <Link
           href="/admin"
           className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-6 transition-colors"
@@ -340,23 +340,15 @@ export default function UsersTable({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              {/* Four wrapping columns instead of eight, so the table fits the
+                  page without scrolling sideways (2026-12-10). */}
+              <table className="w-full table-fixed text-sm">
                 <thead>
                   <tr className="border-b border-gray-100 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-4 py-3">Name / Company</th>
-                    <th className="px-4 py-3">Role</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Confirmed</th>
-                    <th className="px-4 py-3">Signed up</th>
-                    <th className="px-4 py-3">Last login</th>
-                    {/* Pinned to the right edge. This table is 8 columns wide
-                        and scrolls horizontally, so on a laptop the actions —
-                        including Delete — used to sit off-screen with nothing
-                        indicating they were there. */}
-                    <th className="sticky right-0 z-10 bg-gray-50 px-4 py-3 text-right border-l border-gray-200 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.15)]">
-                      Actions
-                    </th>
+                    <th className="px-4 py-3">Account</th>
+                    <th className="w-48 px-4 py-3">Role &amp; status</th>
+                    <th className="w-44 px-4 py-3">Dates</th>
+                    <th className="w-[30%] px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -367,7 +359,7 @@ export default function UsersTable({
                     const editingEmail = editingEmailId === account.id
                     return (
                       <tr key={account.id} className="group hover:bg-gray-50 transition-colors">
-                        <td className="px-4 py-3 font-medium text-gray-900">
+                        <td className="px-4 py-3 align-top font-medium text-gray-900">
                           {editingEmail ? (
                             <div className="flex items-center gap-2">
                               <input
@@ -393,8 +385,8 @@ export default function UsersTable({
                               </button>
                             </div>
                           ) : (
-                            <div className="flex items-center gap-2">
-                              <span>{account.email}</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="break-all">{account.email}</span>
                               {isSelf && <span className="text-xs font-normal text-gray-500">(you)</span>}
                               <button
                                 onClick={() => startEditEmail(account)}
@@ -405,18 +397,13 @@ export default function UsersTable({
                               </button>
                             </div>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-gray-600">
-                          {account.name || account.company ? (
-                            <div>
-                              {account.name && <div>{account.name}</div>}
-                              {account.company && <div className="text-xs text-gray-500">{account.company}</div>}
+                          {(account.name || account.company) && (
+                            <div className="mt-0.5 text-xs font-normal text-gray-600">
+                              {[account.name, account.company].filter(Boolean).join(' · ')}
                             </div>
-                          ) : (
-                            <span className="text-gray-500">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 align-top">
                           <select
                             aria-label={`Role for ${account.email}`}
                             value={account.role}
@@ -428,8 +415,7 @@ export default function UsersTable({
                             <option value="rep">{ROLE_LABEL.rep}</option>
                             <option value="admin">{ROLE_LABEL.admin}</option>
                           </select>
-                        </td>
-                        <td className="px-4 py-3">
+                          <div className="mt-1.5 flex flex-wrap gap-1">
                           {active ? (
                             <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-700">
                               Active
@@ -439,8 +425,6 @@ export default function UsersTable({
                               Deactivated
                             </span>
                           )}
-                        </td>
-                        <td className="px-4 py-3">
                           {account.emailConfirmed ? (
                             <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-700">
                               Confirmed
@@ -450,19 +434,14 @@ export default function UsersTable({
                               Pending
                             </span>
                           )}
+                          </div>
                         </td>
-                        <td className="px-4 py-3 text-gray-500 text-xs">{formatDate(account.createdAt)}</td>
-                        <td className="px-4 py-3 text-gray-500 text-xs">{formatDate(account.lastSignInAt)}</td>
-                        {/* Opaque background is required, not decorative: a
-                            transparent sticky cell lets the scrolled columns
-                            show through underneath it. Tracks the row's hover
-                            state via the `group` on <tr>. */}
-                        <td className="sticky right-0 z-10 bg-white group-hover:bg-gray-50 transition-colors px-4 py-3 border-l border-gray-200 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.15)]">
-                          {/* Stays wrapped: five buttons on one line would make
-                              the pinned column wide enough to cover most of the
-                              table on a laptop. Wrapping trades height for
-                              width, which is the right way round here. */}
-                          <div className="flex flex-wrap items-center justify-end gap-2 max-w-[260px] ml-auto">
+                        <td className="px-4 py-3 align-top text-xs text-gray-600">
+                          <div>Signed up {formatDate(account.createdAt)}</div>
+                          <div>Last login {formatDate(account.lastSignInAt)}</div>
+                        </td>
+                        <td className="px-4 py-3 align-top">
+                          <div className="flex flex-wrap items-center justify-end gap-2">
                             {account.email && (
                               <Link
                                 href={`/admin/orders?email=${encodeURIComponent(account.email)}`}
