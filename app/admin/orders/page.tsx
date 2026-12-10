@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import OrdersTable, { type OrderRow } from '@/components/admin/OrdersTable'
 import { waitingIds } from '@/lib/manager-approval'
+import { shippedIds } from '@/lib/shipments'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +24,8 @@ export default async function AdminOrdersPage({
   // Rep custom prices waiting for approval (migration 0112): its own query so
   // the list above never depends on the 0112 columns.
   const managerIds = await waitingIds(db)
+  // Shipped orders (migration 0116), same reason; null before it.
+  const shipped = await shippedIds(db)
   // Dismissed test/duplicate/spam requests (migration 0069) aren't waiting on anyone.
   const openCount = orders.filter((o) => o.status === 'new' && !o.dismissed_at).length
   const dismissedCount = orders.filter((o) => o.dismissed_at).length
@@ -62,7 +65,7 @@ export default async function AdminOrdersPage({
         </div>
 
         {/* Table with filters/search */}
-        <OrdersTable orders={orders} initialSearch={email} initialFollowUp={view === 'followup'} nowIso={nowIso} managerIds={managerIds} initialManagerOnly={view === 'manager'} />
+        <OrdersTable orders={orders} initialSearch={email} initialFollowUp={view === 'followup'} nowIso={nowIso} managerIds={managerIds} initialManagerOnly={view === 'manager'} shippedIds={shipped} initialShip={view === 'toship' ? 'toship' : 'all'} />
       </div>
     </div>
   )

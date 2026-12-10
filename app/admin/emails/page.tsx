@@ -23,6 +23,7 @@ const KIND: Record<string, string> = {
   order_customer: 'Order confirmation',
   order_reps: 'New order (to reps)',
   order_status: 'Order status',
+  order_shipped: 'Order shipped',
   order_reply: 'Order reply',
   credit_application: 'Credit application',
   credit_application_decision: 'Credit decision',

@@ -77,6 +77,8 @@ export default function OrdersTable({
   nowIso,
   managerIds = [],
   initialManagerOnly = false,
+  shippedIds = null,
+  initialShip = 'all',
 }: {
   orders: OrderRow[]
   initialSearch?: string
@@ -87,6 +89,10 @@ export default function OrdersTable({
   managerIds?: string[]
   /** Start on just those (/admin/orders?view=manager, the dashboard link). */
   initialManagerOnly?: boolean
+  /** Shipped orders (migration 0116); null before it, which hides the shipping filter. */
+  shippedIds?: string[] | null
+  /** /admin/orders?view=toship: converted, not shipped yet. */
+  initialShip?: 'all' | 'toship' | 'shipped'
 }) {
   // Needs follow-up: waiting orders only (new, not dismissed), oldest first.
   const [followUp, setFollowUp] = useState(initialFollowUp)
@@ -97,6 +103,8 @@ export default function OrdersTable({
   const hints = useMemo(() => cleanupHints(orders), [orders])
   const [status, setStatus] = useState<OrderStatus | 'all'>('all')
   const [qb, setQb] = useState<'all' | 'entered' | 'pending'>('all')
+  const shipped = useMemo(() => new Set(shippedIds ?? []), [shippedIds])
+  const [ship, setShip] = useState<'all' | 'toship' | 'shipped'>(shippedIds ? initialShip : 'all')
   const [search, setSearch] = useState(initialSearch ?? '')
   // Dismissed test/duplicate/spam requests are hidden unless asked for.
   const [showDismissed, setShowDismissed] = useState(false)
@@ -111,6 +119,8 @@ export default function OrdersTable({
       if (status !== 'all' && o.status !== status) return false
       if (qb === 'entered' && !o.entered_in_qb) return false
       if (qb === 'pending' && o.entered_in_qb) return false
+      if (ship === 'toship' && (o.status !== 'converted' || shipped.has(o.id))) return false
+      if (ship === 'shipped' && !shipped.has(o.id)) return false
       if (q) {
         const hay = `${o.reference_code} ${o.customer_name} ${o.customer_company ?? ''} ${o.customer_email ?? ''}`.toLowerCase()
         if (!hay.includes(q)) return false
@@ -118,7 +128,7 @@ export default function OrdersTable({
       return true
     })
     return followUp ? [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at)) : rows
-  }, [orders, status, qb, search, showDismissed, followUp, managerOnly, held])
+  }, [orders, status, qb, ship, shipped, search, showDismissed, followUp, managerOnly, held])
 
   const selectCls =
     'rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500'
@@ -169,6 +179,13 @@ export default function OrdersTable({
           <option value="pending">QB: not entered</option>
           <option value="entered">QB: entered</option>
         </select>
+        {shippedIds && (
+          <select aria-label="Filter by shipping" value={ship} onChange={(e) => setShip(e.target.value as 'all' | 'toship' | 'shipped')} className={selectCls}>
+            <option value="all">Shipping: all</option>
+            <option value="toship">Converted, not shipped</option>
+            <option value="shipped">Shipped</option>
+          </select>
+        )}
         {dismissedCount > 0 && (
           <label className="flex items-center gap-1.5 text-sm text-gray-600">
             <input
@@ -248,6 +265,9 @@ export default function OrdersTable({
                     ) : (
                       <div className="flex flex-col items-start">
                         <OrderStatusBadge status={o.status} />
+                        {shipped.has(o.id) && (
+                          <span className="mt-1 ml-1 inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800">Shipped</span>
+                        )}
                         {held.has(o.id) && (
                           <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">Waiting for manager</span>
                         )}

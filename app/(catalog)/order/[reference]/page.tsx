@@ -15,6 +15,7 @@ import OrderReplyForm from '@/components/catalog/OrderReplyForm'
 import ReturnRequestForm from '@/components/catalog/ReturnRequestForm'
 import { remainingQty, returnWindow, RETURN_REASONS, RETURN_STATUS_LABEL, type ReturnRequest } from '@/lib/returns'
 import { loadReturnsForOrder } from '@/lib/returns-db'
+import { carrierLabel, loadShipping, trackingUrl } from '@/lib/shipments'
 import type { OrderStatus } from '@/lib/types'
 import { getSessionUser } from '@/lib/auth-server'
 import { canAccessOrder } from '@/lib/order-access'
@@ -148,6 +149,8 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
     console.error('[order page] returns:', err instanceof Error ? err.message : err)
   }
   const returnWin = returnWindow(order)
+  // Packages (migration 0116); nothing shows before it or before shipping.
+  const shipping = await loadShipping(db, order.id)
   const left = remainingQty(lineItems, returns ?? [])
   const returnableLines = lineItems.map((i) => ({ id: i.id, sku: i.sku, name: i.name, remaining: left.get(i.id) ?? 0 }))
   const canRequestReturn = returns !== null && returnWin.open && returnableLines.some((l) => l.remaining > 0)
@@ -234,6 +237,37 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
           </span>
         </div>
       </div>
+
+      {shipping.shipments.length > 0 && (
+        <section aria-labelledby="shipping-heading" className="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 text-sm">
+          <h2 id="shipping-heading" className="font-semibold text-green-900">
+            Shipped{shipping.shipments.length > 1 ? ` in ${shipping.shipments.length} packages` : ''}
+          </h2>
+          <ul className="mt-1 space-y-1 text-green-900">
+            {shipping.shipments.map((s, i) => {
+              const url = trackingUrl(s)
+              const day = new Date(`${s.shipped_on}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+              return (
+                <li key={i}>
+                  {carrierLabel(s.carrier)}, {day}
+                  {s.tracking && (
+                    <>
+                      {' · '}
+                      {url ? (
+                        <a href={url} target="_blank" rel="noreferrer" className="font-mono underline hover:text-green-700">
+                          Track {s.tracking}
+                        </a>
+                      ) : (
+                        <span className="font-mono">{s.tracking}</span>
+                      )}
+                    </>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* Order details */}
       <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-white p-5 text-sm shadow-sm sm:grid-cols-2 print:shadow-none">

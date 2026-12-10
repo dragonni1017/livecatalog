@@ -4,6 +4,8 @@ import { getAdminClient } from '@/lib/supabase'
 import OrderStatusControls from '@/components/admin/OrderStatusControls'
 import EnteredInQbToggle from '@/components/admin/EnteredInQbToggle'
 import ManagerApprovalPanel from '@/components/admin/ManagerApprovalPanel'
+import ShipmentControls from '@/components/admin/ShipmentControls'
+import { loadShipping } from '@/lib/shipments'
 import { holdFromRow } from '@/lib/manager-approval'
 import OrderDismissControls from '@/components/admin/OrderDismissControls'
 import OrderOwnerControl from '@/components/admin/OrderOwnerControl'
@@ -88,6 +90,8 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
   const cert = certData as Pick<ResaleCertificate, 'id' | 'state' | 'permit_number' | 'expires_on' | 'status'> | null
   const taxLine = orderTaxLine(order)
   const repEmails = (await loadRepAccounts(db)).map((r) => r.email)
+  // Packages (migration 0116); its own query, so the page never depends on it.
+  const shipping = await loadShipping(db, id)
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -160,6 +164,18 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
               <p className="mt-2 text-xs text-gray-500">Entered {formatDate(order.entered_in_qb_at)}</p>
             )}
           </div>
+
+          {shipping.available && (
+            <div className="mt-5 border-t border-gray-100 pt-4">
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Shipping</h3>
+              {order.status === 'converted' || shipping.shipments.length > 0 ? (
+                <ShipmentControls id={order.id} initial={shipping.shipments} />
+              ) : (
+                <p className="text-sm text-gray-600">Mark the order Converted, then add its tracking here.</p>
+              )}
+              {shipping.shippedAt && <p className="mt-2 text-xs text-gray-500">Shipped {formatDate(shipping.shippedAt)}</p>}
+            </div>
+          )}
 
           {(() => {
             const dismissedAt = order.dismissed_at ?? null
