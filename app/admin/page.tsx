@@ -273,6 +273,7 @@ export default async function AdminDashboard() {
         { href: '/admin/receiving', title: 'Receiving', note: 'Register an arriving container as stock' },
         { href: '/admin/photo-shot-list', title: 'Photo shot list', note: 'In-stock products to photograph, best first' },
         { href: '/admin/slow-movers', title: 'Slow-moving stock', note: 'Stock with no QuickBooks sales in 12 months' },
+        { href: '/admin/sku-match', title: 'SKU match', note: 'QuickBooks sales not on the site, or hidden' },
         { href: '/admin/collections', title: 'Collections', note: 'Curated and seasonal product groups' },
         { href: '/admin/measurements', title: 'Carton measurements', note: 'Master-carton size and weight' },
         { href: '/admin/bins', title: 'Bin capacity', note: 'Warehouse bin sizes and weight limits' },

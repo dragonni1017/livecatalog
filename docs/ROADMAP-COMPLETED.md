@@ -348,6 +348,13 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   (customers with due items, most first); on the customer page an amber
   "Due to reorder" box with "Start an order with the N due items" and a "Due"
   badge in Usually buys; a "Due to reorder" column on Rep activity.
+- **SKU match report** (2026-12-09, `lib/sku-match.ts`, `/admin/sku-match`):
+  the share of invoiced dollars whose QuickBooks SKU matches a catalog
+  product; QuickBooks SKUs with sales but no product (most stores first,
+  with the item directory's description, Add / "Add the top 20" links to
+  New products); possible mix-ups (a unique loose match ignoring case,
+  spaces, dashes and -PK/-CS endings); and catalog products QuickBooks still
+  invoices but that are hidden or inactive. CSV per list. Report only.
 
 ## Backlog items completed
 

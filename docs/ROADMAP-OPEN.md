@@ -82,6 +82,13 @@ Future Brainstorm below.
 - ~~"Due to reorder"~~ built 2026-12-09 (`lib/due-to-reorder.ts`). Shows
   once the sales summaries are rebuilt after the first invoice pull with
   lines, and for reps once their Rep codes are matched.
+- **Rep's own numbers (scoped 2026-12-09).** "Your sales" on the rep home
+  page from `qb_invoices` (headers, already pulled): month to date vs the
+  same days last month, last 30 vs the 30 before, 12-month total; top 5
+  customers by 90 days; the 3 biggest risers and 3 biggest drops (last 90 vs
+  the 90 before), linked. "Sales, 30 days" column on Rep activity. Counts by
+  the customer's CURRENT rep (QuickBooks keeps no per-invoice rep history);
+  says "as of the last weekly pull". Needs Rep codes matched.
 
 **Sales data (QuickBooks invoice lines)**
 - ~~Best Sellers and "Customers also ordered" from real sales~~ built
@@ -90,6 +97,19 @@ Future Brainstorm below.
 - ~~Slow-moving stock report~~ built 2026-12-09 (`/admin/slow-movers`);
   says "no sales data yet" until the sales summaries are rebuilt after the
   first invoice pull with lines.
+- ~~SKU match report~~ built 2026-12-09 (`/admin/sku-match`): share of
+  invoiced dollars matched, QuickBooks SKUs not on the site (Add via New
+  products), possible SKU mix-ups, products selling but hidden.
+- **"Buy again" from full history (scoped 2026-12-09).** A "Buy again"
+  section on /my-orders for signed-in buyers: their regular items from
+  QuickBooks invoice lines plus website orders, ranked like Usually buys,
+  "ordered N times, last <month>", storefront price rules, Add (one pack or
+  piece) and Add all ticked; hidden products skipped; no quantities or
+  amounts shown. Links a buyer to QuickBooks ONLY through
+  `qb_customer_links` or a directory email belonging to exactly one
+  QuickBooks customer (202 emails are shared by 2+ customers, 2026-12-09);
+  otherwise website orders only, never anyone else's history. 22 website
+  profiles today, so few will see it yet.
 
 **Inventory & fulfillment**
 - Multi-warehouse stock visibility
