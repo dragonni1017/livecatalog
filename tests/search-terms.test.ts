@@ -12,8 +12,8 @@ describe('searchWords', () => {
     expect(searchWords('I <3 you plush')).toEqual(['I', 'love', 'you', 'plush'])
     expect(searchWords('I ♥ U')).toEqual(['I', 'love', 'U'])
     expect(searchWords('I ❤️ you')).toEqual(['I', 'love', 'you'])
-    // only a standalone heart; "<" inside a word is left alone
-    expect(searchWords('a<b')).toEqual(['a<b'])
+    // only a standalone heart; "<" inside a word is stray punctuation, not love
+    expect(searchWords('a<b')).toEqual(['ab'])
   })
 })
 

@@ -66,6 +66,8 @@ Future Brainstorm below.
 ## Future Brainstorm (unscoped)
 
 **Catalog & browsing**
+- ~~Typo-forgiving search~~ shipped 2026-12-10 (`lib/search-forgive.ts`):
+  an empty search shows corrected or shortened results; sizes as one word
 - ~~Product comparison (side-by-side spec view)~~ shipped 2026-12-09
   (`/compare`, Compare button on product pages)
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { searchWords, wordOrFilter } from '@/lib/search-terms'
 import { hiddenReason, showAllProducts } from '@/lib/admin-catalog-view'
+import { forgiveSearch, type ForgivenSearch } from '@/lib/search-forgive'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,13 +21,9 @@ export async function GET(request: NextRequest) {
 
   // Per word, plural-tolerant, like the grid search: "floral boxes" finds
   // "Box, Floral".
-  let query = db
-    .from('products')
-    .select('id, sku, name, price_cents, image_url, is_active, manually_hidden, category:categories!products_category_id_fkey(name)')
   // An admin's "show all products" view (lib/admin-catalog-view.ts) finds
   // hidden and inactive products too, labelled below.
   const showAll = await showAllProducts()
-  if (!showAll) query = query.eq('is_active', true).eq('manually_hidden', false)
   // Synonyms and category names too (lib/search-terms.ts), so "stationary"
   // finds Stationery & Office products here as on the grid. A failed category
   // lookup just leaves category matching out.
@@ -34,8 +31,33 @@ export async function GET(request: NextRequest) {
   // Admin synonyms from /admin/zero-results too ({} until migration 0099).
   const { loadSearchSynonyms } = await import('@/lib/search-synonyms')
   const extra = await loadSearchSynonyms()
-  for (const word of searchWords(q)) query = query.or(wordOrFilter(word, ['name', 'sku', 'barcode'], cats ?? [], extra))
-  const { data, error } = await query.limit(6)
+  const search = (text: string, limit: number) => {
+    let query = db
+      .from('products')
+      .select('id, sku, name, price_cents, image_url, is_active, manually_hidden, category:categories!products_category_id_fkey(name)')
+    if (!showAll) query = query.eq('is_active', true).eq('manually_hidden', false)
+    for (const word of searchWords(text)) query = query.or(wordOrFilter(word, ['name', 'sku', 'barcode'], cats ?? [], extra))
+    return query.limit(limit)
+  }
+  const first = await search(q, 6)
+  const { error } = first
+  let data = first.data
+
+  // Nothing as typed: results for a corrected or relaxed search instead,
+  // same as the catalog grid (lib/search-forgive.ts).
+  let forgiven: ForgivenSearch | null = null
+  if (!error && !data?.length) {
+    const { loadSearchVocabulary } = await import('@/lib/search-vocab')
+    const vocab = await loadSearchVocabulary()
+    const alt = await forgiveSearch(q, vocab, extra, async (text) => !!(await search(text, 1)).data?.length)
+    if (alt) {
+      const r = await search(alt.q, 6)
+      if (!r.error && r.data?.length) {
+        forgiven = alt
+        data = r.data
+      }
+    }
+  }
 
   if (error) {
     console.error('[suggest] query failed:', error.message)
@@ -70,7 +92,11 @@ export async function GET(request: NextRequest) {
   const { getPriceAudience } = await import('@/lib/price-access')
   const priced = (await getPriceAudience(db)) === 'priced'
   return NextResponse.json(
-    { results: priced ? results : results.map((r) => ({ ...r, price_cents: null })) },
+    {
+      results: priced ? results : results.map((r) => ({ ...r, price_cents: null })),
+      // What these results are for when it isn't the search as typed.
+      ...(forgiven ? { searchedFor: forgiven.q, dropped: forgiven.dropped } : {}),
+    },
     { headers: { 'Cache-Control': 'no-store' } },
   )
 }

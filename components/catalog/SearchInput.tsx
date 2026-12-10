@@ -36,6 +36,9 @@ export default function SearchInput() {
   // Controlled input value — initialized from URL on mount
   const [value, setValue] = useState(searchParams.get('q') ?? '')
   const [results, setResults] = useState<SuggestResult[]>([])
+  // Set when the typed words found nothing and these are for a corrected
+  // or shortened search (lib/search-forgive.ts).
+  const [searchedFor, setSearchedFor] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
   const [highlightIdx, setHighlightIdx] = useState(-1)
@@ -91,13 +94,16 @@ export default function SearchInput() {
         const res = await fetch(`/api/products/suggest?q=${encodeURIComponent(q)}`, {
           signal: controller.signal,
         })
-        const data: { results: SuggestResult[] } = await res.json()
+        const data: { results: SuggestResult[]; searchedFor?: string; dropped?: string[] } = await res.json()
         setResults(data.results)
+        setSearchedFor(data.searchedFor ?? null)
         setOpen(true)
         setHighlightIdx(-1)
 
-        // Zero-results tracking — fire once per unique query
-        if (data.results.length === 0 && !firedNoResults.current.has(q)) {
+        // Zero-results tracking — fire once per unique query. A shortened
+        // search still counts: the dropped word is something they wanted.
+        // A corrected typo doesn't.
+        if ((data.results.length === 0 || (data.dropped?.length ?? 0) > 0) && !firedNoResults.current.has(q)) {
           firedNoResults.current.add(q)
           track({ type: 'search_no_results', query: q })
         }
@@ -236,10 +242,13 @@ export default function SearchInput() {
 
       {/* Autosuggest dropdown */}
       {open && results.length > 0 && (
-        <ul
-          role="listbox"
-          className="absolute top-full left-0 right-0 z-50 mt-1 rounded-xl border border-gray-200 bg-white shadow-lg overflow-hidden"
-        >
+        <div className="absolute top-full left-0 right-0 z-50 mt-1 rounded-xl border border-gray-200 bg-white shadow-lg overflow-hidden">
+        {searchedFor && (
+          <p className="border-b border-gray-100 px-4 py-2 text-xs text-gray-600">
+            Showing results for <span className="font-semibold text-gray-900">{searchedFor}</span>
+          </p>
+        )}
+        <ul role="listbox" aria-label="Product suggestions">
           {results.map((item, idx) => (
             <li
               key={item.id}
@@ -276,15 +285,16 @@ export default function SearchInput() {
                 <p className="text-xs text-gray-500 truncate">SKU: {item.sku}</p>
               </div>
 
-              {/* Category badge */}
+              {/* Category badge: wide screens only, it squeezed names to one letter on a phone */}
               {item.category_name && (
-                <span className="flex-shrink-0 text-xs bg-gray-100 text-gray-600 rounded px-2 py-0.5">
+                <span className="hidden flex-shrink-0 text-xs bg-gray-100 text-gray-600 rounded px-2 py-0.5 sm:inline">
                   {item.category_name}
                 </span>
               )}
             </li>
           ))}
         </ul>
+        </div>
       )}
     </div>
   )

@@ -4,12 +4,11 @@ import EmptyState from './EmptyState'
 
 interface ProductGridProps {
   products: Product[]
-  didYouMean?: { q: string; href: string } | null
 }
 
-export default function ProductGrid({ products, didYouMean }: ProductGridProps) {
+export default function ProductGrid({ products }: ProductGridProps) {
   if (products.length === 0) {
-    return <EmptyState didYouMean={didYouMean} />
+    return <EmptyState />
   }
 
   return (
