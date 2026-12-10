@@ -242,91 +242,102 @@ export default async function AdminDashboard() {
     ...(caseCountsToReview > 0 ? [{ href: '/admin/case-count-review', title: 'Case-count review', tone: 'amber' as const, note: `${plural(caseCountsToReview, 'case count')} that disagree with a shipment or QuickBooks`, age: caseCountsAge }] : []),
     ...(namesToReview > 0 ? [{ href: '/admin/name-review', title: 'Name review', tone: 'amber' as const, note: `${plural(namesToReview, 'suggested rename')} to decide`, age: namesAge }] : []),
     ...(pricesForErply > 0 ? [{ href: '/admin/price-review', title: 'Prices to enter in Erply', tone: 'amber' as const, note: `${plural(pricesForErply, 'price')} set on the website, not yet in Erply` }] : []),
-    { href: '/admin/show-review', title: 'Show these?', note: 'Hidden products that are otherwise complete: Show or Keep hidden' },
-    { href: '/admin/owner-questions', title: 'Owner questions', note: 'QuickBooks fixes, pack layouts, name and photo questions' },
   ]
 
-  const sections: { title: string; tiles: TileProps[] }[] = [
+  // The pages used most, as big tiles (2026-12-10, chosen with the user).
+  // Everything else is one click away under "More tools", so nothing is lost.
+  const everyday: TileProps[] = [
+    { href: '/admin/orders', title: 'Order requests', note: 'Incoming quote requests and their status' },
+    { href: '/admin/customers', title: 'Customer profiles', note: 'Buyer price tiers and discounts' },
+    { href: '/admin/approvals', title: 'Account approvals', note: 'New sign-ups waiting for a price tier' },
+    { href: '/admin/products', title: 'Products & stock', note: 'Show/hide, edit details, adjust stock' },
+    { href: '/admin/new-products', title: 'New products', note: 'Add products by SKU, priced from QuickBooks' },
+    { href: '/admin/receiving', title: 'Receiving', note: 'Register an arriving container as stock' },
+    { href: '/admin/price-review', title: 'Price review', note: 'Decide suggested prices' },
+    { href: '/admin/quickbooks', title: 'QuickBooks setup', note: 'Web Connector, item list, order sync' },
+    { href: '/admin/sync', title: 'Erply sync', note: 'Sync runs and WordPress show/hide runs' },
+    { href: '/admin/rep-activity', title: 'Rep activity', note: 'Per rep: customers, sales, calls, due to reorder' },
+  ]
+
+  const more: { title: string; links: { href: string; title: string }[] }[] = [
     {
-      title: 'Orders & customers',
-      tiles: [
-        { href: '/admin/orders', title: 'Order requests', note: 'Incoming quote requests and their status' },
-        { href: '/admin/customers', title: 'Customer profiles', note: 'Buyer price tiers and discounts' },
-        { href: '/admin/approvals', title: 'Account approvals', note: 'New sign-ups waiting for a price tier' },
-        { href: '/admin/customer-reps', title: 'Customer sales reps', note: 'Who each QuickBooks customer’s rep is' },
-        { href: '/admin/customer-info', title: 'Customer info from reps', note: 'Missing emails and phones to add to QuickBooks' },
-        { href: '/admin/saved-orders', title: 'Saved orders', note: 'Carts saved to finish later (not orders yet)' },
-        { href: '/admin/users', title: 'Registered users', note: 'Buyer accounts: sign-up, last login, orders' },
-        { href: '/admin/credit-applications', title: 'Net-terms applications', note: 'Approve or decline net-30 / net-60 terms' },
-        { href: '/admin/newsletter', title: 'Newsletter signups', note: 'New-arrivals email list from the footer; export' },
-        { href: '/admin/resale-certificates', title: 'Resale certificates', note: 'Verify uploaded tax-exempt certificates' },
-        { href: '/admin/returns', title: 'Returns', note: 'Approve or decline return requests; track credits' },
-        { href: '/admin/reps', title: 'Rep performance', note: 'Orders, revenue and conversion by rep link' },
+      title: 'Customers',
+      links: [
+        { href: '/admin/customer-reps', title: 'Customer sales reps' },
+        { href: '/admin/customer-info', title: 'Customer info from reps' },
+        { href: '/admin/saved-orders', title: 'Saved orders' },
+        { href: '/admin/users', title: 'Registered users' },
+        { href: '/admin/credit-applications', title: 'Net-terms applications' },
+        { href: '/admin/resale-certificates', title: 'Resale certificates' },
+        { href: '/admin/returns', title: 'Returns' },
+        { href: '/admin/newsletter', title: 'Newsletter signups' },
       ],
     },
     {
-      title: 'Products',
-      tiles: [
-        { href: '/admin/products', title: 'Products & stock', note: 'Show/hide, edit details, adjust stock' },
-        { href: '/admin/cleanup', title: 'Catalog cleanup', note: 'Missing photo, name, category, description or price' },
-        { href: '/admin/new-products', title: 'New products', note: 'Add products by SKU, priced from QuickBooks' },
-        { href: '/admin/receiving', title: 'Receiving', note: 'Register an arriving container as stock' },
-        { href: '/admin/photo-shot-list', title: 'Photo shot list', note: 'In-stock products to photograph, best first' },
-        { href: '/admin/slow-movers', title: 'Slow-moving stock', note: 'Stock with no QuickBooks sales in 12 months' },
-        { href: '/admin/sku-match', title: 'SKU match', note: 'QuickBooks sales not on the site, or hidden' },
-        { href: '/admin/collections', title: 'Collections', note: 'Curated and seasonal product groups' },
-        { href: '/admin/measurements', title: 'Carton measurements', note: 'Master-carton size and weight' },
-        { href: '/admin/bins', title: 'Bin capacity', note: 'Warehouse bin sizes and weight limits' },
+      title: 'Reps & sales',
+      links: [
+        { href: '/admin/reps', title: 'Rep performance' },
+        { href: '/admin/gone-quiet', title: 'Customers gone quiet' },
+        { href: '/admin/call-results', title: 'Calls that worked' },
+        { href: '/admin/analytics', title: 'Analytics' },
+        { href: '/admin/zero-results', title: 'Zero-result searches' },
       ],
     },
     {
-      title: 'Pricing & sales',
-      tiles: [
-        { href: '/admin/price-review', title: 'Price review', note: 'Decide suggested prices' },
-        { href: '/admin/price-list', title: 'Printable price list', note: 'Print/PDF price sheet by category' },
-        { href: '/admin/line-card', title: 'Photo line card', note: 'Print/PDF photo grid for reps and shows' },
-        { href: '/admin/promotions', title: 'Promotions', note: 'Promo codes for the cart' },
-        { href: '/admin/sales-tax', title: 'Sales tax', note: 'Estimated tax rate per ship-to state' },
+      title: 'Catalog',
+      links: [
+        { href: '/admin/cleanup', title: 'Catalog cleanup' },
+        { href: '/admin/show-review', title: 'Show these?' },
+        { href: '/admin/photo-shot-list', title: 'Photo shot list' },
+        { href: '/admin/slow-movers', title: 'Slow-moving stock' },
+        { href: '/admin/sku-match', title: 'SKU match' },
+        { href: '/admin/collections', title: 'Collections' },
+        { href: '/admin/measurements', title: 'Carton measurements' },
+        { href: '/admin/bins', title: 'Bin capacity' },
+        { href: '/admin/catalog-health', title: 'Catalog health' },
+        { href: '/admin/owner-questions', title: 'Owner questions' },
+      ],
+    },
+    {
+      title: 'Pricing',
+      links: [
+        { href: '/admin/price-list', title: 'Printable price list' },
+        { href: '/admin/line-card', title: 'Photo line card' },
+        { href: '/admin/promotions', title: 'Promotions' },
+        { href: '/admin/sales-tax', title: 'Sales tax' },
+        { href: '/admin/customer-tiers', title: 'Customer tiers' },
       ],
     },
     {
       title: 'QuickBooks & Erply',
-      tiles: [
-        { href: '/admin/quickbooks-changes', title: 'QuickBooks changes', note: 'Review QuickBooks price and item changes' },
-        { href: '/admin/quickbooks', title: 'QuickBooks setup', note: 'Web Connector, item list, order sync' },
-        { href: '/admin/sync', title: 'Erply sync', note: 'Sync runs and WordPress show/hide runs' },
-        { href: '/admin/erply-readiness', title: 'Erply readiness', note: 'Weekly Erply check; products the register cannot sell' },
-        { href: '/admin/customer-tiers', title: 'Customer tiers', note: 'Which price each customer gets (Erply groups)' },
-        { href: '/admin/emails', title: 'Emails', note: 'What the site sent, what failed, send a test' },
-        { href: '/admin/webhooks', title: 'Webhooks', note: 'Send order events to another system' },
-        { href: '/admin/errors', title: 'Server errors', note: 'Errors from the live site, kept 90 days' },
-        { href: '/admin/backups', title: 'Backups', note: 'Nightly copy of orders, customers, products and settings' },
-        { href: '/admin/database', title: 'Database size', note: dbUsage ? `${mb(dbUsage.databaseBytes)} of ${mb(dbUsage.limitBytes)} (${dbUsage.percent}%)` : 'How full the database is (Supabase plan)' },
-        { href: '/admin/import', title: 'Import from Excel', note: 'Update the catalog from an .xlsx file' },
-        { href: '/admin/imports', title: 'Import history', note: 'What each Excel import changed' },
+      links: [
+        { href: '/admin/quickbooks-changes', title: 'QuickBooks changes' },
+        { href: '/admin/erply-readiness', title: 'Erply readiness' },
+        { href: '/admin/import', title: 'Import from Excel' },
+        { href: '/admin/imports', title: 'Import history' },
       ],
     },
     {
-      title: 'Reports',
-      tiles: [
-        { href: '/admin/catalog-health', title: 'Catalog health', note: 'Prices, photos, sync and email checks' },
-        { href: '/admin/analytics', title: 'Analytics', note: 'Most-viewed products, top searches' },
-        { href: '/admin/gone-quiet', title: 'Customers gone quiet', note: 'Bought this year, no QuickBooks invoice for 60+ days' },
-        { href: '/admin/call-results', title: 'Calls that worked', note: 'Customers who ordered within 30 days of a follow-up call' },
-        { href: '/admin/rep-activity', title: 'Rep activity', note: 'Per rep: customers, gone quiet vs called, calls, saved orders' },
-        { href: '/admin/zero-results', title: 'Zero-result searches', note: 'Searches that found nothing' },
-        { href: '/admin/audit-log', title: 'Audit log', note: 'History of admin and script changes' },
+      title: 'System',
+      links: [
+        { href: '/admin/emails', title: 'Emails' },
+        { href: '/admin/webhooks', title: 'Webhooks' },
+        { href: '/admin/errors', title: 'Server errors' },
+        { href: '/admin/backups', title: 'Backups' },
+        { href: '/admin/database', title: dbUsage ? `Database size (${dbUsage.percent}%)` : 'Database size' },
+        { href: '/admin/audit-log', title: 'Audit log' },
       ],
     },
     {
       title: 'Settings',
-      tiles: [
-        { href: '/admin/display-settings', title: 'Display settings', note: 'What the storefront shows' },
-        { href: '/admin/accounts', title: 'Accounts', note: '/admin and /rep logins' },
-        { href: '/admin/2fa-setup', title: '2FA setup', note: 'Two-factor login for the admin' },
+      links: [
+        { href: '/admin/display-settings', title: 'Display settings' },
+        { href: '/admin/accounts', title: 'Accounts' },
+        { href: '/admin/2fa-setup', title: '2FA setup' },
       ],
     },
   ]
+  const jobProblems = jobs.filter((j) => j.level === 'warning')
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -350,31 +361,63 @@ export default async function AdminDashboard() {
         {steps.length > 0 && <SetupSteps steps={steps} />}
 
         <Section title="To do">
-          {todo.map((t) => <Tile key={t.href + t.title} {...t} />)}
+          {todo.length > 0 ? (
+            todo.map((t) => <Tile key={t.href + t.title} {...t} />)
+          ) : (
+            <p className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 sm:col-span-2 lg:col-span-3">Nothing waiting.</p>
+          )}
         </Section>
 
+        {/* Background jobs: one line when all is well; opens by itself when one needs a look. */}
         {jobs.length > 0 && (
-          <Section title="Background jobs">
-            {jobs.map((j) => <JobTile key={j.key} job={j} />)}
-          </Section>
+          <details open={jobProblems.length > 0} className="mb-8 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm">
+            <summary className="cursor-pointer text-sm">
+              <span className={`font-semibold ${jobProblems.length ? 'text-red-800' : 'text-gray-900'}`}>
+                {jobProblems.length
+                  ? `${jobProblems.length} background job${jobProblems.length === 1 ? '' : 's'} need${jobProblems.length === 1 ? 's' : ''} a look`
+                  : `Background jobs: all ${jobs.filter((j) => j.level === 'ok').length} running OK`}
+              </span>
+              {!jobProblems.length && jobs.some((j) => j.level !== 'ok') && (
+                <span className="ml-2 text-xs text-gray-600">({jobs.filter((j) => j.level !== 'ok').length} off or no data yet)</span>
+              )}
+            </summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {jobs.map((j) => <JobTile key={j.key} job={j} />)}
+            </div>
+          </details>
         )}
 
-        {sections.map((s) => (
-          <Section key={s.title} title={s.title}>
-            {s.tiles.map((t) => <Tile key={t.href + t.title} {...t} />)}
-          </Section>
-        ))}
+        <Section title="Everyday">
+          {everyday.map((t) => <Tile key={t.href + t.title} {...t} />)}
+        </Section>
 
-        <Section title="Bulk actions">
-          <div className="rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm sm:col-span-2 lg:col-span-3">
-            <p className="text-sm font-semibold text-gray-900">Product visibility</p>
+        {/* Every other page, as compact links (collapsed until opened). */}
+        <details className="mb-8 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm">
+          <summary className="cursor-pointer text-sm font-semibold text-gray-900">More tools ({more.reduce((n, g) => n + g.links.length, 0)} pages)</summary>
+          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {more.map((g) => (
+              <nav key={g.title} aria-label={g.title}>
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{g.title}</h2>
+                <ul className="mt-2 space-y-1.5 text-sm">
+                  {g.links.map((l) => (
+                    <li key={l.href}>
+                      <Link href={l.href} className="text-gray-800 hover:text-red-700 hover:underline">{l.title}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
+          <div className="mt-6 border-t border-gray-100 pt-4">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Bulk actions</h2>
+            <p className="mt-2 text-sm font-semibold text-gray-900">Product visibility</p>
             <p className="mt-0.5 mb-3 text-xs text-gray-500">
               Hide every product that has no image. To show products again, unhide them in Products, or use Ready to
               show under Cleanup for products hidden only for want of a price.
             </p>
             <BulkVisibilityActions />
           </div>
-        </Section>
+        </details>
       </div>
     </div>
   )
