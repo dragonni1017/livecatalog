@@ -10,12 +10,14 @@ import {
   type SavedOrderFull, type SavedOrderRole, type SavedOrderSummary,
 } from '@/lib/saved-orders'
 import { readWorkingOn, saveCartForLater, writeWorkingOn, type WorkingOn } from '@/components/catalog/SavedOrderControls'
+import QuoteShare from '@/components/catalog/QuoteShare'
+import type { ShareState } from '@/lib/quotes-shared'
 
 // The list on /saved-orders. Resume fills the cart with the order's items
 // (units, custom prices) and leaves its form fields for the cart page to
 // restore (LS_RESUME_KEY); for a rep it also brings back the price tier.
 // The cart reprices against today's prices as usual.
-export default function SavedOrdersList({ initial, role }: { initial: SavedOrderSummary[]; role: SavedOrderRole }) {
+export default function SavedOrdersList({ initial, role, shares = {} }: { initial: SavedOrderSummary[]; role: SavedOrderRole; shares?: Record<string, ShareState> }) {
   const router = useRouter()
   const { items, clear, addItem, hydrated } = useCart()
   const [orders, setOrders] = useState(initial)
@@ -177,6 +179,8 @@ export default function SavedOrdersList({ initial, role }: { initial: SavedOrder
                   </button>
                 </div>
               )}
+              {/* Quote link for the customer (migration 0117): reps and admins. */}
+              {role !== 'customer' && <QuoteShare id={o.id} label={o.label} initial={shares[o.id] ?? null} />}
             </li>
           ))}
         </ul>

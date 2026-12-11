@@ -83,6 +83,8 @@ Future Brainstorm below.
   pull with lines has run.
 
 **Reps**
+- ~~Rep quote share link~~ built 2026-12-10 (migration 0117, lib/quotes.ts):
+  saved order -> /quote/<token>, printable, customer approves or asks for changes
 - ~~Rep activity for the office~~ built 2026-12-09 (`/admin/rep-activity`);
   shows customers per rep once Rep codes are matched.
 - ~~"Due to reorder"~~ built 2026-12-09 (`lib/due-to-reorder.ts`). Shows
