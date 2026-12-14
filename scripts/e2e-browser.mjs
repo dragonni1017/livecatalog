@@ -87,6 +87,7 @@ async function cleanupQuickBooksRows() {
   await admin.from('qb_customer_directory').delete().like('qb_customer_list_id', 'E2E-%')
   await admin.from('qb_rep_map').delete().like('initials', 'E2E%')
   await admin.from('newsletter_signups').delete().like('email', `${PREFIX}%`)
+  await admin.from('customers').delete().like('email', `${PREFIX}%@example.com`)
   // Carts saved for emails typed into the cart (e.g. the saved-order buyer):
   // left behind, the nightly abandoned-cart email bounced off each one.
   await admin.from('cart_sessions').delete().like('email', `${PREFIX}%@example.com`)
@@ -787,6 +788,159 @@ try {
       }
       const anon = await fetch(HOST + `/order/${encodeURIComponent(ref)}`, { redirect: 'manual' })
       check('without the link the order stays private', !(await anon.text()).includes('E2E Phone Buyer'))
+    }
+  }
+
+  // ── Case break + Wholesale on big orders (CASE_BREAK_PRICING,
+  // ORDER_WHOLESALE_PRICING on the dev server) ─────────────────────────────
+  // Tiered buyers only (lib/order-rules.ts *_TIERED_ONLY): a full case at the
+  // case price, extras at the piece price; $300+ puts a tier priced above
+  // Wholesale (Exclusive) at Wholesale. Retail buyers get neither. Skipped
+  // when the server has the case break off (reprice lists no caseBreaks).
+  section('Case break')
+  {
+    const money = (c) => `$${(c / 100).toFixed(2)}`
+    const buyer = await signIn('browser-casebreak', { role: 'rep' })
+    const ask = (tier, items) => fetch(HOST + '/api/cart/reprice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie: [...buyer.cookies.map((c) => `${c.name}=${c.value}`), ...(tier ? [`rep_tier=${tier}`] : [])].join('; ') },
+      body: JSON.stringify({ items }),
+    }).then((r) => r.json())
+    // A browser signed in as the rep with `tier` picked, cart seeded with one line.
+    const cartPage = async (tier, line, key) => {
+      const ctx = await browser.newContext(desktop)
+      await ctx.addCookies([...buyer.cookies, ...(tier ? [{ name: 'rep_tier', value: tier, url: HOST }] : [])])
+      await ctx.addInitScript(([c, k]) => { if (!sessionStorage.getItem(k)) { localStorage.setItem('livecatalog_cart_v1', c); sessionStorage.setItem(k, '1') } }, [JSON.stringify([{ unit: 'pc', unitSize: 1, imageUrl: null, ...line }]), key])
+      const page = await ctx.newPage()
+      const errors = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      return { ctx, page, errors }
+    }
+    const { data: cands } = await admin
+      .from('products')
+      .select('id, sku, name, price_cents, case_price_cents, stock_qty')
+      .eq('is_active', true).eq('manually_hidden', false)
+      .not('case_price_cents', 'is', null).gt('stock_qty', 60)
+      .ilike('name', '%1/pk %bx/cs%')
+      .limit(40)
+    let pick = null
+    for (const p of cands ?? []) {
+      const size = Number(p.name.match(/\b1\/pk (\d+)bx\/cs/i)?.[1])
+      if (!(size > 1 && size <= 50)) continue
+      const r = await ask('wholesale', [{ productId: p.id, qty: size - 1 }])
+      if (r?.caseBreaks?.[p.id]) { pick = { ...p, size, cb: r.caseBreaks[p.id], wPiece: r.prices[p.id] }; break }
+    }
+    if (!pick) {
+      console.log('  SKIP  no case break offered (server switch off, or no product fits)')
+    } else {
+      const { size, cb, wPiece } = pick
+      const line = (qty, priceCents) => ({ productId: pick.id, sku: pick.sku, name: pick.name, priceCents, qty })
+      check(`reprice reports a case of ${size} for ${pick.sku}`, cb.caseSize === size && cb.caseCents === pick.case_price_cents, JSON.stringify(cb))
+      check(`Wholesale piece price is case x1.2 (${money(wPiece)})`, wPiece === Math.ceil((pick.case_price_cents * 1.2) / 5 - 1e-6) * 5)
+
+      // Signed out: no prices, so no case price either.
+      const guest = await fetch(HOST + '/api/cart/reprice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ productId: pick.id, qty: size }] }) }).then((r) => r.json())
+      check('signed out: the case price stays hidden', guest.pricesHidden === true && !guest.caseBreaks?.[pick.id], JSON.stringify(guest).slice(0, 200))
+
+      // Retail (a rep with no tier picked, or the Retail tier): neither rule.
+      for (const [label, tier] of [['no tier', null], ['Retail tier', 'retail']]) {
+        const r = await ask(tier, [{ productId: pick.id, qty: 30 * size }])
+        check(`retail (${label}): no case price, no $300 rule`, r.prices?.[pick.id] === pick.price_cents && !r.caseBreaks?.[pick.id] && !r.orderWholesale, JSON.stringify({ p: r.prices, c: r.caseBreaks, o: r.orderWholesale }))
+      }
+      {
+        const { ctx, page, errors } = await cartPage(null, line(size, pick.price_cents), 'rt-seeded')
+        await page.goto(HOST + `/product/${pick.id}`, { waitUntil: 'load' }); await settle(page, 3000)
+        check('retail: product page has no full-case price', await page.getByText('Buy a full case of').count() === 0)
+        await page.goto(HOST + '/cart', { waitUntil: 'load' }); await settle(page, 3000)
+        check(`retail, 1 case: all at retail (${money(size * pick.price_cents)})`, await page.getByText(money(size * pick.price_cents), { exact: true }).count() >= 1 && await page.getByText('at the case price').count() === 0, (await page.locator('main').innerText()).slice(0, 300))
+        check('no page errors (retail)', errors.length === 0, errors.join(' | '))
+        await ctx.close()
+      }
+
+      // Wholesale tier: 11 -> 12 -> 14 -> 24.
+      {
+        const { ctx, page, errors } = await cartPage('wholesale', line(size - 1, wPiece), 'cb-seeded')
+        await page.goto(HOST + `/product/${pick.id}`, { waitUntil: 'load' }); await settle(page, 3000)
+        check('Wholesale: product page shows the full-case price', await page.getByText(`Buy a full case of ${size}:`).count() === 1)
+        await page.goto(HOST + '/cart', { waitUntil: 'load' }); await settle(page, 3000)
+        check('under a case: "Add 1 more for the case price"', await page.getByText('Add 1 more for the case price').count() === 1)
+        check('under a case: the line is piece price x qty', await page.getByText(money(wPiece * (size - 1)), { exact: true }).count() >= 1)
+        await page.getByRole('button', { name: `Increase quantity of ${pick.sku}` }).click(); await settle(page, 2500)
+        check('a full case: priced at the case price', await page.getByText(money(cb.caseCents * size), { exact: true }).count() >= 1, (await page.locator('main').innerText()).slice(0, 300))
+        check('a full case: says so', await page.getByText('1 case at the case price').count() === 1)
+        for (let i = 0; i < 2; i++) { await page.getByRole('button', { name: `Increase quantity of ${pick.sku}` }).click(); await settle(page, 600) }
+        await settle(page, 2000)
+        check('1 case + 2 extras: extras at the piece price', await page.getByText(money(cb.caseCents * size + 2 * wPiece), { exact: true }).count() >= 1)
+        for (let i = 0; i < size - 2; i++) { await page.getByRole('button', { name: `Increase quantity of ${pick.sku}` }).click(); await settle(page, 300) }
+        await settle(page, 2500)
+        check('2 cases: both at the case price', await page.getByText(money(2 * size * cb.caseCents), { exact: true }).count() >= 1 && await page.getByText('2 cases at the case price').count() === 1)
+        check('Wholesale: no "add more for wholesale" nudge', await page.getByText('to get wholesale pricing on everything').count() === 0)
+        await scan(page, 'cart with a case break')
+        check('no page errors (case break)', errors.length === 0, errors.join(' | '))
+        await ctx.close()
+      }
+
+      // Exclusive tier and the $300 rule: under it, how far to go; over it,
+      // the extras at Wholesale, full cases still at the case price.
+      const x = await ask('exclusive', [{ productId: pick.id, qty: size - 1 }])
+      const ow = x?.orderWholesale
+      if (!ow) {
+        console.log('  SKIP  Wholesale on big orders (server switch off)')
+      } else {
+        const xPiece = x.prices[pick.id]
+        check(`Exclusive: $300 rule offers Wholesale (${money(xPiece)} -> ${money(ow.prices[pick.id] ?? 0)})`, ow.prices[pick.id] === wPiece && xPiece > wPiece, JSON.stringify(ow))
+        let cases = 0
+        while (cases * size * cb.caseCents + (size - 1) * xPiece < ow.minCents) cases++
+        const { ctx, page, errors } = await cartPage('exclusive', line(size - 1, xPiece), 'ow-seeded')
+        await page.goto(HOST + '/cart', { waitUntil: 'load' }); await settle(page, 3000)
+        check(`$300 rule: under it, "Add ${money(ow.minCents - (size - 1) * xPiece)} more"`, await page.getByText(`Add ${money(ow.minCents - (size - 1) * xPiece)} more to get wholesale pricing on everything.`).count() === 1)
+        await page.evaluate((c) => localStorage.setItem('livecatalog_cart_v1', c), JSON.stringify([{ unit: 'pc', unitSize: 1, imageUrl: null, ...line(cases * size + size - 1, xPiece) }]))
+        await page.reload({ waitUntil: 'load' }); await settle(page, 3500)
+        const expected = cases * size * cb.caseCents + (size - 1) * wPiece
+        const saved = (size - 1) * (xPiece - wPiece)
+        check(`$300 rule: ${cases} cases + ${size - 1} → extras at Wholesale (${money(expected)})`, await page.getByText(money(expected), { exact: true }).count() >= 2, (await page.locator('main').innerText()).slice(0, 400))
+        check('$300 rule: says so, with the saving', await page.getByText(`You save ${money(saved)}.`).count() === 1)
+        // In the cart lines: the rep header's tier switcher has a Wholesale option too.
+        const marks = await page.locator('main li').getByText('Wholesale', { exact: true }).count()
+        check('$300 rule: the line is marked Wholesale', marks === 1, `found ${marks}`)
+        await scan(page, 'cart with Wholesale on a big order')
+        check('no page errors ($300 rule)', errors.length === 0, errors.join(' | '))
+        await ctx.close()
+
+        // Rep quote links price the same as the cart; a retail quote gets neither.
+        const quote = async (tierCode, qty) => {
+          const so = await buyer.call('POST', '/api/saved-orders', { label: 'E2E case break quote', contact: {}, tierCode, items: [{ product_id: pick.id, qty }] })
+          const sh = so.json?.id ? await buyer.call('POST', `/api/saved-orders/${so.json.id}/share`, { action: 'share' }) : null
+          return sh?.json?.url ? await fetch(HOST + sh.json.url).then((r) => r.text()) : ''
+        }
+        const qty = cases * size + size - 1
+        const xq = await quote('exclusive', qty)
+        check(`quote, Exclusive: matches the cart (${money(expected)})`, xq.includes(money(expected)), xq.replace(/<[^>]*>/g, ' ').slice(0, 200))
+        const rq = await quote(null, qty)
+        check(`quote, no tier: all at retail (${money(qty * pick.price_cents)})`, rq.includes(money(qty * pick.price_cents)), rq.replace(/<[^>]*>/g, ' ').slice(0, 200))
+      }
+
+      // A real customer with the Wholesale tier (customers row): full cases
+      // at the case price; the $300 rule adds nothing (already Wholesale).
+      const tc = await signIn('browser-cbcust')
+      const ins = await admin.from('customers').insert({ email: tc.email, name: 'E2E Case Break', discount_percent: 0, price_tier_code: 'wholesale' })
+      check('tiered customer: profile created', !ins.error, ins.error?.message)
+      const tr = await tc.call('POST', '/api/cart/reprice', { items: [{ productId: pick.id, qty: 2 * size + 3 }] })
+      check('tiered customer: sees the Wholesale piece price', tr.json?.prices?.[pick.id] === wPiece, JSON.stringify(tr.json?.prices))
+      check('tiered customer: case break offered', tr.json?.caseBreaks?.[pick.id]?.caseSize === size, JSON.stringify(tr.json?.caseBreaks))
+      check('tiered customer: no extra Wholesale price from the $300 rule', !tr.json?.orderWholesale || !(pick.id in tr.json.orderWholesale.prices), JSON.stringify(tr.json?.orderWholesale))
+      const tctx = await browser.newContext(desktop)
+      await tctx.addCookies(tc.cookies)
+      await tctx.addInitScript((c) => { if (!sessionStorage.getItem('tc-seeded')) { localStorage.setItem('livecatalog_cart_v1', c); sessionStorage.setItem('tc-seeded', '1') } }, JSON.stringify([{ unit: 'pc', unitSize: 1, imageUrl: null, ...line(2 * size + 3, wPiece) }]))
+      const tpage = await tctx.newPage()
+      const terrors = []
+      tpage.on('pageerror', (e) => terrors.push(e.message))
+      await tpage.goto(HOST + '/cart', { waitUntil: 'load' }); await settle(tpage, 3500)
+      const tWant = 2 * size * cb.caseCents + 3 * wPiece
+      check(`tiered customer, 2 cases + 3: ${money(tWant)}`, await tpage.getByText(money(tWant), { exact: true }).count() >= 2, (await tpage.locator('main').innerText()).slice(0, 300))
+      check('tiered customer: no "add more for wholesale" nudge', await tpage.getByText('to get wholesale pricing on everything').count() === 0)
+      check('no page errors (tiered customer)', terrors.length === 0, terrors.join(' | '))
+      await tctx.close()
     }
   }
 } finally {

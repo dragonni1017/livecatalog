@@ -147,6 +147,82 @@ export function tierUnitPriceCents(priceCents: number, caseCents: number | null 
   return applyTierDiscount(priceCents, rule.discountPct)
 }
 
+// ── Case break (2026-12-14, testing behind CASE_BREAK_PRICING) ─────────────
+// Buying a FULL case gets the case price for that case; leftover pieces stay
+// at the buyer's piece price until another full case is bought. $1 a piece,
+// 36 to a case at $30: 35 pcs = $35, 36 = $30, 40 = $30 + 4 x $1 = $34.
+// caseCents is per piece (products.case_price_cents), caseSize is pieces per
+// case (lib/order-units.ts unitSizes, never the client).
+
+// Who gets the case break: tiered buyers only (the user, 2026-12-14). false
+// would be everyone priced (retail buyers too).
+export const CASE_BREAK_TIERED_ONLY = true
+
+/**
+ * A buyer on a tier with a case multiplier or a discount (Distribution
+ * Chain, Wholesale, Exclusive, a flat discount). Retail (no multiplier, no
+ * discount) and a rep with no tier picked are not.
+ */
+export function isTieredRule(rule: TierRule): boolean {
+  return Number(rule.caseMultiplier) > 0 || rule.discountPct > 0
+}
+
+/** Does this buyer's pricing get the case break? */
+export function caseBreakEligible(rule: TierRule): boolean {
+  return !CASE_BREAK_TIERED_ONLY || isTieredRule(rule)
+}
+
+/**
+ * Line total with the case break, or null when it doesn't apply: no case
+ * size or case price, under one case, or the case price isn't cheaper.
+ */
+export function caseBreakLineCents(
+  pieceCents: number,
+  qty: number,
+  caseSize: number | null | undefined,
+  caseCents: number | null | undefined,
+): number | null {
+  const size = Number(caseSize)
+  const kase = Number(caseCents)
+  if (!(size > 1) || !(kase > 0) || kase >= pieceCents || qty < size) return null
+  const fullCases = Math.floor(qty / size)
+  return fullCases * size * kase + (qty - fullCases * size) * pieceCents
+}
+
+// ── Wholesale on big orders (2026-12-14, testing behind ORDER_WHOLESALE_PRICING)
+// An order of ORDER_WHOLESALE_MIN_CENTS or more, counted at the buyer's own
+// prices (case break included), gets the Wholesale tier's price on every
+// line where that's cheaper. Counted before, so the cheaper prices can't drop
+// the order back under the line. A full case at the case price, a better tier
+// (Distribution Chain) and a rep's hand price all keep their own price.
+export const ORDER_WHOLESALE_MIN_CENTS = 30000
+export const ORDER_WHOLESALE_TIER_CODE = 'wholesale'
+
+// Who gets Wholesale on big orders: tiered buyers only (the user,
+// 2026-12-14), like CASE_BREAK_TIERED_ONLY. false would be everyone priced.
+export const ORDER_WHOLESALE_TIERED_ONLY = true
+
+/** Does this buyer's pricing get Wholesale on big orders? */
+export function orderWholesaleEligible(rule: TierRule): boolean {
+  return !ORDER_WHOLESALE_TIERED_ONLY || isTieredRule(rule)
+}
+
+/**
+ * Per line the lower of the buyer's own total and the Wholesale total, once
+ * the own totals reach minCents. `applied` only when something got cheaper.
+ */
+export function applyOrderWholesale(
+  own: number[],
+  wholesale: number[],
+  minCents: number,
+): { totals: number[]; applied: boolean; savingsCents: number; reached: boolean } {
+  const before = own.reduce((a, b) => a + b, 0)
+  if (before < minCents) return { totals: own, applied: false, savingsCents: 0, reached: false }
+  const totals = own.map((t, i) => Math.min(t, wholesale[i] ?? t))
+  const savingsCents = before - totals.reduce((a, b) => a + b, 0)
+  return { totals, applied: savingsCents > 0, savingsCents, reached: true }
+}
+
 /** "case +20%" for a case-priced tier, else formatTierAdjustment's "50% off". */
 export function formatTierRule(rule: TierRule): string {
   const m = Number(rule.caseMultiplier)

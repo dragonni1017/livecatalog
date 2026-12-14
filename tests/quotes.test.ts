@@ -141,6 +141,21 @@ describe('POST /api/saved-orders/[id]/share', () => {
     expect((await share('share')).status).toBe(409)
     expect(st.saved[0].share_token).toBeNull()
   })
+
+  it('with the case break on: full cases at the case price, never on a hand-priced line', async () => {
+    vi.stubEnv('CASE_BREAK_PRICING', '1')
+    st.items[0].qty = 132 // 1 case of 120 + 12
+    st.products[0].case_price_cents = 600
+    st.products[1].case_price_cents = 100
+    st.items[1].qty = 120
+    await share('share')
+    vi.unstubAllEnvs()
+    const snap = st.saved[0].quote_snapshot as { lines: Row[] }
+    expect(snap.lines.map((l) => [l.sku, l.unit_price_cents, l.line_total_cents])).toEqual([
+      ['A1', 800, 120 * 600 + 12 * 800],
+      ['B2', 150, 120 * 150],
+    ])
+  })
 })
 
 describe('POST /api/quotes/[token]/respond', () => {

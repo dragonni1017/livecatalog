@@ -1,4 +1,7 @@
 import type { getAdminClient } from '@/lib/supabase'
+import { unitSizes } from '@/lib/order-units'
+import { ORDER_WHOLESALE_MIN_CENTS, ORDER_WHOLESALE_TIER_CODE } from '@/lib/order-rules'
+import type { OrderWholesale } from '@/lib/promotions'
 
 // A customer's pricing, decided ONE way everywhere it's shown or charged:
 // the order charge (app/api/orders), the cart preview (app/api/cart/reprice)
@@ -34,6 +37,33 @@ export interface CustomerPricing {
   /** The tier that priced it, or null when the flat discount (or nothing) applied. */
   tierCode: string | null
   tierLabel: string | null
+}
+
+/**
+ * Pieces per case for case-break pricing (lib/order-rules.ts
+ * caseBreakLineCents), or null while it's off. Off unless the server has
+ * CASE_BREAK_PRICING=1, so it can be tried on a dev server first. The size
+ * comes from the product's own name, like the cart's case unit.
+ */
+export function caseBreakSize(productName: string | null | undefined): number | null {
+  if (process.env.CASE_BREAK_PRICING !== '1') return null
+  return unitSizes(productName).case
+}
+
+/**
+ * Wholesale on big orders (lib/order-rules.ts applyOrderWholesale): the
+ * threshold and the Wholesale tier's rule, or null while it's off (unless the
+ * server has ORDER_WHOLESALE_PRICING=1) or the tier is inactive.
+ */
+export async function loadOrderWholesale(db: ReturnType<typeof getAdminClient>): Promise<OrderWholesale | null> {
+  if (process.env.ORDER_WHOLESALE_PRICING !== '1') return null
+  const { data } = await db
+    .from('price_tiers')
+    .select('code, discount_percent, case_multiplier, active')
+    .eq('code', ORDER_WHOLESALE_TIER_CODE)
+    .maybeSingle()
+  if (!data?.active) return null
+  return { minCents: ORDER_WHOLESALE_MIN_CENTS, rule: { discountPct: Number(data.discount_percent), caseMultiplier: caseMultiplierOf(data) } }
 }
 
 const NONE: CustomerPricing = { discountPct: 0, caseMultiplier: null, tierCode: null, tierLabel: null }

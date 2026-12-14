@@ -23,6 +23,7 @@ import CompareButton from '@/components/catalog/CompareButton'
 import { pairedIds } from '@/lib/sales-stats'
 import ProductCard from '@/components/catalog/ProductCard'
 import ProductDetailPrice from '@/components/catalog/ProductDetailPrice'
+import { caseBreakSize } from '@/lib/customer-pricing'
 import GatedPrice from '@/components/catalog/GatedPrice'
 import TrackView from '@/components/catalog/TrackView'
 import BackInStockForm from '@/components/catalog/BackInStockForm'
@@ -265,9 +266,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
             {settings.show_price_detail && (
               gated ? (
-                <GatedPrice productId={product.id} tiers={tiers} variant="detail" />
+                <GatedPrice productId={product.id} tiers={tiers} variant="detail" caseBreakSize={caseBreakSize(product.name)} />
               ) : (
-                <ProductDetailPrice priceCents={product.price_cents} caseCents={product.case_price_cents} volumeTiers={product.volume_tiers} tiers={tiers} />
+                <ProductDetailPrice priceCents={product.price_cents} caseCents={product.case_price_cents} volumeTiers={product.volume_tiers} tiers={tiers} caseBreakSize={caseBreakSize(product.name)} />
               )
             )}
 

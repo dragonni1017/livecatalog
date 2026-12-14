@@ -9,7 +9,7 @@ import { autoAssignOrder } from '@/lib/order-auto-assign'
 import { markNeedsApproval, type CustomPriceLine } from '@/lib/manager-approval'
 import { emitOrderEventLater } from '@/lib/webhooks'
 import { TIER_COOKIE } from '@/lib/rep-tier-shared'
-import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing'
+import { caseBreakSize, caseMultiplierOf, loadOrderWholesale, resolveCustomerPricing } from '@/lib/customer-pricing'
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
 import { estimateSalesTax, loadTaxInputs, taxColumns } from '@/lib/sales-tax'
 import { todayPacific } from '@/lib/collections'
@@ -161,8 +161,15 @@ export async function POST(request: NextRequest) {
         unit_price_cents: li.unit_price_cents,
         qty: li.qty,
         case_price_cents: li.case_price_cents,
+        case_size: caseBreakSize(li.name),
       })),
-      { tierPct: discountPct, caseMultiplier, promo: promoArg, eligible: eligible ? (id) => eligible!.has(id) : undefined },
+      {
+        tierPct: discountPct,
+        caseMultiplier,
+        promo: promoArg,
+        eligible: eligible ? (id) => eligible!.has(id) : undefined,
+        orderWholesale: await loadOrderWholesale(db),
+      },
     )
     lineItems.forEach((li, i) => {
       li.line_total_cents = pricing.totals[i]

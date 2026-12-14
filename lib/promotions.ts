@@ -1,5 +1,5 @@
 import type { getAdminClient } from '@/lib/supabase'
-import { applyTierDiscount, formatPriceCents, tierUnitPriceCents, usesCasePrice, type TierRule } from '@/lib/order-rules'
+import { applyOrderWholesale, applyTierDiscount, caseBreakEligible, caseBreakLineCents, orderWholesaleEligible, formatPriceCents, tierUnitPriceCents, usesCasePrice, type TierRule } from '@/lib/order-rules'
 import { todayPacific } from '@/lib/collections'
 
 // Promo codes (migration 0064). One rule, used by the cart preview
@@ -57,17 +57,28 @@ export interface PricedLine {
   unit_price_cents?: number
   qty?: number
   case_price_cents?: number | null
+  /** Pieces per case when case-break pricing is on (lib/order-rules.ts caseBreakLineCents); absent = off. */
+  case_size?: number | null
 }
 
 /** A line at tier/customer pricing, before any code. */
 function tierLineTotal(l: PricedLine, rule: TierRule): number {
   if (l.overridden) return l.base_total_cents
+  let total: number
   // Case-price tiers price per unit (x qty, nothing rounded on the total).
   if (l.unit_price_cents != null && l.qty != null && usesCasePrice(rule, l.case_price_cents)) {
-    return Math.min(l.base_total_cents, tierUnitPriceCents(l.unit_price_cents, l.case_price_cents, rule) * l.qty)
+    total = Math.min(l.base_total_cents, tierUnitPriceCents(l.unit_price_cents, l.case_price_cents, rule) * l.qty)
+  } else {
+    // Same condition the order route always used: only a positive tier discounts.
+    total = rule.discountPct > 0 ? applyTierDiscount(l.base_total_cents, rule.discountPct) : l.base_total_cents
   }
-  // Same condition the order route always used: only a positive tier discounts.
-  return rule.discountPct > 0 ? applyTierDiscount(l.base_total_cents, rule.discountPct) : l.base_total_cents
+  // Full cases at the case price, leftover pieces at this buyer's piece price.
+  if (l.case_size && l.unit_price_cents != null && l.qty != null && caseBreakEligible(rule)) {
+    const piece = tierUnitPriceCents(l.unit_price_cents, l.case_price_cents, rule)
+    const broken = caseBreakLineCents(piece, l.qty, l.case_size, l.case_price_cents)
+    if (broken != null) total = Math.min(total, broken)
+  }
+  return total
 }
 
 export interface PromoPricing {
@@ -79,6 +90,14 @@ export interface PromoPricing {
   promoDiscountCents: number
   applied: boolean
   reason?: string
+  /** What Wholesale-on-big-orders took off, before any code (0 = off or not reached). */
+  wholesaleSavingsCents?: number
+}
+
+export interface OrderWholesale {
+  minCents: number
+  /** The Wholesale tier's rule. */
+  rule: TierRule
 }
 
 /** Pure: tier pricing, then the better-of comparison with the code. */
@@ -90,13 +109,23 @@ export function priceWithPromotion(
     caseMultiplier?: number | null
     promo?: Pick<Promotion, 'code' | 'percent_off' | 'min_subtotal_cents'> | null
     eligible?: (productId: string) => boolean
+    /** Wholesale on big orders (lib/customer-pricing.ts loadOrderWholesale); null = off. */
+    orderWholesale?: OrderWholesale | null
   },
 ): PromoPricing {
   const rule: TierRule = { discountPct: opts.tierPct, caseMultiplier: opts.caseMultiplier ?? null }
-  const tierTotals = lines.map((l) => tierLineTotal(l, rule))
+  let tierTotals = lines.map((l) => tierLineTotal(l, rule))
+  // Wholesale on big orders (lib/order-rules.ts applyOrderWholesale).
+  let wholesaleSavingsCents = 0
+  if (opts.orderWholesale && orderWholesaleEligible(rule)) {
+    const w = opts.orderWholesale
+    const r = applyOrderWholesale(tierTotals, lines.map((l) => tierLineTotal(l, w.rule)), w.minCents)
+    tierTotals = r.totals
+    wholesaleSavingsCents = r.savingsCents
+  }
   const subtotalBeforeCents = tierTotals.reduce((a, b) => a + b, 0)
   const promo = opts.promo
-  if (!promo) return { totals: tierTotals, subtotalBeforeCents, promoDiscountCents: 0, applied: false }
+  if (!promo) return { totals: tierTotals, subtotalBeforeCents, promoDiscountCents: 0, applied: false, wholesaleSavingsCents }
 
   if (promo.min_subtotal_cents != null && subtotalBeforeCents < promo.min_subtotal_cents) {
     return {
@@ -104,6 +133,7 @@ export function priceWithPromotion(
       subtotalBeforeCents,
       promoDiscountCents: 0,
       applied: false,
+      wholesaleSavingsCents,
       reason: `${promo.code} needs an order of ${formatPriceCents(promo.min_subtotal_cents)} or more.`,
     }
   }
@@ -121,10 +151,11 @@ export function priceWithPromotion(
       subtotalBeforeCents,
       promoDiscountCents: 0,
       applied: false,
+      wholesaleSavingsCents,
       reason: anyEligible ? `Your pricing is already better than ${promo.code}.` : `${promo.code} doesn't apply to anything in your cart.`,
     }
   }
-  return { totals, subtotalBeforeCents, promoDiscountCents, applied: true }
+  return { totals, subtotalBeforeCents, promoDiscountCents, applied: true, wholesaleSavingsCents }
 }
 
 type Db = ReturnType<typeof getAdminClient>
