@@ -40,6 +40,18 @@ interface MailArgs {
   kind?: string
 }
 
+/**
+ * An address that can never receive mail: the reserved test domains
+ * (example.com / .net / .org, RFC 2606) and test TLDs (.test, .example,
+ * .invalid, .localhost). The e2e tests type e2etest-…@example.com into the
+ * cart, and the nightly abandoned-cart email bounced off each one (2026-12).
+ */
+export function isUndeliverableEmail(email: string | null | undefined): boolean {
+  const domain = String(email ?? '').trim().toLowerCase().split('@')[1] ?? ''
+  if (!domain) return true
+  return /(^|\.)example\.(com|net|org)$/.test(domain) || /\.(test|example|invalid|localhost)$/.test(domain) || domain === 'localhost'
+}
+
 /** The mail server refused the From address (Titan: "553 ... Sender address rejected: not owned by user"). */
 export function isSenderRejected(err: unknown): boolean {
   const e = err as { responseCode?: number; response?: string; message?: string } | null

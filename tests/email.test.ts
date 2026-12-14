@@ -25,7 +25,7 @@ vi.mock('../lib/supabase', () => ({
   getAdminClient: () => ({ from: () => ({ insert: async (row: Record<string, unknown>) => { st.log.push(row); return { error: null } } }) }),
 }))
 
-const { sendMail, isSenderRejected } = await import('../lib/email')
+const { sendMail, isSenderRejected, isUndeliverableEmail } = await import('../lib/email')
 
 beforeEach(() => {
   Object.assign(process.env, { TITAN_SMTP_HOST: 'smtp.x', TITAN_SMTP_PORT: '465', TITAN_SMTP_USER: 'box@x.com', TITAN_SMTP_PASS: 'p', SUPABASE_SERVICE_ROLE_KEY: 'k' })
@@ -64,6 +64,20 @@ describe('sendMail', () => {
     await expect(sendMail({ to: 'a@x.com', subject: 's', text: 't' })).rejects.toThrow(/Sender address rejected/)
     expect(st.log).toHaveLength(1)
     expect(st.log[0]).toMatchObject({ status: 'failed' })
+  })
+})
+
+describe('isUndeliverableEmail', () => {
+  it('reserved test domains and TLDs, not real addresses', () => {
+    expect(isUndeliverableEmail('e2etest-buyer-1796837035172@example.com')).toBe(true)
+    expect(isUndeliverableEmail('A@Mail.Example.ORG')).toBe(true)
+    expect(isUndeliverableEmail('a@shop.test')).toBe(true)
+    expect(isUndeliverableEmail('a@x.invalid')).toBe(true)
+    expect(isUndeliverableEmail('no-at-sign')).toBe(true)
+    expect(isUndeliverableEmail(null)).toBe(true)
+    expect(isUndeliverableEmail('buyer@gmail.com')).toBe(false)
+    expect(isUndeliverableEmail('pat@myexample.com')).toBe(false)
+    expect(isUndeliverableEmail('pat@example.co')).toBe(false)
   })
 })
 
