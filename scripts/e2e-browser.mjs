@@ -87,6 +87,9 @@ async function cleanupQuickBooksRows() {
   await admin.from('qb_customer_directory').delete().like('qb_customer_list_id', 'E2E-%')
   await admin.from('qb_rep_map').delete().like('initials', 'E2E%')
   await admin.from('newsletter_signups').delete().like('email', `${PREFIX}%`)
+  // Carts saved for emails typed into the cart (e.g. the saved-order buyer):
+  // left behind, the nightly abandoned-cart email bounced off each one.
+  await admin.from('cart_sessions').delete().like('email', `${PREFIX}%@example.com`)
 }
 async function sweepLeftovers() {
   const { data } = await admin.auth.admin.listUsers({ perPage: 1000 })

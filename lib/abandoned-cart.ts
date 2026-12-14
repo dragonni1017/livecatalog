@@ -1,5 +1,5 @@
 import { getAdminClient } from '@/lib/supabase'
-import { isSmtpConfigured, sendMail } from '@/lib/email'
+import { isSmtpConfigured, isUndeliverableEmail, sendMail } from '@/lib/email'
 import { sanitizeGreetingName } from '@/lib/cart-session-items'
 
 export async function checkAbandonedCarts(db: ReturnType<typeof getAdminClient>) {
@@ -43,8 +43,9 @@ export async function checkAbandonedCarts(db: ReturnType<typeof getAdminClient>)
         })
         .join('\n')
 
-      // Nothing left that we'd vouch for: mark it handled and send nothing.
-      if (itemLines && isSmtpConfigured()) {
+      // Nothing left that we'd vouch for, or an address that can't receive
+      // mail (test carts): mark it handled and send nothing.
+      if (itemLines && isSmtpConfigured() && !isUndeliverableEmail(session.email)) {
         const greetingName = sanitizeGreetingName(session.name)
         await sendMail({ kind: 'abandoned_cart',
           to: session.email,
