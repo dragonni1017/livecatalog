@@ -7,8 +7,8 @@
 
 import { randomBytes } from 'crypto'
 import { buildLineItems } from '@/lib/order-submission'
-import { NO_TIER, tierUnitPriceCents, type TierRule } from '@/lib/order-rules'
-import { caseMultiplierOf } from '@/lib/customer-pricing'
+import { NO_TIER, applyOrderWholesale, caseBreakEligible, caseBreakLineCents, orderWholesaleEligible, tierUnitPriceCents, type TierRule } from '@/lib/order-rules'
+import { caseBreakSize, caseMultiplierOf, loadOrderWholesale } from '@/lib/customer-pricing'
 import type { SavedOrderFull } from '@/lib/saved-orders'
 import type { getAdminClient } from '@/lib/supabase'
 import { QUOTE_MESSAGE_MAX, type QuoteResponse, type ShareState } from '@/lib/quotes-shared'
@@ -81,18 +81,30 @@ export async function buildQuoteSnapshot(db: Db, saved: SavedOrderFull): Promise
   )
   if (built.error !== undefined) return { error: built.error }
   const custom = new Map(items.filter((i) => i.custom_price_cents).map((i) => [i.product_id, i.custom_price_cents as number]))
-  const lines: QuoteLine[] = built.lineItems.map((li) => {
-    const unitPrice = custom.get(li.product_id) ?? tierUnitPriceCents(li.unit_price_cents, li.case_price_cents, rule)
-    return {
-      sku: li.sku,
-      name: li.name,
-      qty: li.qty,
-      unit: li.order_unit ?? 'pc',
-      unit_size: li.unit_size ?? null,
-      unit_price_cents: unitPrice,
-      line_total_cents: unitPrice * li.qty,
-    }
-  })
+  // A line at a rule: full cases at the case price, as the order would charge
+  // (never a hand price).
+  const priceAt = (li: (typeof built.lineItems)[number], r: TierRule) => {
+    const hand = custom.get(li.product_id)
+    const unit = hand ?? tierUnitPriceCents(li.unit_price_cents, li.case_price_cents, r)
+    const caseSize = hand == null && caseBreakEligible(r) ? caseBreakSize(li.name) : null
+    return { unit, total: caseBreakLineCents(unit, li.qty, caseSize, li.case_price_cents) ?? unit * li.qty }
+  }
+  const own = built.lineItems.map((li) => priceAt(li, rule))
+  // Wholesale on big orders (lib/order-rules.ts applyOrderWholesale).
+  const ow = orderWholesaleEligible(rule) ? await loadOrderWholesale(db) : null
+  const atWholesale = ow ? built.lineItems.map((li) => priceAt(li, ow.rule)) : null
+  const totals = atWholesale && ow
+    ? applyOrderWholesale(own.map((p) => p.total), atWholesale.map((p) => p.total), ow.minCents).totals
+    : own.map((p) => p.total)
+  const lines: QuoteLine[] = built.lineItems.map((li, i) => ({
+    sku: li.sku,
+    name: li.name,
+    qty: li.qty,
+    unit: li.order_unit ?? 'pc',
+    unit_size: li.unit_size ?? null,
+    unit_price_cents: atWholesale && totals[i] < own[i].total ? atWholesale[i].unit : own[i].unit,
+    line_total_cents: totals[i],
+  }))
   const priced = new Set(built.lineItems.map((li) => li.product_id))
   const unavailable = saved.items
     .filter((i) => !priced.has(i.product_id))

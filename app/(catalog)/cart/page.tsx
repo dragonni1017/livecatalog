@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useCart, formatPrice } from '@/lib/cart-context'
 import { resolveCdnImage } from '@/lib/image'
-import { meetsOrderMinimum, MIN_ORDER_SUBTOTAL_CENTS, SHIPPING_NOTE } from '@/lib/order-rules'
+import { applyOrderWholesale, caseBreakLineCents, meetsOrderMinimum, MIN_ORDER_SUBTOTAL_CENTS, SHIPPING_NOTE } from '@/lib/order-rules'
 import { track } from '@/lib/track'
 import { blockedFieldReason, type QuoteBlockReason } from '@/lib/quote-form-events'
 import { addressSummary, sameAddress, type AddressInput, type CustomerAddress } from '@/lib/customer-addresses'
@@ -21,6 +21,29 @@ const UNIT_WORD: Record<OrderUnit, [string, string]> = { pc: ['pc', 'pcs'], pack
 /** The step a cart line moves by: its unit's size when the pieces divide by it, else 1. */
 function lineStep(item: { qty: number; unit?: OrderUnit; unitSize?: number }): number {
   return (item.unit === 'pack' || item.unit === 'case') && item.unitSize && item.unitSize > 1 && item.qty % item.unitSize === 0 ? item.unitSize : 1
+}
+/**
+ * Under a case: "Add 1 more for the case price ($0.83/pc)" once the line is
+ * at least half a case. A case or more: what the case price covers.
+ */
+function CaseBreakNote({ item, cb, pieceCents }: { item: CartItem; cb?: { caseSize: number; caseCents: number }; pieceCents: number }) {
+  if (!cb) return null
+  const cases = Math.floor(item.qty / cb.caseSize)
+  const extra = item.qty - cases * cb.caseSize
+  if (cases === 0) {
+    if (item.qty * 2 < cb.caseSize) return null
+    return (
+      <p className="text-xs font-medium text-emerald-700">
+        Add {cb.caseSize - item.qty} more for the case price ({formatPrice(cb.caseCents)}/pc)
+      </p>
+    )
+  }
+  return (
+    <p className="text-xs font-medium text-emerald-700">
+      {cases} {cases === 1 ? 'case' : 'cases'} at the case price ({formatPrice(cb.caseCents)}/pc)
+      {extra > 0 && <> + {extra} pcs at {formatPrice(pieceCents)}. Add {cb.caseSize - extra} more for another case.</>}
+    </p>
+  )
 }
 import { usePricesGated } from '@/lib/price-gate-context'
 import { usePriceAudience } from '@/lib/use-gated-prices'
@@ -50,7 +73,7 @@ const LS_DRAFTS_KEY = 'lyu_drafts'
 // LS_NOTES_DRAFT_KEY lives in lib/saved-orders (a rep's "Start an order" clears it).
 
 export default function CartPage() {
-  const { items, subtotalCents, count, setQty, setUnit, removeItem, clear, addItem, updatePrices, hydrated } = useCart()
+  const { items, count, setQty, setUnit, removeItem, clear, addItem, updatePrices, hydrated } = useCart()
   // "Show prices only to approved customers" (migration 0093): anyone else
   // sees items and quantities only (also while it's still being checked).
   const gated = usePricesGated()
@@ -303,6 +326,16 @@ export default function CartPage() {
   // reads them off each product's name; lines from a reorder or CSV upload
   // don't carry them).
   const [unitsById, setUnitsById] = useState<Record<string, UnitSizes>>({})
+  // Case break (lib/order-rules.ts caseBreakLineCents): products where a full
+  // case gets the case price. Empty unless the server has it switched on.
+  const [caseBreaks, setCaseBreaks] = useState<Record<string, { caseSize: number; caseCents: number }>>({})
+  // Wholesale on big orders (lib/order-rules.ts applyOrderWholesale): the
+  // threshold and Wholesale prices. Null unless the server has it switched on.
+  const [orderWholesale, setOrderWholesale] = useState<{
+    minCents: number
+    prices: Record<string, number>
+    caseBreaks: Record<string, { caseSize: number; caseCents: number }>
+  } | null>(null)
   // Re-ask when a quantity changes, so the Backorder badge (and any volume
   // price break) follows the new qty, not just the qty at page load.
   const qtyKey = items.map((i) => `${i.productId}:${i.qty}`).join(',')
@@ -331,6 +364,8 @@ export default function CartPage() {
           if (Array.isArray(data.unavailable)) setUnavailable(new Set(data.unavailable as string[]))
           if (data.backorders && typeof data.backorders === 'object') setBackorders(data.backorders as Record<string, number>)
           if (data.units && typeof data.units === 'object') setUnitsById(data.units as Record<string, UnitSizes>)
+          setCaseBreaks(data.caseBreaks && typeof data.caseBreaks === 'object' && !data.pricesHidden ? data.caseBreaks : {})
+          setOrderWholesale(data.orderWholesale && typeof data.orderWholesale === 'object' && !data.pricesHidden ? data.orderWholesale : null)
         })
         .catch(() => {})
     }
@@ -571,11 +606,35 @@ export default function CartPage() {
   const promoDiscount = promo?.applied ? promo.discountCents : 0
   // Unavailable lines won't be on the order, so they count toward nothing:
   // not the subtotal, the promo, the tax estimate or the order minimum.
-  const unavailableCents = items.reduce(
-    (sum, i) => (unavailable.has(i.productId) ? sum + i.priceCents * i.qty : sum),
-    0,
-  )
-  const orderSubtotal = subtotalCents - unavailableCents
+  // A line's total at the buyer's own prices: full cases at the case price
+  // when the case break applies (never a rep's hand price), else price x qty.
+  const ownLineCents = (i: CartItem) => {
+    const cb = i.isCustomPrice ? undefined : caseBreaks[i.productId]
+    return (cb && caseBreakLineCents(i.priceCents, i.qty, cb.caseSize, cb.caseCents)) ?? i.priceCents * i.qty
+  }
+  // The same line at Wholesale, for Wholesale on big orders.
+  const wholesalePiece = (i: CartItem) => (i.isCustomPrice ? undefined : orderWholesale?.prices[i.productId])
+  const wholesaleLineCents = (i: CartItem) => {
+    if (i.isCustomPrice || !orderWholesale) return ownLineCents(i)
+    const piece = wholesalePiece(i) ?? i.priceCents
+    const cb = orderWholesale.caseBreaks[i.productId]
+    return (cb && caseBreakLineCents(piece, i.qty, cb.caseSize, cb.caseCents)) ?? piece * i.qty
+  }
+  // Unavailable lines won't be on the order, so they count toward nothing.
+  // Then lib/order-rules.ts applyOrderWholesale, as the order route does.
+  const available = items.filter((i) => !unavailable.has(i.productId))
+  const ownTotals = available.map(ownLineCents)
+  const wholesaleResult = orderWholesale
+    ? applyOrderWholesale(ownTotals, available.map(wholesaleLineCents), orderWholesale.minCents)
+    : null
+  const finalTotals = new Map(available.map((i, n) => [i.productId, wholesaleResult ? wholesaleResult.totals[n] : ownTotals[n]]))
+  const lineTotalCents = (i: CartItem) => finalTotals.get(i.productId) ?? ownLineCents(i)
+  /** Lines priced at Wholesale because the order is big enough. */
+  const atWholesale = (i: CartItem) => !!wholesaleResult?.reached && finalTotals.get(i.productId) !== ownLineCents(i)
+  const orderSubtotal = [...finalTotals.values()].reduce((a, b) => a + b, 0)
+  // How far from Wholesale on everything, when it would save something.
+  const ownSubtotal = ownTotals.reduce((a, b) => a + b, 0)
+  const wholesaleWouldSave = !!orderWholesale && available.some((i) => wholesaleLineCents(i) < ownLineCents(i))
   const unavailableItems = items.filter((i) => unavailable.has(i.productId))
   const estimatedTotal = orderSubtotal - promoDiscount
 
@@ -862,7 +921,10 @@ export default function CartPage() {
                     <p className="text-sm font-medium text-red-700">No longer available. It won&apos;t be included in your request.</p>
                   ) : (
                   <p className="text-sm text-gray-700">
-                    {hidePrices ? null : <>{formatPrice(item.priceCents)} each</>}
+                    {hidePrices ? null : <>{formatPrice(atWholesale(item) ? wholesalePiece(item) ?? item.priceCents : item.priceCents)} each</>}
+                    {!hidePrices && atWholesale(item) && (
+                      <span className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800">Wholesale</span>
+                    )}
                     {item.isCustomPrice && (
                       <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
                         Custom price
@@ -875,6 +937,11 @@ export default function CartPage() {
                     )}
                   </p>
                   )}
+                  {!gone && !hidePrices && <CaseBreakNote
+                    item={item}
+                    cb={item.isCustomPrice ? undefined : atWholesale(item) ? orderWholesale?.caseBreaks[item.productId] : caseBreaks[item.productId]}
+                    pieceCents={atWholesale(item) ? wholesalePiece(item) ?? item.priceCents : item.priceCents}
+                  />}
                 </div>
                 {/* On phones this wraps to a second row, indented under the
                     name (image w-16 + gap-4 = ml-20). */}
@@ -913,7 +980,7 @@ export default function CartPage() {
                   {step > 1 && <span className="text-xs text-gray-600">= {item.qty.toLocaleString()} pcs</span>}
                 </div>
                 <div className={`ml-auto text-right text-sm font-bold sm:ml-0 sm:w-20 ${gone ? 'text-gray-500 line-through' : 'text-gray-900'}`}>
-                  {hidePrices ? null : formatPrice(item.priceCents * item.qty)}
+                  {hidePrices ? null : formatPrice(lineTotalCents(item))}
                 </div>
                 <button
                   type="button"
@@ -957,6 +1024,16 @@ export default function CartPage() {
               <span className="text-sm text-gray-600">Subtotal</span>
               <span className={promoDiscount || showTax ? 'text-sm text-gray-700' : 'text-lg font-bold text-gray-900'}>{formatPrice(orderSubtotal)}</span>
             </div>
+            )}
+            {!hidePrices && orderWholesale && wholesaleResult?.applied && (
+              <p className="mb-2 rounded-md bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">
+                Wholesale pricing on your order ({formatPrice(orderWholesale.minCents)}+). You save {formatPrice(wholesaleResult.savingsCents)}.
+              </p>
+            )}
+            {!hidePrices && orderWholesale && !wholesaleResult?.reached && wholesaleWouldSave && (
+              <p className="mb-2 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                Add {formatPrice(orderWholesale.minCents - ownSubtotal)} more to get wholesale pricing on everything.
+              </p>
             )}
             {!hidePrices && promoDiscount > 0 && promo && (
               <div className="mb-1 flex items-center justify-between text-sm text-green-700">

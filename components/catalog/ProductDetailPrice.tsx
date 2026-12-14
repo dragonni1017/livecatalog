@@ -1,7 +1,7 @@
 'use client'
 
 import { useTierRule } from '@/lib/use-tier-discount'
-import { tierApplies, tierUnitPriceCents, type VolumeTier } from '@/lib/order-rules'
+import { caseBreakEligible, tierApplies, tierUnitPriceCents, type VolumeTier } from '@/lib/order-rules'
 import type { PriceTier } from '@/lib/rep-tier-shared'
 
 function formatPrice(cents: number) {
@@ -14,17 +14,32 @@ interface Props {
   caseCents?: number | null
   volumeTiers: VolumeTier[] | null
   tiers: PriceTier[]
+  /** Pieces per case when case-break pricing is on (lib/customer-pricing.ts caseBreakSize). */
+  caseBreakSize?: number | null
+}
+
+/** "Buy a full case of 36: $0.83/pc ($29.88 a case)" when a full case is cheaper. */
+function CaseBreakLine({ caseSize, caseCents, pieceCents }: { caseSize?: number | null; caseCents?: number | null; pieceCents: number }) {
+  if (!caseSize || !caseCents || caseCents >= pieceCents) return null
+  return (
+    <p className="mt-1 text-sm font-medium text-emerald-700">
+      Buy a full case of {caseSize}: {formatPrice(caseCents)}/pc ({formatPrice(caseCents * caseSize)} a case)
+    </p>
+  )
 }
 
 // Client component for the same reason as ProductCardPrice — reads the
 // rep-selected tier client-side so the (ISR-cached) product detail page
 // doesn't need a server-side cookie read. See lib/rep-tier.ts.
-export default function ProductDetailPrice({ priceCents, caseCents, volumeTiers, tiers }: Props) {
+export default function ProductDetailPrice({ priceCents, caseCents, volumeTiers, tiers, caseBreakSize }: Props) {
   const rule = useTierRule(tiers)
   const active = tierApplies(rule, caseCents)
   // Same function as the order and the cart (each volume break priced like a unit price).
   const price = (cents: number) => tierUnitPriceCents(cents, caseCents, rule)
   const effectiveBaseCents = price(priceCents)
+  const caseLine = (
+    <CaseBreakLine caseSize={caseBreakEligible(rule) ? caseBreakSize : null} caseCents={caseCents} pieceCents={effectiveBaseCents} />
+  )
 
   if (volumeTiers && volumeTiers.length > 0) {
     return (
@@ -59,16 +74,20 @@ export default function ProductDetailPrice({ priceCents, caseCents, volumeTiers,
               })}
           </tbody>
         </table>
+        {caseLine}
       </div>
     )
   }
 
   return (
-    <p className="text-3xl font-bold text-gray-900">
-      {formatPrice(effectiveBaseCents)}
-      {active && effectiveBaseCents < priceCents && (
-        <span className="ml-2 text-base font-normal text-gray-500 line-through">{formatPrice(priceCents)}</span>
-      )}
-    </p>
+    <div>
+      <p className="text-3xl font-bold text-gray-900">
+        {formatPrice(effectiveBaseCents)}
+        {active && effectiveBaseCents < priceCents && (
+          <span className="ml-2 text-base font-normal text-gray-500 line-through">{formatPrice(priceCents)}</span>
+        )}
+      </p>
+      {caseLine}
+    </div>
   )
 }

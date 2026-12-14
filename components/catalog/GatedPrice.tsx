@@ -31,11 +31,14 @@ export default function GatedPrice({
   tiers,
   variant = 'card',
   linkless = false,
+  caseBreakSize,
 }: {
   productId: string
   tiers: PriceTier[]
   variant?: 'card' | 'detail'
   linkless?: boolean
+  /** Detail only: pieces per case when case-break pricing is on. */
+  caseBreakSize?: number | null
 }) {
   const { audience, info } = useGatedPrice(productId)
   if (audience === null) {
@@ -48,7 +51,7 @@ export default function GatedPrice({
   if (audience !== 'priced') return <PriceUnavailable audience={audience} size={variant} linkless={linkless} />
   if (!info) return null
   return variant === 'detail' ? (
-    <ProductDetailPrice priceCents={info.price_cents} caseCents={info.case_price_cents} volumeTiers={info.volume_tiers} tiers={tiers} />
+    <ProductDetailPrice priceCents={info.price_cents} caseCents={info.case_price_cents} volumeTiers={info.volume_tiers} tiers={tiers} caseBreakSize={caseBreakSize} />
   ) : (
     <ProductCardPrice priceCents={info.price_cents} caseCents={info.case_price_cents} tiers={tiers} />
   )

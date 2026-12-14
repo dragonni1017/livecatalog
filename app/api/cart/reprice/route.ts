@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/supabase'
 import { getSessionUser } from '@/lib/auth-server'
 import { buildLineItems } from '@/lib/order-submission'
-import { NO_TIER, tierUnitPriceCents, type TierRule } from '@/lib/order-rules'
+import { NO_TIER, caseBreakEligible, caseBreakLineCents, orderWholesaleEligible, tierUnitPriceCents, type TierRule } from '@/lib/order-rules'
 import { TIER_COOKIE } from '@/lib/rep-tier-shared'
-import { caseMultiplierOf, resolveCustomerPricing } from '@/lib/customer-pricing'
+import { caseBreakSize, caseMultiplierOf, loadOrderWholesale, resolveCustomerPricing } from '@/lib/customer-pricing'
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
 import { clientIp, createRateLimiter } from '@/lib/rate-limit'
 import { getPriceAudience } from '@/lib/price-access'
@@ -80,8 +80,30 @@ export async function POST(request: NextRequest) {
     const discountPct = rule.discountPct
 
     const prices: Record<string, number> = {}
+    // Case break (CASE_BREAK_PRICING): pieces per case and the case price per
+    // piece, so the cart totals full cases at the case price with the same
+    // function as the order (lib/order-rules.ts caseBreakLineCents). Only
+    // products where a full case is actually cheaper are listed.
+    const caseBreaks: Record<string, { caseSize: number; caseCents: number }> = {}
+    // Wholesale on big orders (ORDER_WHOLESALE_PRICING): the Wholesale piece
+    // price where it beats this buyer's, so the cart can apply
+    // lib/order-rules.ts applyOrderWholesale itself as quantities change.
+    const orderWholesale = orderWholesaleEligible(rule) ? await loadOrderWholesale(db) : null
+    const wholesale = { minCents: orderWholesale?.minCents ?? 0, prices: {} as Record<string, number>, caseBreaks: {} as typeof caseBreaks }
     for (const li of built.lineItems) {
       prices[li.product_id] = tierUnitPriceCents(li.unit_price_cents, li.case_price_cents, rule)
+      const caseSize = caseBreakSize(li.name)
+      const kase = li.case_price_cents
+      if (caseSize && kase && caseBreakEligible(rule) && caseBreakLineCents(prices[li.product_id], caseSize, caseSize, kase) != null) {
+        caseBreaks[li.product_id] = { caseSize, caseCents: kase }
+      }
+      if (orderWholesale) {
+        const w = tierUnitPriceCents(li.unit_price_cents, li.case_price_cents, orderWholesale.rule)
+        if (w < prices[li.product_id]) wholesale.prices[li.product_id] = w
+        if (caseSize && kase && caseBreakEligible(orderWholesale.rule) && caseBreakLineCents(w, caseSize, caseSize, kase) != null) {
+          wholesale.caseBreaks[li.product_id] = { caseSize, caseCents: kase }
+        }
+      }
     }
 
     // Optional promo code: the same better-of rule and function as the real
@@ -116,8 +138,9 @@ export async function POST(request: NextRequest) {
             unit_price_cents: li.unit_price_cents,
             qty: li.qty,
             case_price_cents: li.case_price_cents,
+            case_size: caseBreakSize(li.name),
           })),
-          { tierPct: discountPct, caseMultiplier: rule.caseMultiplier, promo: loaded.promotion, eligible: (id) => loaded.eligible.has(id) },
+          { tierPct: discountPct, caseMultiplier: rule.caseMultiplier, promo: loaded.promotion, eligible: (id) => loaded.eligible.has(id), orderWholesale },
         )
         promo = {
           code: loaded.promotion.code,
@@ -153,7 +176,11 @@ export async function POST(request: NextRequest) {
       const hiddenPromo = promo ? { code: promo.code, applied: promo.applied, discountCents: 0, reason: promo.reason } : undefined
       return NextResponse.json({ prices: {}, unavailable, backorders, units, pricesHidden: true, ...(hiddenPromo ? { promo: hiddenPromo } : {}) })
     }
-    return NextResponse.json(promo ? { prices, unavailable, backorders, units, promo } : { prices, unavailable, backorders, units })
+    return NextResponse.json({
+      prices, unavailable, backorders, units, caseBreaks,
+      ...(orderWholesale ? { orderWholesale: wholesale } : {}),
+      ...(promo ? { promo } : {}),
+    })
   } catch (err) {
     console.error('[cart/reprice] error:', err)
     return NextResponse.json({ error: 'Reprice failed' }, { status: 500 })
