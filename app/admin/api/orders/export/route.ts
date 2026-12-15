@@ -81,7 +81,9 @@ export async function GET() {
           it?.sku ?? '',
           it?.name ?? '',
           it ? String(it.qty) : '',
-          it ? dollars(it.unit_price_cents) : '',
+          // Paid per piece (line total / qty), not the catalog price stored
+          // with the line: tier, case and $300 pricing only change the total.
+          it ? dollars(it.qty > 0 ? Math.round(it.line_total_cents / it.qty) : it.unit_price_cents) : '',
           it ? dollars(it.line_total_cents) : '',
           dollars(o.subtotal_cents),
           o.tax_exempt_reason === 'resale_certificate'

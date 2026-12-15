@@ -9,6 +9,7 @@ import { randomBytes } from 'crypto'
 import { buildLineItems } from '@/lib/order-submission'
 import { NO_TIER, applyOrderWholesale, caseBreakEligible, caseBreakLineCents, orderWholesaleEligible, tierUnitPriceCents, type TierRule } from '@/lib/order-rules'
 import { caseBreakSize, caseMultiplierOf, loadOrderWholesale } from '@/lib/customer-pricing'
+import { paidPrice } from '@/lib/order-line-price'
 import type { SavedOrderFull } from '@/lib/saved-orders'
 import type { getAdminClient } from '@/lib/supabase'
 import { QUOTE_MESSAGE_MAX, type QuoteResponse, type ShareState } from '@/lib/quotes-shared'
@@ -24,6 +25,12 @@ export interface QuoteLine {
   unit_size: number | null
   unit_price_cents: number
   line_total_cents: number
+  /**
+   * What the line costs per piece (lib/order-line-price.ts): "$7.20", or
+   * "36 @ $6.00 case price + 11 @ $7.20" for a case-break line. Absent on
+   * quotes shared before 2026-12-15; the view falls back to unit_price_cents.
+   */
+  price_label?: string
 }
 
 export interface QuoteSnapshot {
@@ -104,6 +111,8 @@ export async function buildQuoteSnapshot(db: Db, saved: SavedOrderFull): Promise
     unit_size: li.unit_size ?? null,
     unit_price_cents: atWholesale && totals[i] < own[i].total ? atWholesale[i].unit : own[i].unit,
     line_total_cents: totals[i],
+    // Cases + extras when the case break applied (lib/order-line-price.ts).
+    price_label: paidPrice({ name: li.name, qty: li.qty, line_total_cents: totals[i] }, li.case_price_cents).label,
   }))
   const priced = new Set(built.lineItems.map((li) => li.product_id))
   const unavailable = saved.items

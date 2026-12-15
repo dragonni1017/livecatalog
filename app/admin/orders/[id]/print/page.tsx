@@ -6,6 +6,7 @@ import { tierLabel, formatTierAdjustment } from '@/lib/order-rules'
 import type { OrderItemRecord, OrderRequest } from '@/lib/types'
 import { orderTaxLine, TAX_ESTIMATE_NOTE } from '@/lib/sales-tax'
 import { unitLabel } from '@/lib/order-units'
+import { loadCasePrices, paidPrice } from '@/lib/order-line-price'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +48,8 @@ export default async function SalesOrderPrintPage({ params }: PrintPageProps) {
     .eq('order_id', id)
     .order('sku')
   const items = (itemData ?? []) as OrderItemRecord[]
+  // The paid price per piece (lib/order-line-price.ts), like the order page.
+  const casePrices = await loadCasePrices(db, items.map((it) => it.sku))
   const totalUnits = items.reduce((sum, it) => sum + it.qty, 0)
   const taxLine = orderTaxLine(order)
 
@@ -120,7 +123,7 @@ export default async function SalesOrderPrintPage({ params }: PrintPageProps) {
             <tr key={it.id} className="border-b border-gray-100 align-top">
               <td className="py-2 pr-3 font-mono text-xs">{it.sku}</td>
               <td className="py-2 pr-3">{it.name}</td>
-              <td className="py-2 pr-3 text-right">{formatPrice(it.unit_price_cents)}</td>
+              <td className="py-2 pr-3 text-right">{paidPrice(it, casePrices.get(it.sku)).label}</td>
               <td className="py-2 pr-3 text-right">{unitLabel(it.qty, it.order_unit, it.unit_size) ?? it.qty}</td>
               <td className="py-2 text-right font-semibold">{formatPrice(it.line_total_cents)}</td>
             </tr>

@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
     // submit
     const { data: orderItems, error: itemsError } = await db
       .from('order_items')
-      .select('id, sku, name, unit_price_cents, qty')
+      .select('id, sku, name, unit_price_cents, qty, line_total_cents')
       .eq('order_id', order.id)
     if (itemsError) throw new Error(itemsError.message)
     const existing = await loadReturnsForOrder(db, order.id)

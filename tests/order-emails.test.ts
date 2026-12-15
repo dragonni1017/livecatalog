@@ -26,6 +26,29 @@ describe('notifyReps', () => {
     return (sendMail.mock.calls.at(-1) as unknown as [Mail])[0]
   }
 
+  it('lines show the price paid, a case-break line as cases + extras', async () => {
+    vi.stubEnv('SALES_ALERT_TO', 'sales@x.com')
+    await notifyReps({
+      referenceCode: 'ORD-2026-0004',
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      contact: { name: 'Jane', email: 'jane@example.com' } as any,
+      lineItems: [
+        // Stored at the $12.00 catalog price; paid 3 cases at $6.00 + 11 at $7.20.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { qty: 47, name: 'Bow - 1/pk 12bx/cs', sku: 'F1', unit_price_cents: 1200, line_total_cents: 29520, case_price_cents: 600 } as any,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { qty: 5, name: 'Box', sku: 'B2', unit_price_cents: 1200, line_total_cents: 3600 } as any,
+      ],
+      subtotalCents: 33120,
+      outOfStock: [],
+    })
+    vi.unstubAllEnvs()
+    const { text } = (sendMail.mock.calls.at(-1) as unknown as [Mail])[0]
+    expect(text).toContain('47 × F1 — Bow - 1/pk 12bx/cs: 36 @ $6.00 case price + 11 @ $7.20 = $295.20')
+    expect(text).toContain('5 × B2 — Box @ $7.20 = $36.00')
+    expect(text).not.toContain('$12.00')
+  })
+
   it('a buyer who saw prices: total in the subject, replies go to the customer', async () => {
     const m = await alert()
     expect(m.subject).toBe('New order request ORD-2026-0003 — Jane Co ($5.00)')

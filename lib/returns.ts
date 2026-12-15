@@ -117,7 +117,7 @@ export function validateReturnRequest(
   body: { reason?: unknown; details?: unknown; lines?: unknown; photos?: unknown },
   ctx: {
     orderId: string
-    orderItems: { id: string; sku: string; name: string; unit_price_cents: number; qty: number }[]
+    orderItems: { id: string; sku: string; name: string; unit_price_cents: number; qty: number; line_total_cents?: number }[]
     remaining: Map<string, number>
   },
 ): { ok: true; value: ValidReturn } | { ok: false; error: string } {
@@ -142,7 +142,11 @@ export function validateReturnRequest(
     if (qty > left) {
       return { ok: false, error: left === 0 ? `${item.sku} already has a return request for every unit.` : `You can return at most ${left} of ${item.sku}.` }
     }
-    lines.push({ order_item_id: item.id, sku: item.sku, name: item.name, unit_price_cents: item.unit_price_cents, qty })
+    // Valued at what was paid per piece (line total / qty, lib/order-line-price.ts):
+    // order_items.unit_price_cents is the catalog price, and tier, case or
+    // $300 pricing only lowered the line total.
+    const paid = item.line_total_cents != null && item.qty > 0 ? Math.round(item.line_total_cents / item.qty) : item.unit_price_cents
+    lines.push({ order_item_id: item.id, sku: item.sku, name: item.name, unit_price_cents: paid, qty })
   }
 
   const photos = body.photos === undefined ? [] : body.photos
