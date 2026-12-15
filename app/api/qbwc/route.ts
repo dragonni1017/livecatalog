@@ -23,6 +23,7 @@ import {
   updateInvoicePullState,
 } from '@/lib/qb-invoice-pull'
 import { autoRequestSalesRepPull, buildSalesRepPullRequest, getSalesRepPullState, storeSalesReps, updateSalesRepPullState } from '@/lib/qb-sales-reps'
+import { qbLineParts } from '@/lib/qb-order-lines'
 import {
   buildCustomerAddRq,
   buildCustomerFullQueryRq,
@@ -610,15 +611,23 @@ async function handleSendRequestXML(db: Db, params: any): Promise<string> {
   // <Rate> we send. Rather than fight that, the actual charged price is
   // appended to the line Desc so it stays visible on the document even when
   // QuickBooks' own Rate/Amount differ from it.
-  const lines: SalesOrderLine[] = items.map((item) => {
-    const rateCents = Math.round(item.line_total_cents / item.qty)
-    return {
+  //
+  // A case-break line (full cases at the case price, extras at the piece
+  // price) doesn't divide into one exact rate, so it goes as two lines
+  // (lib/qb-order-lines.ts); every other line is one line, as before.
+  const { data: caseRows } = await db
+    .from('products')
+    .select('sku, case_price_cents')
+    .in('sku', [...new Set(items.map((i) => i.sku))])
+  const caseBySku = new Map((caseRows ?? []).map((p) => [p.sku as string, p as { case_price_cents: number | null }]))
+  const lines: SalesOrderLine[] = items.flatMap((item) =>
+    qbLineParts(item, caseBySku.get(item.sku) ?? null).map((part) => ({
       qbItemListId: itemLinks.get(item.sku)!,
-      desc: `${item.name} (ordered @ $${(rateCents / 100).toFixed(2)}/ea)`,
-      qty: item.qty,
-      rateCents,
-    }
-  })
+      desc: `${item.name} (${part.note})`,
+      qty: part.qty,
+      rateCents: part.rateCents,
+    })),
+  )
   const xml = buildSalesOrderAddRq({
     qbCustomerListId,
     // Promo line (0064) so whoever keys the order sees why line rates are lower.
