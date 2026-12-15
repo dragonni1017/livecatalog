@@ -64,6 +64,12 @@ export default function ShipmentControls({ id, initial }: { id: string; initial:
               <li key={i}>
                 {carrierLabel(s.carrier)} {s.tracking && (url ? <a href={url} target="_blank" rel="noreferrer" className="font-mono text-red-600 underline hover:text-red-700">{s.tracking}</a> : <span className="font-mono">{s.tracking}</span>)}{' '}
                 <span className="text-gray-500">· shipped {s.shipped_on}</span>
+                {s.label_url && (
+                  <>
+                    {' · '}
+                    <a href={s.label_url} target="_blank" rel="noreferrer" className="text-red-600 underline hover:text-red-700">Label</a>
+                  </>
+                )}
               </li>
             )
           })}

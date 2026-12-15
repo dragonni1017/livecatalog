@@ -5,6 +5,8 @@ import OrderStatusControls from '@/components/admin/OrderStatusControls'
 import EnteredInQbToggle from '@/components/admin/EnteredInQbToggle'
 import ManagerApprovalPanel from '@/components/admin/ManagerApprovalPanel'
 import ShipmentControls from '@/components/admin/ShipmentControls'
+import ShippingLabelPanel from '@/components/admin/ShippingLabelPanel'
+import { shippoConfigured } from '@/lib/shippo'
 import { loadShipping } from '@/lib/shipments'
 import OrderChecklist from '@/components/admin/OrderChecklist'
 import { buildChecklist, loadChecklistInput, type CheckItem } from '@/lib/order-checklist'
@@ -188,10 +190,14 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
             <div className="mt-5 border-t border-gray-100 pt-4">
               <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Shipping</h3>
               {order.status === 'converted' || shipping.shipments.length > 0 ? (
-                <ShipmentControls id={order.id} initial={shipping.shipments} />
+                // Keyed on the packages so a label bought below (which refreshes
+                // the page) reloads the form instead of leaving a stale list that
+                // a later Save would write back without the new package.
+                <ShipmentControls key={JSON.stringify(shipping.shipments)} id={order.id} initial={shipping.shipments} />
               ) : (
                 <p className="text-sm text-gray-600">Mark the order Converted, then add its tracking here.</p>
               )}
+              {order.status === 'converted' && shippoConfigured() && <ShippingLabelPanel id={order.id} />}
               {shipping.shippedAt && <p className="mt-2 text-xs text-gray-500">Shipped {formatDate(shipping.shippedAt)}</p>}
             </div>
           )}

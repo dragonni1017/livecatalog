@@ -21,6 +21,19 @@ export interface Shipment {
   tracking: string | null
   /** yyyy-mm-dd */
   shipped_on: string
+  /** The printable label, when it was bought through Shippo (lib/shippo.ts). */
+  label_url?: string
+}
+
+/** A Shippo-hosted label link (https, *.goshippo.com), or null. */
+export function cleanLabelUrl(v: unknown): string | null {
+  if (typeof v !== 'string' || v.length > 500) return null
+  try {
+    const u = new URL(v)
+    return u.protocol === 'https:' && (u.hostname === 'goshippo.com' || u.hostname.endsWith('.goshippo.com')) ? u.toString() : null
+  } catch {
+    return null
+  }
 }
 
 export const MAX_SHIPMENTS = 20
@@ -62,7 +75,7 @@ export function cleanShipments(raw: unknown, today: string): { shipments: Shipme
   for (const [i, r] of raw.entries()) {
     const n = `Package ${i + 1}`
     if (!r || typeof r !== 'object') return { error: `${n}: missing` }
-    const { carrier, tracking, shipped_on } = r as Record<string, unknown>
+    const { carrier, tracking, shipped_on, label_url } = r as Record<string, unknown>
     const c = CARRIERS.find((x) => x.value === carrier)
     if (!c) return { error: `${n}: pick a carrier` }
     const t = typeof tracking === 'string' ? tracking.trim() : ''
@@ -70,7 +83,9 @@ export function cleanShipments(raw: unknown, today: string): { shipments: Shipme
     if (!t && c.needsTracking) return { error: `${n}: ${c.label} needs a tracking number` }
     const d = typeof shipped_on === 'string' ? shipped_on : ''
     if (!validDay(d, today)) return { error: `${n}: pick the ship date` }
-    out.push({ carrier: c.value, tracking: t || null, shipped_on: d })
+    // A bought label's link rides along when the office edits packages.
+    const label = cleanLabelUrl(label_url)
+    out.push({ carrier: c.value, tracking: t || null, shipped_on: d, ...(label ? { label_url: label } : {}) })
   }
   return { shipments: out }
 }
