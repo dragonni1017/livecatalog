@@ -6,6 +6,7 @@ import { unitSizes } from '@/lib/order-units'
 import { getDisplaySettings } from '@/lib/display-settings'
 import { getActivePriceTiers } from '@/lib/rep-tier'
 import { hiddenReason } from '@/lib/admin-catalog-view'
+import { caseBreakSize } from '@/lib/customer-pricing'
 import StockBadge from './StockBadge'
 import AddToCartButton from './AddToCartButton'
 import FavoriteButton from './FavoriteButton'
@@ -32,6 +33,9 @@ export default async function ProductCard({ product, priority = false }: Product
   // "Show prices only to approved customers" (migration 0093): no price goes
   // into this cached card at all; GatedPrice fetches it for a priced visitor.
   const gated = settings.prices_require_tier
+  // "Case of 12: $6.00/pc" under the price, for buyers who get the case
+  // price (null while CASE_BREAK_PRICING is off on the server).
+  const caseSize = caseBreakSize(product.name)
   const favoriteItem = {
     id: product.id,
     sku: product.sku,
@@ -113,9 +117,9 @@ export default async function ProductCard({ product, priority = false }: Product
           <div>
             {settings.show_price_listing && (
               gated ? (
-                <GatedPrice productId={product.id} tiers={tiers} />
+                <GatedPrice productId={product.id} tiers={tiers} caseBreakSize={caseSize} />
               ) : (
-                <ProductCardPrice priceCents={product.price_cents} caseCents={product.case_price_cents} tiers={tiers} />
+                <ProductCardPrice priceCents={product.price_cents} caseCents={product.case_price_cents} tiers={tiers} caseBreakSize={caseSize} />
               )
             )}
           </div>

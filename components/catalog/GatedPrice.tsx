@@ -37,7 +37,7 @@ export default function GatedPrice({
   tiers: PriceTier[]
   variant?: 'card' | 'detail'
   linkless?: boolean
-  /** Detail only: pieces per case when case-break pricing is on. */
+  /** Pieces per case when case-break pricing is on (lib/customer-pricing.ts caseBreakSize). */
   caseBreakSize?: number | null
 }) {
   const { audience, info } = useGatedPrice(productId)
@@ -53,6 +53,6 @@ export default function GatedPrice({
   return variant === 'detail' ? (
     <ProductDetailPrice priceCents={info.price_cents} caseCents={info.case_price_cents} volumeTiers={info.volume_tiers} tiers={tiers} caseBreakSize={caseBreakSize} />
   ) : (
-    <ProductCardPrice priceCents={info.price_cents} caseCents={info.case_price_cents} tiers={tiers} />
+    <ProductCardPrice priceCents={info.price_cents} caseCents={info.case_price_cents} tiers={tiers} caseBreakSize={caseBreakSize} />
   )
 }
