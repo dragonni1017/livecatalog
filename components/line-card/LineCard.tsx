@@ -7,6 +7,7 @@ import { resolveCategorySlug } from '@/lib/category-slugs'
 import { MAX_LINE_CARD_SKUS as MAX_SKUS, parseSkuList, splitPackSpec } from '@/lib/line-card'
 import { tierUnitPriceCents } from '@/lib/order-rules'
 import { loadPriceOptions, resolvePriceScope } from '@/lib/price-scope'
+import { caseOffer } from '@/lib/customer-pricing'
 import { qrProductUrl, qrPath } from '@/lib/qr'
 import { loadCollectionProductIds } from '@/lib/collections'
 
@@ -310,6 +311,8 @@ export default async function LineCard({
                 {g.items.map((p) => {
                   const { title: pTitle, spec } = splitPackSpec(p.name)
                   const img = resolveCdnImage(p.image_url ?? p.image_urls?.[0] ?? null, IMAGE_WIDTH)
+                  // A full case at the case price, for pricing that gets it.
+                  const offer = hidePrices ? null : caseOffer(p, priceScope, unitPrice(p))
                   return (
                     <div key={p.id} className="flex break-inside-avoid flex-col rounded-md border border-gray-200 p-2">
                       <div className="mb-2 flex aspect-square items-center justify-center overflow-hidden bg-white">
@@ -324,6 +327,9 @@ export default async function LineCard({
                       </div>
                       <p className="line-clamp-2 text-xs font-semibold leading-snug">{pTitle}</p>
                       {spec && <p className="mt-0.5 text-[10px] leading-snug text-gray-500">{spec}</p>}
+                      {offer && (
+                        <p className="mt-0.5 text-[10px] font-semibold leading-snug">Case of {offer.size}: {formatPrice(offer.caseCents)}/pc</p>
+                      )}
                       <div className="mt-auto flex items-end justify-between gap-2 pt-1">
                         <div className={showQr ? 'flex flex-col' : 'contents'}>
                           <span className="font-mono text-[10px] text-gray-500">{p.sku}</span>

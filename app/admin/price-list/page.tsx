@@ -3,6 +3,7 @@ import { getAdminClient, supabase } from '@/lib/supabase'
 import PrintButton from '@/components/admin/PrintButton'
 import { tierUnitPriceCents } from '@/lib/order-rules'
 import { loadPriceOptions, resolvePriceScope } from '@/lib/price-scope'
+import { caseOffer } from '@/lib/customer-pricing'
 import type { Category, Product } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
@@ -127,13 +128,23 @@ export default async function PriceListPage({ searchParams }: PriceListPageProps
           </h2>
           <table className="w-full border-collapse text-sm">
             <tbody>
-              {groups.get(name)!.map((p) => (
-                <tr key={p.id} className="border-b border-gray-100">
-                  <td className="py-1.5 pr-3 font-mono text-xs text-gray-500 align-top whitespace-nowrap">{p.sku}</td>
-                  <td className="py-1.5 pr-3">{p.name}</td>
-                  <td className="py-1.5 text-right font-semibold whitespace-nowrap">{formatPrice(tierUnitPriceCents(p.price_cents, p.case_price_cents, priceScope))}</td>
-                </tr>
-              ))}
+              {groups.get(name)!.map((p) => {
+                const piece = tierUnitPriceCents(p.price_cents, p.case_price_cents, priceScope)
+                // A full case at the case price, for pricing that gets it.
+                const offer = caseOffer(p, priceScope, piece)
+                return (
+                  <tr key={p.id} className="border-b border-gray-100">
+                    <td className="py-1.5 pr-3 font-mono text-xs text-gray-500 align-top whitespace-nowrap">{p.sku}</td>
+                    <td className="py-1.5 pr-3">{p.name}</td>
+                    <td className="py-1.5 text-right font-semibold whitespace-nowrap align-top">
+                      {formatPrice(piece)}
+                      {offer && (
+                        <span className="block text-xs font-normal text-gray-600">Case of {offer.size}: {formatPrice(offer.caseCents)}/pc</span>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </section>

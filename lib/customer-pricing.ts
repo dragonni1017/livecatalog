@@ -1,6 +1,6 @@
 import type { getAdminClient } from '@/lib/supabase'
 import { unitSizes } from '@/lib/order-units'
-import { ORDER_WHOLESALE_MIN_CENTS, ORDER_WHOLESALE_TIER_CODE } from '@/lib/order-rules'
+import { caseBreakEligible, ORDER_WHOLESALE_MIN_CENTS, ORDER_WHOLESALE_TIER_CODE, type TierRule } from '@/lib/order-rules'
 import type { OrderWholesale } from '@/lib/promotions'
 
 // A customer's pricing, decided ONE way everywhere it's shown or charged:
@@ -48,6 +48,21 @@ export interface CustomerPricing {
 export function caseBreakSize(productName: string | null | undefined): number | null {
   if (process.env.CASE_BREAK_PRICING !== '1') return null
   return unitSizes(productName).case
+}
+
+/**
+ * "Case of 12: $6.00/pc" for a printed price (line card, price list): the
+ * case size and case price when this pricing gets the case break and a full
+ * case is cheaper than `pieceCents`; else null. Same rule as the cart.
+ */
+export function caseOffer(
+  product: { name: string; case_price_cents?: number | null },
+  rule: TierRule,
+  pieceCents: number,
+): { size: number; caseCents: number } | null {
+  const size = caseBreakEligible(rule) ? caseBreakSize(product.name) : null
+  const caseCents = Number(product.case_price_cents)
+  return size && caseCents > 0 && caseCents < pieceCents ? { size, caseCents } : null
 }
 
 /**
