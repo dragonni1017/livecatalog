@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planBinAssignment, repadBinCode, rowsFromSheet } from '../lib/pick-bins'
+import { binCodeKey, planBinAssignment, rowsFromSheet } from '../lib/pick-bins'
 
 // Product pick bins from the warehouse's SKU-to-bin sheet (lib/pick-bins.ts).
 
@@ -15,11 +15,14 @@ const PRODUCTS = [
   { id: 'p4', sku: 'F111111', pick_bin_id: null },
 ]
 
-describe('repadBinCode', () => {
-  it('restores leading zeros on aisle-rack-level codes, leaves others as typed', () => {
-    expect(repadBinCode('708-9-1')).toBe('0708-09-1')
-    expect(repadBinCode(' 1314-08-1 ')).toBe('1314-08-1')
-    expect(repadBinCode('dock a')).toBe('DOCK A')
+describe('binCodeKey', () => {
+  it('ignores leading zeros in number parts, for both live code shapes', () => {
+    // 461 live bins look like "03-02-2", 55 like "0708-09-1" (2026-12-15).
+    expect(binCodeKey('03-02-2')).toBe(binCodeKey('3-2-2'))
+    expect(binCodeKey('0708-09-1')).toBe(binCodeKey('708-9-1'))
+    expect(binCodeKey(' 1314-08-1 ')).toBe('1314-8-1')
+    expect(binCodeKey('03-02-2')).not.toBe(binCodeKey('03-02-3'))
+    expect(binCodeKey('receiving_area')).toBe('RECEIVING_AREA')
   })
 })
 
@@ -58,6 +61,18 @@ describe('planBinAssignment', () => {
 
   it('the same SKU twice with the same bin is fine', () => {
     expect(planBinAssignment([{ sku: 'F287853', bin: '1314-08-1' }, { sku: 'F287853', bin: '1314-08-1' }], PRODUCTS, BINS).changes).toHaveLength(1)
+  })
+
+  it('the common 2-digit-aisle codes ("03-02-2") match without their zeros, and "1-1-2" = "01-01-2" is not a conflict', () => {
+    const bins = [...BINS, { id: 'b4', code: '03-02-2', status: 'ACTIVE' }, { id: 'b5', code: '01-01-2', status: 'ACTIVE' }]
+    const plan = planBinAssignment(
+      [{ sku: 'F287853', bin: '3-2-2' }, { sku: 'F111111', bin: '1-1-2' }, { sku: 'F111111', bin: '01-01-2' }],
+      PRODUCTS,
+      bins,
+    )
+    expect(plan.changes.map((c) => `${c.sku}->${c.to}`)).toEqual(['F287853->03-02-2', 'F111111->01-01-2'])
+    expect(plan.conflicts).toEqual([])
+    expect(plan.repadded).toBe(2)
   })
 })
 

@@ -56,7 +56,7 @@ export default function BinAssignUpload() {
     setFileName(file.name)
     try {
       const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' })
-      // raw: false keeps codes as shown ("0708-09-1"), not as numbers.
+      // raw: false keeps codes as shown ("03-02-2"), not as numbers.
       const records = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { raw: false, defval: '' })
       const parsed = rowsFromSheet(records)
       if ('error' in parsed) {
