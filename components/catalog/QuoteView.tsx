@@ -71,7 +71,7 @@ export default function QuoteView({ token, q }: { token: string; q: QuoteViewDat
                 <td className="px-3 py-3 text-right text-gray-700">
                   {unitLabel(l.qty, l.unit, l.unit_size) ?? l.qty}
                 </td>
-                <td className="px-3 py-3 text-right text-gray-700">{formatPrice(l.unit_price_cents)}</td>
+                <td className="px-3 py-3 text-right text-gray-700">{l.price_label ?? formatPrice(l.unit_price_cents)}</td>
                 <td className="px-4 py-3 text-right font-medium text-gray-900">{formatPrice(l.line_total_cents)}</td>
               </tr>
             ))}

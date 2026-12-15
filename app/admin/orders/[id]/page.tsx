@@ -18,6 +18,7 @@ import type { OrderItemRecord, OrderRequest } from '@/lib/types'
 import { certStatusClasses, certStatusLabel, type ResaleCertificate } from '@/lib/resale-certificates'
 import { orderTaxLine } from '@/lib/sales-tax'
 import { unitLabel } from '@/lib/order-units'
+import { loadCasePrices, paidPrice } from '@/lib/order-line-price'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,6 +61,9 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
     .eq('order_id', id)
     .order('sku')
   const items = (itemData ?? []) as OrderItemRecord[]
+  // What each line actually cost per piece (tier / case / $300 pricing only
+  // change the line total), split into cases + extras like QuickBooks gets.
+  const casePrices = await loadCasePrices(db, items.map((it) => it.sku))
 
   type CustomerProfile = {
     id: string
@@ -374,7 +378,7 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
                 <tr key={it.id}>
                   <td className="px-5 py-3 font-mono text-xs text-gray-600">{it.sku}</td>
                   <td className="px-3 py-3 text-gray-800">{it.name}</td>
-                  <td className="px-3 py-3 text-right text-gray-600">{formatPrice(it.unit_price_cents)}</td>
+                  <td className="px-3 py-3 text-right text-gray-600">{paidPrice(it, casePrices.get(it.sku)).label}</td>
                   <td className="px-3 py-3 text-right text-gray-600">
                     {unitLabel(it.qty, it.order_unit, it.unit_size) ?? it.qty}
                     {(it.backorder_qty ?? 0) > 0 && (

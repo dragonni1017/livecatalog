@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase'
 import type { OrderItemRecord, OrderRequest } from '@/lib/types'
 import { orderTaxLine, TAX_ESTIMATE_NOTE } from '@/lib/sales-tax'
 import { formatQty } from '@/lib/order-units'
+import { loadCasePrices, paidPrice } from '@/lib/order-line-price'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,6 +35,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .order('sku')
     const items = (itemData ?? []) as OrderItemRecord[]
     const taxLine = orderTaxLine(order)
+    // The price actually paid per piece (lib/order-line-price.ts), not the
+    // catalog price stored with the line. A case-break line is two rows, the
+    // full cases at the case price and the extras, as QuickBooks gets it.
+    const casePrices = await loadCasePrices(db, items.map((it) => it.sku))
+    const itemRows = items.flatMap((it) => {
+      const paid = paidPrice(it, casePrices.get(it.sku))
+      const orderedAs = formatQty(it.qty, it.order_unit, it.unit_size)
+      if (paid.parts.length === 1) return [[it.sku, it.name, dollars(paid.unitCents), it.qty, dollars(it.line_total_cents), orderedAs]]
+      return paid.parts.map((p, i) => [
+        it.sku,
+        `${it.name} (${p.isCase ? 'case price' : 'extras'})`,
+        dollars(p.rateCents),
+        p.qty,
+        dollars(p.qty * p.rateCents),
+        i === 0 ? orderedAs : '',
+      ])
+    })
 
     // Build the sheet as an array of rows (arrays). Header block, then a blank
     // row, then the line-item table with a subtotal.
@@ -54,7 +72,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       [],
       // Qty stays pieces (what QuickBooks gets); "Ordered as" shows packs/cases.
       ['SKU', 'Item', 'Unit Price', 'Qty', 'Line Total', 'Ordered as'],
-      ...items.map((it) => [it.sku, it.name, dollars(it.unit_price_cents), it.qty, dollars(it.line_total_cents), formatQty(it.qty, it.order_unit, it.unit_size)]),
+      ...itemRows,
       [],
       ['', '', '', 'Subtotal', dollars(order.subtotal_cents)],
       ...(taxLine

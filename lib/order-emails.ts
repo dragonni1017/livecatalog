@@ -5,6 +5,7 @@ import type { CheckoutContact } from '@/lib/types'
 import { orderUrl } from '@/lib/order-access'
 import { TAX_ESTIMATE_NOTE, taxTextLines, type OrderTaxFields } from '@/lib/sales-tax'
 import { unitLabel } from '@/lib/order-units'
+import { paidPrice, paidPriceText } from '@/lib/order-line-price'
 import { shipmentLine, type Shipment } from '@/lib/shipments'
 
 // "Estimated sales tax ...: $x\nEstimated total: $y\n" under the subtotal, or
@@ -37,6 +38,8 @@ type LineItem = {
   unit_price_cents: number
   qty: number
   line_total_cents: number
+  /** products.case_price_cents at order time, to show a case-break line as cases + extras. */
+  case_price_cents?: number | null
   backorder_qty?: number
   order_unit?: 'pc' | 'pack' | 'case' | null
   unit_size?: number | null
@@ -44,6 +47,9 @@ type LineItem = {
 
 // "2 cases (240 pcs)" for a pack/case line, else the bare piece count as before.
 const qtyText = (li: LineItem) => unitLabel(li.qty, li.order_unit, li.unit_size) ?? String(li.qty)
+
+// What was actually paid (lib/order-line-price.ts), not the catalog price.
+const paidText = (li: LineItem) => paidPriceText(paidPrice(li, li.case_price_cents))
 
 const backorderNote = (li: LineItem) => (li.backorder_qty ? ` (${li.backorder_qty} on backorder)` : '')
 
@@ -81,7 +87,7 @@ export async function notifyReps(args: {
   const cc = buildRepCcList(contact)
 
   const itemLines = lineItems
-    .map((li) => `  ${qtyText(li)} × ${li.sku} — ${li.name} @ ${formatPriceCents(li.unit_price_cents)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`)
+    .map((li) => `  ${qtyText(li)} × ${li.sku} — ${li.name}${paidText(li)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`)
     .join('\n')
 
   const text =
@@ -272,7 +278,7 @@ export async function notifyCustomer(args: {
     .map((li) =>
       hidePrices
         ? `  ${qtyText(li)} × ${li.name} (${li.sku})${backorderNote(li)}`
-        : `  ${qtyText(li)} × ${li.name} (${li.sku}) @ ${formatPriceCents(li.unit_price_cents)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`,
+        : `  ${qtyText(li)} × ${li.name} (${li.sku})${paidText(li)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`,
     )
     .join('\n')
   const totals = hidePrices

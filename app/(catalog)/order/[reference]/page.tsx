@@ -22,6 +22,7 @@ import { canAccessOrder } from '@/lib/order-access'
 import { getPriceAudience } from '@/lib/price-access'
 import { orderTaxLine, TAX_ESTIMATE_NOTE } from '@/lib/sales-tax'
 import { unitLabel } from '@/lib/order-units'
+import { paidPrice } from '@/lib/order-line-price'
 
 interface PageProps {
   params: Promise<{ reference: string }>
@@ -135,10 +136,18 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
 
   const productIds = lineItems.map((i) => i.product_id).filter(Boolean) as string[]
   const { data: productRows } = productIds.length
-    ? await db.from('products').select('id, image_url').in('id', productIds)
+    ? await db.from('products').select('id, image_url, case_price_cents').in('id', productIds)
     : { data: [] }
   const imageById: Record<string, string | null> = {}
-  for (const p of productRows ?? []) imageById[p.id] = p.image_url
+  const caseById: Record<string, number | null> = {}
+  for (const p of productRows ?? []) {
+    imageById[p.id] = p.image_url
+    caseById[p.id] = p.case_price_cents ?? null
+  }
+  // What each line actually cost per piece (lib/order-line-price.ts), not the
+  // catalog price stored with it.
+  const paidLabel = (item: { product_id: string | null; name: string; qty: number; line_total_cents: number }) =>
+    paidPrice(item, item.product_id ? caseById[item.product_id] : null).label
 
   // Return requests (migration 0091). If the table isn't there yet, the
   // section just doesn't show.
@@ -336,7 +345,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
                 <td className="px-4 py-3 font-mono text-gray-500 hidden sm:table-cell">{item.sku}</td>
                 {showPrices && (
                   <td className="px-4 py-3 text-right text-gray-700">
-                    {formatPrice(item.unit_price_cents)}
+                    {paidLabel(item)}
                   </td>
                 )}
                 <td className="px-4 py-3 text-right text-gray-700">{unitLabel(item.qty, item.order_unit, item.unit_size) ?? item.qty}</td>
