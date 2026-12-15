@@ -286,6 +286,7 @@ export async function POST(request: NextRequest) {
           ? `${tierLabel(appliedTierCode)} tier pricing applied`
           : undefined,
         tax: taxColumns(tax),
+        buyerSawPrices: buyerSeesPrices,
       }),
       notifyCustomer({ referenceCode, accessToken, contact: mailContact, lineItems, subtotalCents, tax: taxColumns(tax), hidePrices: !buyerSeesPrices }),
       // Owner for follow-up (docs/ORDER-FOLLOW-UP-PLAN.md part 2). Catches its own errors.

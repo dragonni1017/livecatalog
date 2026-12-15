@@ -58,6 +58,13 @@ export async function notifyReps(args: {
   pricingNote?: string
   /** Estimated sales tax snapshot (lib/sales-tax.ts taxColumns). */
   tax?: OrderTaxFields
+  /**
+   * False when the buyer may not see prices (migration 0093): they checked
+   * out without any. Reps still get the prices, but the subject has no total
+   * and replies go to sales, not the customer, so a rep's reply (which quotes
+   * this email) can't show the customer prices they were never shown.
+   */
+  buyerSawPrices?: boolean
 }): Promise<void> {
   const to = process.env.SALES_ALERT_TO
   if (!isSmtpConfigured() || !to) {
@@ -65,9 +72,11 @@ export async function notifyReps(args: {
     return
   }
 
-  const { referenceCode, contact, lineItems, subtotalCents, outOfStock, discountPct, pricingNote, tax } = args
+  const { referenceCode, contact, lineItems, subtotalCents, outOfStock, discountPct, pricingNote, tax, buyerSawPrices = true } = args
   const who = contact.company?.trim() || contact.name.trim()
-  const subject = `New order request ${referenceCode} — ${who} (${formatPriceCents(subtotalCents)})`
+  const subject = buyerSawPrices
+    ? `New order request ${referenceCode} — ${who} (${formatPriceCents(subtotalCents)})`
+    : `New order request ${referenceCode} — ${who} (customer saw no prices)`
 
   const cc = buildRepCcList(contact)
 
@@ -77,6 +86,10 @@ export async function notifyReps(args: {
 
   const text =
     `New order request: ${referenceCode}\n\n` +
+    (buyerSawPrices
+      ? ''
+      : `⚠️ This customer checked out WITHOUT seeing prices. Don't reply to or forward this email to them: ` +
+        `it shows prices. Write to ${contact.email.trim()} in a new email.\n\n`) +
     `Customer\n` +
     `  Name:    ${contact.name.trim()}\n` +
     `  Email:   ${contact.email.trim()}\n` +
@@ -95,14 +108,17 @@ export async function notifyReps(args: {
     (outOfStock.length
       ? `⚠️ Backorders (over stock when ordered; confirm timing with the customer):\n${outOfStock.map((s) => `  ${s}`).join('\n')}\n\n`
       : '') +
-    `Reply to this email to reach the customer directly.\n`
+    (buyerSawPrices
+      ? `Reply to this email to reach the customer directly.\n`
+      : `Replies to this email go to sales, not the customer.\n`)
 
   await sendMail({
     kind: 'order_reps',
     to,
     subject,
     text,
-    replyTo: contact.email.trim(),
+    // Unset = replies go to the From address (sales), never the customer.
+    replyTo: buyerSawPrices ? contact.email.trim() : undefined,
     from: process.env.SALES_ALERT_FROM || undefined,
     cc,
   })
