@@ -876,6 +876,11 @@ try {
         check('2 cases: both at the case price', await page.getByText(money(2 * size * cb.caseCents), { exact: true }).count() >= 1 && await page.getByText('2 cases at the case price').count() === 1)
         check('Wholesale: no "add more for wholesale" nudge', await page.getByText('to get wholesale pricing on everything').count() === 0)
         await scan(page, 'cart with a case break')
+        // The printed rep line card: "Case of 12" under a Wholesale price, not under catalog prices.
+        await page.goto(HOST + `/rep/line-card?skus=${encodeURIComponent(pick.sku)}&price=tier:wholesale`, { waitUntil: 'load' }); await settle(page, 2000)
+        check(`line card (Wholesale): "Case of ${size}: ${money(cb.caseCents)}/pc"`, await page.getByText(`Case of ${size}: ${money(cb.caseCents)}/pc`).count() === 1, (await page.locator('main').innerText()).slice(0, 300))
+        await page.goto(HOST + `/rep/line-card?skus=${encodeURIComponent(pick.sku)}`, { waitUntil: 'load' }); await settle(page, 2000)
+        check('line card (catalog prices): no case line', await page.getByText(/Case of \d+:/).count() === 0)
         check('no page errors (case break)', errors.length === 0, errors.join(' | '))
         await ctx.close()
       }

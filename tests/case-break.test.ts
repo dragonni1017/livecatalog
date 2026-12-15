@@ -158,3 +158,26 @@ describe('POST /api/orders with the case break', () => {
     expect(charged()).toBe(40 * 100)
   })
 })
+
+describe('caseOffer (line card, price list)', () => {
+  afterEach(() => vi.unstubAllEnvs())
+  const BOW = { name: 'Bow - 1/pk 12bx/cs', case_price_cents: 600 }
+  const WHOLESALE = { discountPct: 50, caseMultiplier: 1.2 }
+
+  it('Wholesale: "Case of 12" at $6.00 when cheaper than the $7.20 piece price', async () => {
+    vi.stubEnv('CASE_BREAK_PRICING', '1')
+    const { caseOffer } = await import('../lib/customer-pricing')
+    expect(caseOffer(BOW, WHOLESALE, 720)).toEqual({ size: 12, caseCents: 600 })
+  })
+
+  it('nothing for catalog/retail pricing, no case price, no pack spec, a cheaper piece price, or the switch off', async () => {
+    const { caseOffer } = await import('../lib/customer-pricing')
+    vi.stubEnv('CASE_BREAK_PRICING', '1')
+    expect(caseOffer(BOW, { discountPct: 0, caseMultiplier: null }, 1200)).toBeNull()
+    expect(caseOffer({ ...BOW, case_price_cents: null }, WHOLESALE, 720)).toBeNull()
+    expect(caseOffer({ name: 'Bow', case_price_cents: 600 }, WHOLESALE, 720)).toBeNull()
+    expect(caseOffer(BOW, WHOLESALE, 600)).toBeNull()
+    vi.stubEnv('CASE_BREAK_PRICING', '')
+    expect(caseOffer(BOW, WHOLESALE, 720)).toBeNull()
+  })
+})
