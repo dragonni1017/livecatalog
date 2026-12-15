@@ -8,6 +8,7 @@ import { unitSizes } from '@/lib/order-units'
 import { meaningfulDescription } from '@/lib/product-description'
 import { getDisplaySettings } from '@/lib/display-settings'
 import { getActivePriceTiers } from '@/lib/rep-tier'
+import { caseBreakSize } from '@/lib/customer-pricing'
 import { orderOptions, parseIdsParam } from '@/lib/compare'
 import StockBadge from '@/components/catalog/StockBadge'
 import AddToCartButton from '@/components/catalog/AddToCartButton'
@@ -56,7 +57,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       ? [{
           label: 'Price',
           render: (p: Product) =>
-            gated ? <GatedPrice productId={p.id} tiers={tiers} /> : <ProductCardPrice priceCents={p.price_cents} caseCents={p.case_price_cents} tiers={tiers} />,
+            gated
+              ? <GatedPrice productId={p.id} tiers={tiers} caseBreakSize={caseBreakSize(p.name)} />
+              : <ProductCardPrice priceCents={p.price_cents} caseCents={p.case_price_cents} tiers={tiers} caseBreakSize={caseBreakSize(p.name)} />,
         }]
       : []),
     ...(settings.show_pack_info_detail

@@ -87,3 +87,34 @@ describe('GatedPrice', () => {
     await settle() // let the batched request finish against the stub before the test ends
   })
 })
+
+describe('the case price on a product card', () => {
+  const TIERS = [{ code: 'wholesale', label: 'Wholesale', discount_percent: 50, case_multiplier: 1.2 }]
+  const card = async (tierCookie: string | null, caseBreakSize: number | null) => {
+    document.cookie = 'sb-test-auth-token=base64-x; path=/'
+    document.cookie = tierCookie ? `rep_tier=${tierCookie}; path=/` : 'rep_tier=; max-age=0; path=/'
+    // Retail $12.00, case $6.00 -> Wholesale $7.20.
+    answer = { audience: 'priced', prices: { p1: { price_cents: 1200, case_price_cents: 600, volume_tiers: null } } }
+    const GatedPrice = await freshModule()
+    const { container } = await render(GatedPrice, { productId: 'p1', tiers: TIERS, caseBreakSize })
+    await settle()
+    document.cookie = 'rep_tier=; max-age=0; path=/'
+    return container.textContent ?? ''
+  }
+
+  it('a Wholesale buyer: their price, then "Case of 12: $6.00/pc"', async () => {
+    const text = await card('wholesale', 12)
+    expect(text).toContain('$7.20')
+    expect(text).toContain('Case of 12: $6.00/pc')
+  })
+
+  it('a retail buyer (no tier): no case line, tiered only', async () => {
+    const text = await card(null, 12)
+    expect(text).toContain('$12.00')
+    expect(text).not.toContain('Case of')
+  })
+
+  it('no case line while case-break pricing is off on the server (no size)', async () => {
+    expect(await card('wholesale', null)).not.toContain('Case of')
+  })
+})
