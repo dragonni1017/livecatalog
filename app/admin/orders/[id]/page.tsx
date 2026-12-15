@@ -135,6 +135,12 @@ export default async function AdminOrderDetailPage({ params }: DetailPageProps) 
                 Excel
               </a>
               <Link
+                href={`/admin/orders/${order.id}/pick`}
+                className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+              >
+                Pick list ↗
+              </Link>
+              <Link
                 href={`/admin/orders/${order.id}/packing-slip`}
                 className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
               >
