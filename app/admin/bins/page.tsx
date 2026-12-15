@@ -107,6 +107,10 @@ export default async function AdminBinsPage() {
             How big each bin is, in <strong className="font-semibold text-gray-700">inches and pounds</strong> — the
             other half of working out how much stock fits where. Erply has the bins but no field for their size.
           </p>
+          <p className="mt-1 text-sm">
+            <Link href="/admin/bins/assign" className="text-red-600 underline hover:text-red-700">Assign products to bins</Link>
+            <span className="text-gray-500"> (each product&apos;s pick bin, from the warehouse&apos;s sheet)</span>
+          </p>
         </div>
 
         <div className="mb-6 flex flex-wrap gap-4 text-sm">
