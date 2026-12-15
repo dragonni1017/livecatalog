@@ -3,9 +3,11 @@
 Split out from `docs/ROADMAP.md` on 2026-07-02.
 Companion file: `docs/ROADMAP-COMPLETED.md` (everything already shipped).
 
-**Updated 2026-12-09.** No open code items in the backlog. 2 design items
-awaiting design input, 9 items blocked on a setting or an outside answer, 11
-items on your side, and the unscoped brainstorm ideas below. A full sweep of
+**Updated 2026-12-15.** No open code items in the backlog. 2 design items
+awaiting design input, 9 items blocked on a setting or an outside answer, 13
+items on your side, and the unscoped brainstorm ideas below. Quantity pricing
+(case price on full cases, Wholesale on $300+ orders) shipped 2026-12-14/15:
+see `docs/ROADMAP-COMPLETED.md`. A full sweep of
 every plan, handoff and `docs/memory/` node on 2026-12-09 folded their
 remaining open items in here, so this file is the one complete list. The dashboard's
 **Background jobs** panel (lib/job-health.ts) shows whether each scheduled
@@ -143,6 +145,17 @@ Future Brainstorm below.
 
 ## What Still Needs to Happen (your side)
 
+- [ ] **Fix the email sender** (found 2026-12-15): every email since
+      2026-12-04 (order confirmations, rep alerts, invites, returns) goes out
+      from the SMTP login mailbox, not sales@ly-usa.com: Titan refuses
+      `SALES_ALERT_FROM` ("not owned by user"). Either make sales@ an alias of
+      that mailbox in Titan, or set `TITAN_SMTP_USER` / `TITAN_SMTP_PASS` to
+      the sales@ mailbox in Vercel and redeploy. Then "Send test email" on
+      `/admin/emails` should show `sent`, not `sent_fallback`.
+- [ ] **Check the first real case-priced order in QuickBooks** (#446): when an
+      order with full cases plus extra pieces syncs, open its sales order and
+      confirm two lines ("3 cases of 12 @ $6.00/ea, case price" + "11 extra @
+      $7.20/ea") and the same total as the order.
 - [ ] **Match the QuickBooks Rep codes to rep logins** (0 of 43 matched on
       2026-12-08). Until then every rep's customer list, Gone quiet, Call
       next and calls are empty. Ask the reps to answer "Which QuickBooks Rep

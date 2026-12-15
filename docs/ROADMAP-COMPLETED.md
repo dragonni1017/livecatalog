@@ -3,7 +3,7 @@
 Split out from `docs/ROADMAP.md` on 2026-07-02. Everything below is shipped/done.
 Companion file: `docs/ROADMAP-OPEN.md` (everything not yet done).
 
-**120 items completed** (113 shipped-feature bullets + 7 checked-off backlog/design items).
+**133 items completed** (125 shipped-feature bullets + 8 checked-off backlog/design items; ✅ lines counted 2026-12-15, the prose sections such as Reps and their customers aren't itemized).
 
 ---
 
@@ -363,6 +363,35 @@ on all 518 bins — so bin sizes have nowhere to live in Erply.
   the 3 biggest risers and drops (90 days vs the 90 before), linked. "Sales,
   30 days" column on Rep activity. Says it's as of the last weekly pull and
   counts by current rep (QuickBooks keeps no rep per invoice).
+
+### Quantity pricing and order fixes (2026-12-14 → 2026-12-15)
+
+Tiered customers only; live since 2026-12-14 (the two Vercel switches
+`CASE_BREAK_PRICING` / `ORDER_WHOLESALE_PRICING`). Details:
+`docs/memory/project-case-break-pricing-20261214.md`.
+
+- ✅ **Case price on full cases** (#443): each full case at the case price,
+  leftover pieces at the buyer's piece price until another full case (36 to a
+  case at $30, $1 a piece: 35 = $35, 36 = $30, 40 = $34). Cart, order charge
+  and rep quote links; "Add 1 more for the case price" in the cart; "Buy a
+  full case of 12: …" on the product page.
+- ✅ **Wholesale on $300+ orders** (#443): an order of $300 or more at the
+  buyer's own prices gets the Wholesale price on every line where it's
+  cheaper; "Add $X more to get wholesale pricing on everything" under it.
+- ✅ **Case price on product cards and the compare page** (#449): "Case of 12:
+  $6.00/pc" under the price.
+- ✅ **Case price on the rep line card and the price list** (#450).
+- ✅ **QuickBooks gets case lines exactly** (#446, test #447): a case + extras
+  line goes to the sales order as two lines (cases at the case price, extras
+  at their price), so the total matches the quote to the cent.
+- ✅ **The price actually paid, everywhere** (#448): emails, order status page,
+  admin order page / print / Excel / CSV, quotes and new returns show the
+  paid per-piece price (cases + extras for a case line), not the stored
+  retail price; returns are valued at it.
+- ✅ **Reps' order alert can't reply prices to a buyer who saw none** (#445):
+  no total in the subject, a warning, replies go to sales.
+- ✅ **No more midnight bounce emails** (#442): the abandoned-cart reminder
+  skips test addresses and the browser e2e cleans up its test carts.
 
 ## Backlog items completed
 
