@@ -1,7 +1,7 @@
 // Warehouse pick list for one order (/admin/orders/<id>/pick): each line with
 // its pick bin (migration 0118, lib/pick-bins.ts), in walking order. Bin codes
-// are zero-padded aisle-rack-level ("0708-09-1"), so sorting the codes as
-// text walks aisle, then rack, then level. Lines with no bin come last.
+// are zero-padded aisle-rack-level ("03-02-2"; also "0708-09-1"), so sorting
+// the codes as text walks aisle, then rack, then level. Lines with no bin come last.
 
 import { unitSizes } from './order-units'
 

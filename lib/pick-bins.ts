@@ -36,7 +36,7 @@ export interface BinPlan {
   conflicts: { sku: string; bins: string[] }[]
   /** Rows with no SKU or no bin, skipped. */
   blank: number
-  /** Matched after restoring leading zeros Excel dropped ("708-9-1" -> "0708-09-1"). */
+  /** Matched only by ignoring leading zeros (the sheet had "1-1-2" for "01-01-2"). */
   repadded: number
 }
 
@@ -45,14 +45,17 @@ export const MAX_BIN_ROWS = 10000
 const key = (s: string) => s.trim().toUpperCase()
 
 /**
- * The warehouse codes are aisle-rack-level, "0708-09-1". A spreadsheet that
- * read them as numbers-with-dashes can lose the leading zeros ("708-9-1");
- * this pads them back so they still match. Codes of any other shape are
- * returned as typed.
+ * A bin code compared without leading zeros in its number parts: the live
+ * codes are "03-02-2" (461 bins) and "0708-09-1" (55), and a spreadsheet
+ * that read them as numbers can drop the zeros ("3-2-2", "708-9-1"). No two
+ * of the 518 bins clash this way (checked 2026-12-15). Named areas
+ * ("receiving_area") just compare case-insensitively.
  */
-export function repadBinCode(code: string): string {
-  const m = key(code).match(/^(\d{1,4})-(\d{1,2})-(\d{1,2})$/)
-  return m ? `${m[1].padStart(4, '0')}-${m[2].padStart(2, '0')}-${m[3]}` : key(code)
+export function binCodeKey(code: string): string {
+  return key(code)
+    .split('-')
+    .map((p) => (/^\d+$/.test(p) ? String(Number(p)) : p))
+    .join('-')
 }
 
 export function planBinAssignment(
@@ -61,11 +64,12 @@ export function planBinAssignment(
   bins: BinRef[],
 ): BinPlan {
   const bySku = new Map(products.map((p) => [key(p.sku), p]))
-  const byCode = new Map(bins.map((b) => [key(b.code), b]))
+  const byCode = new Map(bins.map((b) => [binCodeKey(b.code), b]))
   const codeById = new Map(bins.map((b) => [b.id, b.code]))
 
-  // One wanted bin per SKU; a SKU listed with two different bins is a conflict.
-  const wanted = new Map<string, Set<string>>()
+  // One wanted bin per SKU (by binCodeKey, so "1-1-2" and "01-01-2" are the
+  // same bin); a SKU listed with two different bins is a conflict.
+  const wanted = new Map<string, Map<string, string>>()
   let blank = 0
   for (const r of rows) {
     const sku = key(String(r.sku ?? ''))
@@ -74,8 +78,9 @@ export function planBinAssignment(
       blank++
       continue
     }
-    if (!wanted.has(sku)) wanted.set(sku, new Set())
-    wanted.get(sku)!.add(bin)
+    if (!wanted.has(sku)) wanted.set(sku, new Map())
+    const forSku = wanted.get(sku)!
+    if (!forSku.has(binCodeKey(bin))) forSku.set(binCodeKey(bin), bin)
   }
 
   const plan: BinPlan = { changes: [], unchanged: 0, unknownSkus: [], unknownBins: [], archivedBins: [], conflicts: [], blank, repadded: 0 }
@@ -86,15 +91,12 @@ export function planBinAssignment(
       continue
     }
     if (set.size > 1) {
-      plan.conflicts.push({ sku: product.sku, bins: [...set] })
+      plan.conflicts.push({ sku: product.sku, bins: [...set.values()] })
       continue
     }
-    const typed = [...set][0]
-    let bin = byCode.get(typed)
-    if (!bin) {
-      bin = byCode.get(repadBinCode(typed))
-      if (bin) plan.repadded++
-    }
+    const [[norm, typed]] = [...set]
+    const bin = byCode.get(norm)
+    if (bin && key(bin.code) !== typed) plan.repadded++
     if (!bin) {
       plan.unknownBins.push({ sku: product.sku, bin: typed })
       continue
