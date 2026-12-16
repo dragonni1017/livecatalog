@@ -19,7 +19,16 @@ export interface CatalogState {
   page?: number
 }
 
-const DEFAULT_SORT = 'sku'
+/**
+ * The order a view starts in when no ?sort= is given: the plain home page
+ * (no search, category or department) shows the newest arrivals first
+ * (owner's choice, 2026-12-16); searches, categories and departments stay
+ * SKU A-Z, the order buyers look codes up in. Filters, page size and page
+ * number don't change it.
+ */
+export function defaultSort(s: Pick<CatalogState, 'q' | 'category' | 'dept'>): string {
+  return s.q?.trim() || s.category || s.dept ? 'sku' : 'newest'
+}
 const DEFAULT_PER = 20
 
 /** "/?q=...&category=..." with defaults left out; "/" when nothing is set. */
@@ -28,7 +37,7 @@ export function catalogHref(s: CatalogState): string {
   if (s.q) p.set('q', s.q)
   if (s.category) p.set('category', s.category)
   else if (s.dept) p.set('dept', s.dept)
-  if (s.sort && s.sort !== DEFAULT_SORT) p.set('sort', s.sort)
+  if (s.sort && s.sort !== defaultSort(s)) p.set('sort', s.sort)
   if (s.inStock) p.set('instock', '1')
   if (s.soldBy) p.set('soldby', s.soldBy)
   if (s.caseSize) p.set('case', s.caseSize)

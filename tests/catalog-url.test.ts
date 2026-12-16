@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { catalogHref, filterChips } from '@/lib/catalog-url'
+import { catalogHref, defaultSort, filterChips } from '@/lib/catalog-url'
 import { departmentBySlug, departmentSlug, DEPARTMENTS } from '@/lib/category-groups'
 
 describe('catalogHref', () => {
   it('leaves defaults out and keeps everything else', () => {
     expect(catalogHref({})).toBe('/')
-    expect(catalogHref({ sort: 'sku', per: 20, page: 1 })).toBe('/')
+    expect(catalogHref({ sort: 'newest', per: 20, page: 1 })).toBe('/')
+    expect(catalogHref({ category: 'papers', sort: 'sku' })).toBe('/?category=papers')
     expect(catalogHref({ q: 'bear', dept: 'toys', sort: 'price_asc', inStock: true, per: 50, page: 3 })).toBe('/?q=bear&dept=toys&sort=price_asc&instock=1&per=50&page=3')
+  })
+  it('home starts Newest, so a chosen SKU order is kept there; searches/categories start SKU', () => {
+    expect(catalogHref({ sort: 'sku' })).toBe('/?sort=sku')
+    expect(catalogHref({ q: 'bear', sort: 'newest' })).toBe('/?q=bear&sort=newest')
+    expect(catalogHref({ dept: 'toys', sort: 'sku', page: 2 })).toBe('/?dept=toys&page=2')
+    expect(catalogHref({ inStock: true, sort: 'newest', page: 2 })).toBe('/?instock=1&page=2')
   })
   it('lets a category win over a department', () => {
     expect(catalogHref({ category: 'papers', dept: 'florals-gifts' })).toBe('/?category=papers')
@@ -42,5 +49,15 @@ describe('department slugs', () => {
     for (const d of DEPARTMENTS) expect(departmentBySlug(departmentSlug(d.name))?.name).toBe(d.name)
     expect(departmentBySlug('nope')).toBeNull()
     expect(departmentBySlug(undefined)).toBeNull()
+  })
+})
+
+describe('defaultSort', () => {
+  it('Newest on the plain home page (filters and page included), SKU for search, category, department', () => {
+    expect(defaultSort({})).toBe('newest')
+    expect(defaultSort({ q: '   ' })).toBe('newest')
+    expect(defaultSort({ q: 'bear' })).toBe('sku')
+    expect(defaultSort({ category: 'papers' })).toBe('sku')
+    expect(defaultSort({ dept: 'toys' })).toBe('sku')
   })
 })

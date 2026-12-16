@@ -5,6 +5,8 @@ import { CASE_SIZES } from '@/lib/catalog-filters'
 
 interface Props {
   sort: string
+  /** This view's starting order (lib/catalog-url.ts defaultSort): left off the URL. */
+  defaultSort: string
   inStock: boolean
   perPage: number
   soldBy: string
@@ -28,7 +30,7 @@ const DEFAULT_PER_PAGE = 20
 // for the catalog. Writes the choice to the URL (?sort= / ?instock= /
 // ?soldby= / ?case=) and resets to page 1, mirroring SearchInput so the
 // server component can read it back and re-query.
-export default function CatalogControls({ sort, inStock, perPage, soldBy, caseSize, hidePriceSort = false }: Props) {
+export default function CatalogControls({ sort, defaultSort, inStock, perPage, soldBy, caseSize, hidePriceSort = false }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -92,7 +94,7 @@ export default function CatalogControls({ sort, inStock, perPage, soldBy, caseSi
         <select
           value={sort}
           onChange={(e) =>
-            update((p) => (e.target.value === 'sku' ? p.delete('sort') : p.set('sort', e.target.value)))
+            update((p) => (e.target.value === defaultSort ? p.delete('sort') : p.set('sort', e.target.value)))
           }
           className="rounded-md border border-gray-300 bg-white py-1.5 pl-2 pr-7 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
         >

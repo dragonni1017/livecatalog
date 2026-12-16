@@ -11,7 +11,7 @@ import { loadDepartmentPhotos } from '@/lib/department-tiles'
 import DepartmentTiles from '@/components/catalog/DepartmentTiles'
 import HomeHero from '@/components/catalog/HomeHero'
 import RecentlyViewed from '@/components/catalog/RecentlyViewed'
-import { catalogHref, filterChips, type CatalogState } from '@/lib/catalog-url'
+import { catalogHref, defaultSort, filterChips, type CatalogState } from '@/lib/catalog-url'
 import CatalogControls from '@/components/catalog/CatalogControls'
 import { Category, Product } from '@/lib/types'
 import { parseCaseSize, parseSoldBy } from '@/lib/catalog-filters'
@@ -75,7 +75,8 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const minPrice = !pricesGated && minPriceRaw !== undefined && Number.isFinite(parseFloat(minPriceRaw)) ? minPriceRaw : undefined
   const maxPrice = !pricesGated && maxPriceRaw !== undefined && Number.isFinite(parseFloat(maxPriceRaw)) ? maxPriceRaw : undefined
 
-  const sort = pricesGated && sortParam?.startsWith('price') ? 'sku' : (sortParam ?? 'sku')
+  const viewDefaultSort = defaultSort({ q, category, dept: deptParam })
+  const sort = pricesGated && sortParam?.startsWith('price') ? viewDefaultSort : (sortParam ?? viewDefaultSort)
   const inStock = instock === '1'
   const minCents = minPrice ? Math.round(parseFloat(minPrice) * 100) : null
   const maxCents = maxPrice ? Math.round(parseFloat(maxPrice) * 100) : null
@@ -308,7 +309,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           {q && <input type="hidden" name="q" value={q} />}
           {category && <input type="hidden" name="category" value={category} />}
           {department && !category && <input type="hidden" name="dept" value={departmentSlug(department.name)} />}
-          {sort !== 'sku' && <input type="hidden" name="sort" value={sort} />}
+          {sort !== viewDefaultSort && <input type="hidden" name="sort" value={sort} />}
           {inStock && <input type="hidden" name="instock" value="1" />}
           {soldBy && <input type="hidden" name="soldby" value={soldBy} />}
           {caseSize && <input type="hidden" name="case" value={caseSize.value} />}
@@ -367,7 +368,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               </Link>
             ))}
             {chips.length > 1 && (
-              <Link href={catalogHref({ sort, per: pageSize })} className="-my-2 py-2 text-xs text-gray-500 underline hover:text-gray-700">
+              <Link href={catalogHref({ sort: sortParam, per: pageSize })} className="-my-2 py-2 text-xs text-gray-500 underline hover:text-gray-700">
                 Clear all
               </Link>
             )}
@@ -416,7 +417,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               <div className="h-8 w-28 rounded-md bg-gray-200 animate-pulse" />
             </div>
           }>
-            <CatalogControls sort={sort} inStock={inStock} perPage={pageSize} soldBy={soldBy ?? ''} caseSize={caseSize?.value ?? ''} hidePriceSort={pricesGated} />
+            <CatalogControls sort={sort} defaultSort={viewDefaultSort} inStock={inStock} perPage={pageSize} soldBy={soldBy ?? ''} caseSize={caseSize?.value ?? ''} hidePriceSort={pricesGated} />
           </Suspense>
         </div>
 
