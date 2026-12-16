@@ -72,7 +72,8 @@ export default function CategoryNav({ categories, activeSlug, collections = [], 
     `flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
       active ? 'bg-red-50 text-red-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
     }`
-  const num = (n: number | null) => (n == null ? null : <span className="text-xs font-normal text-gray-500">{n}</span>)
+  // gray-600: gray-500 was 4.42:1 on the selected row's red-50 (axe color-contrast, 2026-12-16).
+  const num = (n: number | null) => (n == null ? null : <span className="text-xs font-normal text-gray-600">{n}</span>)
 
   return (
     <>

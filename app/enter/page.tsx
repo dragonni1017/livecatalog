@@ -52,7 +52,7 @@ export default async function EnterPage({ searchParams }: EnterPageProps) {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-gray-400">
+        <p className="mt-6 text-center text-xs text-gray-500">
           Need access? Contact your L &amp; Y USA rep.
         </p>
       </div>
