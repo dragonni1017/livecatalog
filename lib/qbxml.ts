@@ -26,6 +26,11 @@ import { XMLParser } from 'fast-xml-parser'
 const QBXML_VERSION = '13.0'
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' })
+// Every value as text: the default turns number-looking text into numbers,
+// which drops a barcode's leading zero ("012345678905" -> 12345678905; see
+// docs/BARCODE-LEADING-ZERO-FIX-HANDOFF.md). Used by the item pull, which
+// converts its numbers itself (Number(SalesPrice)).
+const textParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', parseTagValue: false })
 
 export function xmlEscape(s: string): string {
   return String(s)
@@ -292,8 +297,8 @@ function readStatus(rsNode: any): QbxmlStatus {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function firstRsNode(xml: string, rsTag: string): any {
-  const doc = parser.parse(xml)
+function firstRsNode(xml: string, rsTag: string, p: XMLParser = parser): any {
+  const doc = p.parse(xml)
   const node = doc?.QBXML?.QBXMLMsgsRs?.[rsTag]
   return Array.isArray(node) ? node[0] : node
 }
@@ -369,6 +374,8 @@ export interface QbItemDirectoryEntry {
   itemType?: string
   salesPrice?: number
   isActive?: boolean
+  /** The item's barcode in QuickBooks (BarCodeValue), as typed. */
+  barcode?: string
 }
 
 export interface ItemFullQueryResult {
@@ -408,7 +415,7 @@ export function skuFromItemFullName(fullName: string): string {
  * QuickBooks item type it happens to be.
  */
 export function parseItemFullQueryRs(xml: string): ItemFullQueryResult {
-  const rs = firstRsNode(xml, 'ItemQueryRs')
+  const rs = firstRsNode(xml, 'ItemQueryRs', textParser)
   const status = readStatus(rs)
   if (!status.ok) return { status, items: [] }
 
@@ -426,6 +433,10 @@ export function parseItemFullQueryRs(xml: string): ItemFullQueryResult {
       const desc = r.SalesDesc ?? sop?.Desc
       const priceRaw = r.SalesPrice ?? sop?.Price
       const price = priceRaw !== undefined && priceRaw !== null ? Number(priceRaw) : undefined
+      // BarCodeValue (qbXML 12.0+; we send 13.0): straight on the item, or in
+      // a BarCode aggregate. Kept as typed; digits are checked where it's used.
+      const barRaw = r.BarCodeValue ?? r.BarCode?.BarCodeValue
+      const barcode = barRaw !== undefined && barRaw !== null ? String(barRaw).trim() : ''
       items.push({
         listId: String(r.ListID),
         fullName: String(r.FullName),
@@ -434,6 +445,7 @@ export function parseItemFullQueryRs(xml: string): ItemFullQueryResult {
         itemType,
         salesPrice: Number.isFinite(price) ? price : undefined,
         isActive: r.IsActive === undefined ? undefined : String(r.IsActive) === 'true',
+        barcode: barcode || undefined,
       })
     }
   }

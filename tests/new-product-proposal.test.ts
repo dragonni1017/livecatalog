@@ -3,6 +3,31 @@ import { neighbourCategory, proposedName, proposeNewProduct } from '../lib/new-p
 
 const qb = (salesDesc: string, fullName = '') => ({ salesDesc, fullName, salesPrice: 1.5 })
 
+describe('proposeNewProduct: barcode sources', () => {
+  const withQbBarcode = (barcode: string | null) => ({ ...qb('Furry Food Notebook - 16/pk - 48/cs'), barcode })
+
+  it('typed or scanned first, then the container file, then QuickBooks', () => {
+    expect(proposeNewProduct({ sku: 'P1', qb: withQbBarcode('012345678905'), givenBarcode: '111111111111', shipmentLine: { barcode: '222222222222' } as never, neighbours: [] }).barcode).toBe('111111111111')
+    expect(proposeNewProduct({ sku: 'P1', qb: withQbBarcode('012345678905'), shipmentLine: { barcode: '222222222222' } as never, neighbours: [] }).barcode).toBe('222222222222')
+    const p = proposeNewProduct({ sku: 'P1', qb: withQbBarcode('012345678905'), neighbours: [] })
+    expect(p.barcode).toBe('012345678905') // leading zero kept
+    expect(p.notes).toContain('Barcode from QuickBooks.')
+  })
+
+  it("a QuickBooks value that isn't 8-14 digits isn't used, and says so", () => {
+    const p = proposeNewProduct({ sku: 'P1', qb: withQbBarcode('N/A'), neighbours: [] })
+    expect(p.barcode).toBeNull()
+    expect(p.notes.join(' ')).toContain('QuickBooks barcode "N/A" isn\'t 8-14 digits')
+    expect(proposeNewProduct({ sku: 'P1', qb: withQbBarcode('0123-4567-8905'), neighbours: [] }).barcode).toBe('012345678905')
+  })
+
+  it('no QuickBooks barcode: as before', () => {
+    const p = proposeNewProduct({ sku: 'P1', qb: withQbBarcode(null), neighbours: [] })
+    expect(p.barcode).toBeNull()
+    expect(p.notes).toContain('No barcode: scan or type one if the item has it.')
+  })
+})
+
 describe('proposeNewProduct', () => {
   it('takes a stated pack spec from QuickBooks', () => {
     const p = proposeNewProduct({ sku: 'P257284', qb: qb('Furry Food Notebook - 16/pk - 48/cs'), neighbours: [] })

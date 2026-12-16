@@ -17,6 +17,8 @@ export interface QbDirectoryRow {
   item_type: string | null
   sales_price: number | null
   is_active: boolean | null
+  /** QuickBooks BarCodeValue as typed (migration 0119); absent before it. */
+  barcode?: string | null
 }
 
 export interface SkuResolution {
@@ -52,6 +54,16 @@ export function parsePackSize(desc: string | null | undefined): number | null {
 const COLUMNS = 'sku, full_name, sales_desc, item_type, sales_price, is_active'
 
 /**
+ * Has migration 0119 (qb_item_directory.barcode) run? The item pull only
+ * writes the column once it exists: an upsert naming a missing column would
+ * fail the whole page of items.
+ */
+export async function itemDirectoryHasBarcode(db: Db): Promise<boolean> {
+  const { error } = await db.from('qb_item_directory').select('barcode').limit(1)
+  return !error
+}
+
+/**
  * Looks SKUs up case-insensitively via the `sku_norm` generated column
  * (migration 0051).
  *
@@ -68,11 +80,13 @@ export async function fetchQbItemsBySku(db: Db, skus: string[]): Promise<Map<str
     const key = String(row.sku).toUpperCase()
     bySku.set(key, [...(bySku.get(key) ?? []), row])
   }
+  // The barcode too, once migration 0119 has added it.
+  const cols = (await itemDirectoryHasBarcode(db)) ? `${COLUMNS}, barcode` : COLUMNS
 
   for (let i = 0; i < list.length; i += 200) {
     const { data, error } = await db
       .from('qb_item_directory')
-      .select(COLUMNS)
+      .select(cols)
       .in('sku_norm', list.slice(i, i + 200))
 
     if (error) {
@@ -82,24 +96,24 @@ export async function fetchQbItemsBySku(db: Db, skus: string[]): Promise<Map<str
       // is an indexing improvement, not a correctness requirement, and this
       // code shipped ahead of the migration. Any other error is real.
       if (error.code !== '42703') throw new Error(`QuickBooks item lookup failed: ${error.message}`)
-      return fetchByScan(db, wanted)
+      return fetchByScan(db, wanted, cols)
     }
-    for (const row of (data ?? []) as QbDirectoryRow[]) add(row)
+    for (const row of (data ?? []) as unknown as QbDirectoryRow[]) add(row)
   }
   return bySku
 }
 
 /** Paged full read, matched case-insensitively in memory. See above. */
-async function fetchByScan(db: Db, wanted: Set<string>): Promise<Map<string, QbDirectoryRow[]>> {
+async function fetchByScan(db: Db, wanted: Set<string>, cols: string = COLUMNS): Promise<Map<string, QbDirectoryRow[]>> {
   const bySku = new Map<string, QbDirectoryRow[]>()
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
       .from('qb_item_directory')
-      .select(COLUMNS)
+      .select(cols)
       .order('qb_item_list_id')
       .range(from, from + 999)
     if (error) throw new Error(`QuickBooks item lookup failed: ${error.message}`)
-    const rows = (data ?? []) as QbDirectoryRow[]
+    const rows = (data ?? []) as unknown as QbDirectoryRow[]
     for (const row of rows) {
       const key = String(row.sku).toUpperCase()
       if (!wanted.has(key)) continue

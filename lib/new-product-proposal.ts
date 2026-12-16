@@ -26,7 +26,7 @@ export interface ProposalInput {
   sku: string
   /** Typed or scanned on the page; wins over the container line's UPC. */
   givenBarcode?: string | null
-  qb?: { salesDesc: string | null; fullName: string | null; salesPrice: number | null } | null
+  qb?: { salesDesc: string | null; fullName: string | null; salesPrice: number | null; barcode?: string | null } | null
   /** The most recent container line for this SKU, if any (shipment_lines). */
   shipmentLine?: {
     barcode: string | null
@@ -191,10 +191,17 @@ export function proposeNewProduct(input: ProposalInput): Proposal {
   const category = neighbourCategory(input.sku, input.neighbours)
   if (!category) notes.push('No category guess: pick one.')
 
+  // Typed or scanned, else a container line's UPC, else the barcode on the
+  // QuickBooks item (migration 0119, 2026-12-16). Digits only; a QuickBooks
+  // value that isn't a plausible barcode (8-14 digits) isn't used.
   const given = input.givenBarcode?.replace(/\D/g, '') || null
-  const barcode = given ?? input.shipmentLine?.barcode?.replace(/\D/g, '') ?? null
-  if (!given && barcode) notes.push('Barcode from a container list.')
-  if (!barcode) notes.push('No barcode: scan or type one if the item has it.')
+  const fromContainer = input.shipmentLine?.barcode?.replace(/\D/g, '') || null
+  const qbDigits = input.qb?.barcode?.replace(/\D/g, '') || ''
+  const barcodeFromQb = /^\d{8,14}$/.test(qbDigits) ? qbDigits : null
+  const barcode = given ?? fromContainer ?? barcodeFromQb
+  if (!given && fromContainer) notes.push('Barcode from a container list.')
+  else if (!given && barcodeFromQb) notes.push('Barcode from QuickBooks.')
+  if (!barcode) notes.push(input.qb?.barcode && !barcodeFromQb ? `QuickBooks barcode "${input.qb.barcode}" isn't 8-14 digits: scan or type the real one.` : 'No barcode: scan or type one if the item has it.')
 
   let carton = { l: null as number | null, w: null as number | null, h: null as number | null, lb: null as number | null }
   const fromQb = desc ? parseMeasurements(desc).m : null
