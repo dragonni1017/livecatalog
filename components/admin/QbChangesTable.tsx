@@ -62,7 +62,7 @@ function Effect({ row, multipliers }: { row: ChangeRow; multipliers: Record<stri
   )
 }
 
-function Row({ row, multipliers }: { row: ChangeRow; multipliers: Record<string, number> }) {
+function Row({ row, multipliers, selected, onToggle }: { row: ChangeRow; multipliers: Record<string, number>; selected: boolean; onToggle: (id: string) => void }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -89,6 +89,9 @@ function Row({ row, multipliers }: { row: ChangeRow; multipliers: Record<string,
   const btn = 'rounded-md px-2.5 py-1 text-xs font-semibold disabled:opacity-50'
   return (
     <tr className="align-top">
+      <td className="py-3 pl-3">
+        {open && <input type="checkbox" checked={selected} onChange={() => onToggle(row.id)} aria-label={`Select ${row.sku}`} className="h-4 w-4 rounded border-gray-300" />}
+      </td>
       <td className="px-3 py-3">
         <div className="font-mono text-xs font-semibold text-gray-900">{row.sku}</div>
         <div className="mt-0.5 max-w-xs text-xs text-gray-600">{row.product?.name ?? '(not in the catalog)'}</div>
@@ -191,15 +194,67 @@ function ApproveAll({ rows }: { rows: ChangeRow[] }) {
   )
 }
 
+// Skips the ticked rows one by one through the same route as the Skip button
+// (each guarded on its status), with one optional note for all of them. A
+// skipped new item never comes back: the item pull only raises "New item" the
+// first time it sees an item.
+function SkipSelected({ rows, onDone }: { rows: ChangeRow[]; onDone: () => void }) {
+  const router = useRouter()
+  const [progress, setProgress] = useState<{ done: number; failed: string[]; of: number } | null>(null)
+  const running = progress != null && progress.done + progress.failed.length < progress.of
+
+  async function run() {
+    const note = window.prompt(`Skip ${rows.length} row${rows.length === 1 ? '' : 's'}?\n\nOptional note (e.g. why), saved on each. Skipped rows can be reopened from the Skipped tab.`, '')
+    if (note === null) return
+    let done = 0
+    const failed: string[] = []
+    setProgress({ done, failed, of: rows.length })
+    for (const r of rows) {
+      try {
+        const err = await post({ id: r.id, action: 'skip', ...(note.trim() ? { note: note.trim() } : {}) })
+        if (err) failed.push(`${r.sku}: ${err}`)
+        else done++
+      } catch {
+        failed.push(`${r.sku}: network error`)
+      }
+      setProgress({ done, failed: [...failed], of: rows.length })
+    }
+    onDone()
+    router.refresh()
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button onClick={run} disabled={running || rows.length === 0} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+        {running ? `Skipping ${progress!.done + progress!.failed.length} of ${progress!.of}…` : `Skip selected (${rows.length})`}
+      </button>
+      {progress && !running && (
+        <div className="text-xs text-gray-600">
+          Skipped {progress.done}.{progress.failed.length > 0 && ` ${progress.failed.length} not skipped:`}
+          {progress.failed.map((f) => <div key={f} className="text-red-600">{f}</div>)}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function QbChangesTable({ rows, multipliers }: { rows: ChangeRow[]; multipliers: Record<string, number> }) {
-  const [view, setView] = useState<QbChangeStatus>('pending')
-  const [kind, setKind] = useState<'all' | QbChangeKind>('all')
+  const [view, setViewRaw] = useState<QbChangeStatus>('pending')
+  const [kind, setKindRaw] = useState<'all' | QbChangeKind>('all')
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  // A new tab or filter starts with nothing ticked, so a skip only touches rows on screen.
+  const setView = (v: QbChangeStatus) => { setViewRaw(v); setPicked(new Set()) }
+  const setKind = (k: 'all' | QbChangeKind) => { setKindRaw(k); setPicked(new Set()) }
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const counts = useMemo(() => {
     const c = { pending: 0, flagged: 0, approved: 0, skipped: 0 } as Record<QbChangeStatus, number>
     for (const r of rows) c[r.status]++
     return c
   }, [rows])
   const shown = rows.filter((r) => r.status === view && (kind === 'all' || r.kind === kind))
+  const openShown = shown.filter((r) => r.status === 'pending' || r.status === 'flagged')
+  const pickedRows = openShown.filter((r) => picked.has(r.id))
+  const allPicked = openShown.length > 0 && pickedRows.length === openShown.length
 
   return (
     <div>
@@ -226,11 +281,23 @@ export default function QbChangesTable({ rows, multipliers }: { rows: ChangeRow[
             </a>
           ) : null
         })()}
+        {(view === 'pending' || view === 'flagged') && <SkipSelected key={`${view}|${kind}`} rows={pickedRows} onDone={() => setPicked(new Set())} />}
       </div>
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
         <table className="w-full text-left">
           <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
             <tr>
+              <th className="py-3 pl-3">
+                {openShown.length > 0 && (
+                  <input
+                    type="checkbox"
+                    checked={allPicked}
+                    onChange={() => setPicked(allPicked ? new Set() : new Set(openShown.map((r) => r.id)))}
+                    aria-label="Select all rows shown"
+                    className="h-4 w-4 rounded border-gray-300"
+                  />
+                )}
+              </th>
               <th className="px-3 py-3">Product</th>
               <th className="px-3 py-3">Change</th>
               <th className="px-3 py-3">QuickBooks</th>
@@ -239,8 +306,8 @@ export default function QbChangesTable({ rows, multipliers }: { rows: ChangeRow[
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {shown.map((r) => <Row key={r.id} row={r} multipliers={multipliers} />)}
-            {shown.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-gray-500">Nothing here.</td></tr>}
+            {shown.map((r) => <Row key={r.id} row={r} multipliers={multipliers} selected={picked.has(r.id)} onToggle={toggle} />)}
+            {shown.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-gray-500">Nothing here.</td></tr>}
           </tbody>
         </table>
       </div>
