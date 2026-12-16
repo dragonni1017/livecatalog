@@ -147,13 +147,36 @@ describe('POST /admin/api/new-products/create', () => {
     expect(state.products[0]).toMatchObject({ price_cents: 0, case_price_cents: null, awaiting_price: true })
   })
 
-  it('creates nothing when any row fails a check (including one already in Erply)', async () => {
-    state.erply.set('S162826', { productId: 1, name: 'Capybara Squishy', barcode: null, sku: 'S162826' })
+  it('creates nothing when any row fails a check (including one already in Erply with a price)', async () => {
+    state.erply.set('S162826', { productId: 1, name: 'Capybara Squishy', barcode: null, sku: 'S162826', price: 4.5 } as never)
     const res = await post([row(), row({ sku: 'S162826', barcode: null })])
     expect(res.status).toBe(400)
     expect(((await res.json()) as { error: string }).error).toMatch(/S162826: already in Erply/)
     expect(state.erplyCreates).toHaveLength(0)
     expect(state.products).toHaveLength(0)
+  })
+
+  it('finishes one a cut-off request left in Erply at $0 (not in the catalog): no second Erply product, priced, added', async () => {
+    // F288195 on 2026-12-16: created in Erply at $0 as the 300 s limit hit.
+    state.erply.set('K229497', { productId: 777, name: 'Boba Keychain', barcode: '737879106860', sku: 'K229497', price: 0 } as never)
+    state.qbItems = [{ sales_price: '4.10', is_active: true }]
+    const res = await post([row()])
+    expect(res.status).toBe(200)
+    expect(state.erplyCreates).toEqual([])
+    expect(state.erplyPriceWrites).toEqual(['list7=4.95', 'list9=4.55', 'list10=6.15', 'list8=8.25', 'price=4.10'])
+    expect(state.products[0]).toMatchObject({ sku: 'K229497', price_cents: 825, case_price_cents: 410, manually_hidden: true })
+    expect(((await res.json()) as { results: { message: string }[] }).results[0].message).toContain('Finished: it was already in Erply (#777)')
+  })
+
+  it('checkOnly: runs the checks for the whole selection and creates nothing', async () => {
+    const ok = await POST(new NextRequest('http://x', { method: 'POST', body: JSON.stringify({ rows: [row()], checkOnly: true }) }))
+    expect(ok.status).toBe(200)
+    expect(await ok.json()).toMatchObject({ ok: true, checked: 1 })
+    expect(state.erplyCreates).toEqual([])
+    expect(state.products).toEqual([])
+    state.erply.set('K229497', { productId: 1, name: 'Boba', barcode: null, sku: 'K229497', price: 3 } as never)
+    const bad = await POST(new NextRequest('http://x', { method: 'POST', body: JSON.stringify({ rows: [row()], checkOnly: true }) }))
+    expect(bad.status).toBe(400)
   })
 
   it('rejects a barcode another Erply product carries', async () => {

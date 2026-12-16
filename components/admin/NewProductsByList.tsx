@@ -25,6 +25,9 @@ interface EditRow {
   caseWeightLb: string
 }
 
+/** Products per create request: each is several Erply calls (~2-8 s). */
+const CREATE_BATCH = 10
+
 const num = (s: string) => (s.trim() === '' ? null : Number(s))
 const str = (n: number | null | undefined) => (n == null ? '' : String(n))
 
@@ -36,6 +39,7 @@ export default function NewProductsByList({ initialText = '' }: { initialText?: 
   const [busy, setBusy] = useState<'lookup' | 'create' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [results, setResults] = useState<{ sku: string; ok: boolean; message: string }[] | null>(null)
+  const [progress, setProgress] = useState<string | null>(null)
 
   async function lookup(source: string = text) {
     setBusy('lookup')
@@ -109,26 +113,40 @@ export default function NewProductsByList({ initialText = '' }: { initialText?: 
     [edits],
   )
 
+  // One request for a big selection ran past the 300 s server limit
+  // (2026-12-16): check the whole selection once, then create in batches.
   async function create() {
     if (!window.confirm(`Create ${toCreate.length} product(s) in Erply and the catalog? They start hidden at $0, flagged for a photo.`)) return
     setBusy('create')
     setError(null)
+    setResults(null)
+    const post = (body: unknown) =>
+      fetch('/admin/api/new-products/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const all: { sku: string; ok: boolean; message: string }[] = []
     try {
-      const res = await fetch('/admin/api/new-products/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rows: toCreate }),
-      })
-      const problem = await readApiError(res, 'Create failed')
-      if (problem) return setError(problem)
-      const json = (await res.json()) as { results: { sku: string; ok: boolean; message: string }[] }
-      setResults(json.results)
-      const done = new Set(json.results.filter((r) => r.ok).map((r) => r.sku))
-      setEdits((prev) => Object.fromEntries(Object.entries(prev).filter(([sku]) => !done.has(sku))))
+      setProgress(`Checking ${toCreate.length} product(s)…`)
+      const check = await post({ rows: toCreate, checkOnly: true })
+      const checkProblem = await readApiError(check, 'Check failed')
+      if (checkProblem) return setError(checkProblem)
+      for (let i = 0; i < toCreate.length; i += CREATE_BATCH) {
+        setProgress(`Creating ${Math.min(i + CREATE_BATCH, toCreate.length)} of ${toCreate.length}…`)
+        const res = await post({ rows: toCreate.slice(i, i + CREATE_BATCH) })
+        const problem = await readApiError(res, 'Create failed')
+        if (problem) {
+          setError(`Stopped after ${all.filter((r) => r.ok).length} created: ${problem}`)
+          break
+        }
+        const json = (await res.json()) as { results: { sku: string; ok: boolean; message: string }[] }
+        all.push(...json.results)
+        setResults([...all])
+        const done = new Set(json.results.filter((r) => r.ok).map((r) => r.sku))
+        setEdits((prev) => Object.fromEntries(Object.entries(prev).filter(([sku]) => !done.has(sku))))
+      }
     } catch {
-      setError(TRANSPORT_ERROR)
+      setError(`${TRANSPORT_ERROR}${all.length ? ` ${all.filter((r) => r.ok).length} were created before this; look them up again before retrying.` : ''}`)
     } finally {
       setBusy(null)
+      setProgress(null)
     }
   }
 
@@ -271,7 +289,7 @@ export default function NewProductsByList({ initialText = '' }: { initialText?: 
           disabled={busy !== null || toCreate.length === 0}
           className="rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50"
         >
-          {busy === 'create' ? 'Creating…' : `Create ${toCreate.length} product${toCreate.length === 1 ? '' : 's'}`}
+          {busy === 'create' ? progress ?? 'Creating…' : `Create ${toCreate.length} product${toCreate.length === 1 ? '' : 's'}`}
         </button>
       )}
     </div>
