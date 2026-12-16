@@ -5,6 +5,9 @@ import { loadHiddenSearchDemand, loadNoResultEvents } from '@/lib/hidden-search-
 import ProductVisibilityToggle from '@/components/admin/ProductVisibilityToggle'
 import { listSearchSynonyms } from '@/lib/search-synonyms'
 import SynonymManager from './SynonymManager'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Zero-result searches' }
 
 export const dynamic = 'force-dynamic'
 

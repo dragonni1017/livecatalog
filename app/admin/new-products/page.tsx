@@ -1,5 +1,8 @@
 import Link from 'next/link'
 import NewProductsByList from '@/components/admin/NewProductsByList'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'New products' }
 
 export const dynamic = 'force-dynamic'
 

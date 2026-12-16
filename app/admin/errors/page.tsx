@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { loadErrorGroups, type ErrorGroup } from '@/lib/error-log-db'
 import ErrorList from './ErrorList'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Server errors' }
 
 export const dynamic = 'force-dynamic'
 

@@ -7,6 +7,9 @@ import { loadQbRepNames } from '@/lib/qb-sales-reps'
 import { answersForAdmin, loadRepCodeAnswers } from '@/lib/rep-code-questions'
 import RepInitialsPanel from './RepInitialsPanel'
 import CustomerRepTable, { type RepRow } from './CustomerRepTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Customer sales reps' }
 
 export const dynamic = 'force-dynamic'
 

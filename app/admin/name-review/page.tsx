@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import NameReviewTable, { type NameReviewRow } from '@/components/admin/NameReviewTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Name review' }
 
 export const dynamic = 'force-dynamic'
 

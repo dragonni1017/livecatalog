@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { groupByRep, periodSince, summarize, type AttributableOrder, type RepSummary } from '@/lib/rep-attribution'
 import { loadRepAccounts } from '@/lib/rep-accounts'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Rep performance' }
 
 export const dynamic = 'force-dynamic'
 

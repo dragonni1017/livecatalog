@@ -18,6 +18,9 @@ import { categoryMedians, describeCasePrice, likelyCasePrice } from '@/lib/price
 import { compareBySeason, seasonOf } from '@/lib/seasons'
 import { meaningfulDescription } from '@/lib/product-description'
 import { fetchCloudinaryPhotoSizes, isPhotoTooSmall, MIN_PHOTO_PX, photoPublicId } from '@/lib/photo-size'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Catalog cleanup' }
 
 export const dynamic = 'force-dynamic'
 

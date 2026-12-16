@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import type { SavedOrderSummary } from '@/lib/saved-orders'
 import { listSaved, SavedOrdersUnavailableError } from '@/lib/saved-orders-db'
 import SavedOrdersTable from './SavedOrdersTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Saved orders' }
 
 export const dynamic = 'force-dynamic'
 

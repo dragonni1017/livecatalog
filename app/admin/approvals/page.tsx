@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { loadApprovalQueue } from '@/lib/account-approvals-load'
 import ApprovalsTable from './ApprovalsTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Account approvals' }
 
 export const dynamic = 'force-dynamic'
 

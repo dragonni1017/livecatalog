@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { getDisplaySettings } from '@/lib/display-settings'
 import DisplaySettingsForm from '@/components/admin/DisplaySettingsForm'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Display settings' }
 
 export const dynamic = 'force-dynamic'
 

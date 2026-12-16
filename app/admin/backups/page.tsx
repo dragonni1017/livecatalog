@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { listBackups, type Manifest } from '@/lib/backup'
 import RunBackupButton from './RunBackupButton'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Backups' }
 
 export const dynamic = 'force-dynamic'
 

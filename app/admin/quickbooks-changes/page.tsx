@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import QbChangesTable, { type ChangeRow } from '@/components/admin/QbChangesTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'QuickBooks changes' }
 
 export const dynamic = 'force-dynamic'
 

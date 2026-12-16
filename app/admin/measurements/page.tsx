@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import MeasurementsTable from '@/components/admin/MeasurementsTable'
 import { extractPackSpec, extractUnitsPerCase } from '@/lib/pack'
 import { hasCompleteCaseMeasurement, implausibleCaseMeasurement } from '@/lib/measurements'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Carton measurements' }
 
 export const dynamic = 'force-dynamic'
 

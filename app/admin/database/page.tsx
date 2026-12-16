@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { loadDbUsage, mb } from '@/lib/db-usage'
 import { RETENTION } from '@/lib/data-retention'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Database size' }
 
 export const dynamic = 'force-dynamic'
 

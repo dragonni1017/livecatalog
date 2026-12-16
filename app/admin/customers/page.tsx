@@ -3,6 +3,9 @@ import CustomerTable from './CustomerTable'
 import BackfillProfilesPanel from './BackfillProfilesPanel'
 import { listActiveRepEmails } from '@/lib/reps'
 import type { AccountInfo } from './InviteCell'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Customers' }
 
 export const dynamic = 'force-dynamic'
 

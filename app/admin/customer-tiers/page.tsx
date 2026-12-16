@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { buildEvidence, filterCustomers, loadErplyCustomers, loadEvidenceSources, tierChoice, TIER_CHOICES, type EvidenceFilter } from '@/lib/customer-tiers'
 import CustomerTiersTable, { type TierRow } from '@/components/admin/CustomerTiersTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Customer tiers' }
 
 export const dynamic = 'force-dynamic'
 

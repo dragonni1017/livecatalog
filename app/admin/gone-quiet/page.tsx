@@ -5,6 +5,9 @@ import { loadActivity, money, shortDate } from '@/lib/customer-activity'
 import { NO_CODE, parseDays, quietByCode, quietRows } from '@/lib/gone-quiet'
 import { ago, calledWithin, loadLatestFollowups, OUTCOME_LABEL, RECENT_DAYS } from '@/lib/followups'
 import LogCall from '@/components/LogCall'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Gone quiet' }
 
 export const dynamic = 'force-dynamic'
 

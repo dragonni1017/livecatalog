@@ -10,6 +10,10 @@ import { jobHealth, loadJobHealthInputs, type JobHealth } from '@/lib/job-health
 import { loadSetupInputs, setupSteps, type SetupStep } from '@/lib/setup-steps'
 import { countRecentUnresolved } from '@/lib/error-log-db'
 import { waitingIds } from '@/lib/manager-approval'
+import type { Metadata } from 'next'
+
+// The layout's "%s · Admin" template only applies to pages below it, not this one.
+export const metadata: Metadata = { title: { absolute: 'Dashboard · Admin' } }
 
 export const dynamic = 'force-dynamic'
 

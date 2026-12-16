@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import { buildExport, type Missing } from '@/lib/woo-export'
 import { loadExportData } from '@/lib/woo-export-load'
 import { WOO_CATEGORY_PATHS } from '@/lib/woo-categories'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'WooCommerce export' }
 
 export const dynamic = 'force-dynamic'
 

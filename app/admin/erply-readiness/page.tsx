@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import { isIntegrationProblem, type ReadinessReport } from '@/lib/erply-readiness'
 import { READINESS_JOB } from '@/lib/erply-readiness-run'
 import RunReadinessButton from '@/components/admin/RunReadinessButton'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Erply readiness' }
 
 export const dynamic = 'force-dynamic'
 

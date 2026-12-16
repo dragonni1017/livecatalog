@@ -1,6 +1,9 @@
 import { getAdminClient } from '@/lib/supabase'
 import { getSessionUser } from '@/lib/auth-server'
 import AccountsTable from '@/components/admin/AccountsTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Accounts' }
 
 export const dynamic = 'force-dynamic'
 

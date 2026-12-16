@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { filterQuery, loadSlowMovers, parseFilters, NEW_PRODUCT_DAYS, PLACEHOLDER_STOCK, SLOW_MAX_INVOICES, type SlowData } from '@/lib/slow-movers'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Slow movers' }
 
 export const dynamic = 'force-dynamic'
 

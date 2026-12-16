@@ -21,6 +21,7 @@ import { certStatusClasses, certStatusLabel, type ResaleCertificate } from '@/li
 import { orderTaxLine } from '@/lib/sales-tax'
 import { unitLabel } from '@/lib/order-units'
 import { loadCasePrices, paidPrice } from '@/lib/order-line-price'
+import { orderMetadata } from '@/lib/admin-order-title'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +42,10 @@ function formatDate(iso: string | null): string {
 
 interface DetailPageProps {
   params: Promise<{ id: string }>
+}
+
+export async function generateMetadata({ params }: DetailPageProps) {
+  return orderMetadata(params)
 }
 
 export default async function AdminOrderDetailPage({ params }: DetailPageProps) {

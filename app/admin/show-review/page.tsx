@@ -6,6 +6,9 @@ import { loadExportData } from '@/lib/woo-export-load'
 import { loadHiddenSearchDemand } from '@/lib/hidden-search-demand-load'
 import { HIDE_ACTION, keptHidden, orderCandidates, SHOW_REVIEW_KEEP, SHOW_REVIEW_REOPEN, soldOutHidden, VISIBILITY_ACTION, type HideRow } from '@/lib/show-review'
 import ShowReviewCards, { type ShowCard } from '@/components/admin/ShowReviewCards'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Show review' }
 
 export const dynamic = 'force-dynamic'
 

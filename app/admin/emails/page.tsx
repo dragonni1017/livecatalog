@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import SendTestEmailButton from '@/components/admin/SendTestEmailButton'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Emails' }
 
 export const dynamic = 'force-dynamic'
 

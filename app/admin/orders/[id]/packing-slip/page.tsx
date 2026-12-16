@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase'
 import PrintButton from '@/components/admin/PrintButton'
 import type { OrderItemRecord, OrderRequest } from '@/lib/types'
 import { unitLabel } from '@/lib/order-units'
+import { orderMetadata } from '@/lib/admin-order-title'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +17,10 @@ function formatDate(iso: string | null): string {
 
 interface Props {
   params: Promise<{ id: string }>
+}
+
+export async function generateMetadata({ params }: Props) {
+  return orderMetadata(params, 'Packing slip')
 }
 
 export default async function PackingSlipPage({ params }: Props) {

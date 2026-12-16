@@ -2,6 +2,9 @@ import { getAdminClient } from '@/lib/supabase'
 import QbCustomerMatcher from '@/components/admin/QbCustomerMatcher'
 import QbInvoicePullPanel, { type InvoicePull } from '@/components/admin/QbInvoicePullPanel'
 import { invoiceLinesStatus } from '@/lib/qb-invoice-pull'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'QuickBooks customers' }
 
 export const dynamic = 'force-dynamic'
 

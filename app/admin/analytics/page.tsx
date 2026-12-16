@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { summarizeFunnel, type BlockedReason, type FunnelEvent, type FunnelStep, type QrSummary } from '@/lib/funnel'
 import { isQuoteBlockReason, QUOTE_BLOCK_LABELS } from '@/lib/quote-form-events'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Analytics' }
 
 export const dynamic = 'force-dynamic'
 

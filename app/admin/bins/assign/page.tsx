@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import BinAssignUpload from '@/components/admin/BinAssignUpload'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Assign bins' }
 
 export const dynamic = 'force-dynamic'
 

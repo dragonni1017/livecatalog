@@ -4,6 +4,9 @@ import { isConfigured as isErplyConfigured } from '@/lib/erply'
 import { loadShipmentProgress } from '@/lib/receiving-progress'
 import ReceivingUpload, { type Shipment } from './ReceivingUpload'
 import ContainerCheckPanel from './ContainerCheckPanel'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Receiving' }
 
 export const dynamic = 'force-dynamic'
 

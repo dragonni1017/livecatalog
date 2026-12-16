@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import { loadCatalogHealth, SEARCH_DAYS } from '@/lib/catalog-health-load'
 import type { Check, Level } from '@/lib/catalog-health'
 import PhotoCheckButton from '@/components/admin/PhotoCheckButton'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Catalog health' }
 
 export const dynamic = 'force-dynamic'
 

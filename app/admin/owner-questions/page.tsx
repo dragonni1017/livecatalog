@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { resolveCdnImage } from '@/lib/image'
 import OwnerQuestionCards, { type OwnerQuestionRow } from '@/components/admin/OwnerQuestionCards'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Owner questions' }
 
 export const dynamic = 'force-dynamic'
 

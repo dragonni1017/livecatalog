@@ -1,5 +1,8 @@
 import Link from 'next/link'
 import ExcelDropzone from '@/components/admin/ExcelDropzone'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Import products' }
 
 export default function ImportPage() {
   return (
