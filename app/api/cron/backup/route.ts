@@ -34,6 +34,11 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     console.error('[cron/backup] sales summaries failed:', err instanceof Error ? err.message : err)
   }
+  // Auto-skipped new QuickBooks items that have sold since go back to pending
+  // (lib/qb-autoskip.ts). Never throws.
+  const { reopenSoldAutoSkips } = await import('@/lib/qb-autoskip')
+  const reopened = await reopenSoldAutoSkips(db)
+  if (reopened) console.log(`[cron/backup] reopened ${reopened} auto-skipped QuickBooks new item(s) that sold`)
   if (r.status === 'ok') {
     // Only after a good backup: drop what's past its keep window (lib/data-retention.ts).
     let retention: string | null = null

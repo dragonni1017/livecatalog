@@ -63,6 +63,12 @@ export async function itemDirectoryHasBarcode(db: Db): Promise<boolean> {
   return !error
 }
 
+/** Has migration 0120 (qb_item_directory.time_created) run? Same reason as above. */
+export async function itemDirectoryHasTimeCreated(db: Db): Promise<boolean> {
+  const { error } = await db.from('qb_item_directory').select('time_created').limit(1)
+  return !error
+}
+
 /**
  * Looks SKUs up case-insensitively via the `sku_norm` generated column
  * (migration 0051).

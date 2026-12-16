@@ -24,7 +24,7 @@ import {
 } from '@/lib/qb-invoice-pull'
 import { autoRequestSalesRepPull, buildSalesRepPullRequest, getSalesRepPullState, storeSalesReps, updateSalesRepPullState } from '@/lib/qb-sales-reps'
 import { qbLineParts } from '@/lib/qb-order-lines'
-import { itemDirectoryHasBarcode } from '@/lib/qb-item-directory'
+import { itemDirectoryHasBarcode, itemDirectoryHasTimeCreated } from '@/lib/qb-item-directory'
 import {
   buildCustomerAddRq,
   buildCustomerFullQueryRq,
@@ -796,6 +796,8 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
         // The barcode column (0119) on EVERY row or none: one upsert sends one
         // column list, so a key on only some rows would blank the others.
         const withBarcode = await itemDirectoryHasBarcode(db)
+        // Same rule for time_created (0120).
+        const withTimeCreated = await itemDirectoryHasTimeCreated(db)
         const byListId = new Map<string, Record<string, unknown>>()
         for (const i of result.items) {
           byListId.set(i.listId, {
@@ -807,6 +809,7 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
             sales_price: i.salesPrice ?? null,
             is_active: i.isActive ?? null,
             ...(withBarcode ? { barcode: i.barcode ?? null } : {}),
+            ...(withTimeCreated ? { time_created: i.timeCreated ?? null } : {}),
             pulled_at: new Date().toISOString(),
           })
         }

@@ -1,5 +1,6 @@
 import type { getAdminClient } from '@/lib/supabase'
 import { diffQbItems, shouldAutoRequestItemPull, type PulledQbItem, type QbChange, type StoredQbItem } from '@/lib/qb-changes'
+import { AUTO_SKIP_ENABLED, AUTO_SKIP_NOTE, salesAndContainers, shouldAutoSkip } from '@/lib/qb-autoskip'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -62,11 +63,28 @@ export async function recordQbChanges(db: Db, pulled: PulledQbItem[]): Promise<n
     written++
   }
   if (inserts.length) {
-    // Same keys on every row (CLAUDE.md bulk-write rule).
-    const { error: ie } = await db.from('qb_change_review_items').insert(inserts.map((c) => ({
-      qb_item_list_id: c.qb_item_list_id, sku: c.sku, kind: c.kind, old_value: c.old_value, new_value: c.new_value,
-      old_case_cents: c.old_case_cents, new_case_cents: c.new_case_cents, product_id: c.product_id,
-    })))
+    // Old, never-sold new items go straight to Skipped (lib/qb-autoskip.ts).
+    const skipIds = new Set<string>()
+    const fresh = inserts.filter((c) => c.kind === 'new_item' && !c.product_id)
+    if (AUTO_SKIP_ENABLED && fresh.length) {
+      const facts = await salesAndContainers(db, fresh.map((c) => c.sku))
+      if (facts) {
+        const created = new Map(pulled.map((p) => [p.listId, p.timeCreated]))
+        for (const c of fresh) {
+          if (shouldAutoSkip({ sku: c.sku, timeCreated: created.get(c.qb_item_list_id), hasProduct: false }, facts.sold, facts.onContainer)) skipIds.add(c.qb_item_list_id)
+        }
+      }
+    }
+    // Same keys on every row (CLAUDE.md bulk-write rule): status, note and
+    // decided_at on all, the table defaults for the rows that stay open.
+    const { error: ie } = await db.from('qb_change_review_items').insert(inserts.map((c) => {
+      const skip = c.kind === 'new_item' && skipIds.has(c.qb_item_list_id)
+      return {
+        qb_item_list_id: c.qb_item_list_id, sku: c.sku, kind: c.kind, old_value: c.old_value, new_value: c.new_value,
+        old_case_cents: c.old_case_cents, new_case_cents: c.new_case_cents, product_id: c.product_id,
+        status: skip ? 'skipped' : 'pending', note: skip ? AUTO_SKIP_NOTE : '', decided_at: skip ? now : null,
+      }
+    }))
     if (ie) throw new Error(`review insert: ${ie.message}`)
     written += inserts.length
   }

@@ -376,6 +376,8 @@ export interface QbItemDirectoryEntry {
   isActive?: boolean
   /** The item's barcode in QuickBooks (BarCodeValue), as typed. */
   barcode?: string
+  /** When the item was created in QuickBooks (TimeCreated, ISO with offset). */
+  timeCreated?: string
 }
 
 export interface ItemFullQueryResult {
@@ -437,6 +439,8 @@ export function parseItemFullQueryRs(xml: string): ItemFullQueryResult {
       // a BarCode aggregate. Kept as typed; digits are checked where it's used.
       const barRaw = r.BarCodeValue ?? r.BarCode?.BarCodeValue
       const barcode = barRaw !== undefined && barRaw !== null ? String(barRaw).trim() : ''
+      // TimeCreated, e.g. "2019-03-04T10:22:11-08:00"; kept only when it parses.
+      const created = r.TimeCreated !== undefined && r.TimeCreated !== null ? String(r.TimeCreated).trim() : ''
       items.push({
         listId: String(r.ListID),
         fullName: String(r.FullName),
@@ -446,6 +450,7 @@ export function parseItemFullQueryRs(xml: string): ItemFullQueryResult {
         salesPrice: Number.isFinite(price) ? price : undefined,
         isActive: r.IsActive === undefined ? undefined : String(r.IsActive) === 'true',
         barcode: barcode || undefined,
+        timeCreated: created && Number.isFinite(Date.parse(created)) ? created : undefined,
       })
     }
   }
