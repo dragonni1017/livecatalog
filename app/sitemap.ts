@@ -1,30 +1,19 @@
 import type { MetadataRoute } from 'next'
 import { getAdminClient, supabase } from '@/lib/supabase'
 import { loadLiveCollections } from '@/lib/collections'
-
-const BASE = 'https://lyusa.app'
+import { buildSitemap, type SitemapMembership, type SitemapProduct } from '@/lib/sitemap-entries'
 
 // Regenerated hourly so newly synced products get indexed without a redeploy.
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const entries: MetadataRoute.Sitemap = [
-    { url: BASE, changeFrequency: 'daily', priority: 1 },
-  ]
-
-  // Categories (browsed via /?category=<slug>)
-  const { data: categories } = await supabase.from('categories').select('slug')
-  for (const c of categories ?? []) {
-    entries.push({ url: `${BASE}/?category=${c.slug}`, changeFrequency: 'weekly', priority: 0.6 })
-  }
-
-  // Live curated/seasonal collections (server-read only table, hence the admin client).
-  for (const c of await loadLiveCollections(getAdminClient())) {
-    entries.push({ url: `${BASE}/collections/${c.slug}`, changeFrequency: 'weekly', priority: 0.7 })
-  }
+  const { data: categories } = await supabase.from('categories').select('id, slug')
+  const collections = await loadLiveCollections(getAdminClient())
 
   // Every publicly visible product. PostgREST caps a select at 1000 rows, so
   // page through in 1000-row batches until a short page signals the end.
+  // null on a failure: the categories are then all listed, undated.
+  let products: SitemapProduct[] | null = []
   try {
     const PAGE = 1000
     for (let from = 0; ; from += PAGE) {
@@ -36,20 +25,33 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .order('id')
         .range(from, from + PAGE - 1)
       if (error) throw error
-      const rows = data ?? []
-      for (const p of rows) {
-        entries.push({
-          url: `${BASE}/product/${p.id}`,
-          lastModified: p.updated_at ? new Date(p.updated_at) : undefined,
-          changeFrequency: 'weekly',
-          priority: 0.8,
-        })
-      }
+      const rows = (data ?? []) as SitemapProduct[]
+      products.push(...rows)
       if (rows.length < PAGE) break
     }
   } catch (err) {
     console.error('[sitemap] failed to load products:', err)
+    products = null
   }
 
-  return entries
+  // Category membership (product_categories), same as the ?category= filter.
+  let memberships: SitemapMembership[] | null = []
+  try {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase
+        .from('product_categories')
+        .select('product_id, category_id')
+        .order('product_id')
+        .order('category_id')
+        .range(from, from + 999)
+      if (error) throw error
+      memberships.push(...((data ?? []) as SitemapMembership[]))
+      if (!data || data.length < 1000) break
+    }
+  } catch (err) {
+    console.error('[sitemap] failed to load category membership:', err)
+    memberships = null
+  }
+
+  return buildSitemap({ categories: categories ?? [], collections, products, memberships })
 }

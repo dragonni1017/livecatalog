@@ -23,8 +23,17 @@ import { loadSearchSynonyms } from '@/lib/search-synonyms'
 import { loadSearchVocabulary } from '@/lib/search-vocab'
 import { showAllProducts } from '@/lib/admin-catalog-view'
 import { getDisplaySettings } from '@/lib/display-settings'
+import { catalogMetadata } from '@/lib/catalog-metadata'
+import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
+
+// Per-view title, canonical link and robots (lib/catalog-metadata.ts).
+export async function generateMetadata({ searchParams }: CatalogPageProps): Promise<Metadata> {
+  const { q, category, dept } = await searchParams
+  const { data } = category ? await supabase.from('categories').select('name, slug') : { data: [] }
+  return catalogMetadata({ q, category, dept }, (data ?? []) as { name: string; slug: string }[])
+}
 
 const PER_PAGE_OPTIONS = [20, 50, 100]
 const DEFAULT_PER_PAGE = 20

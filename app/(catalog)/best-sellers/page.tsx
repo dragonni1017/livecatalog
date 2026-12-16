@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import type { Metadata } from 'next'
 import { getAdminClient, supabase } from '@/lib/supabase'
 import ProductCard from '@/components/catalog/ProductCard'
 import CategoryNav from '@/components/catalog/CategoryNav'
@@ -11,6 +12,12 @@ import { bestSellerIds, BEST_WINDOW_DAYS } from '@/lib/sales-stats'
 // Cache the rendered page for 5 minutes (ISR), like the product page. It has
 // no per-visitor state; the ranking and stock can be up to 5 min stale.
 export const revalidate = 300
+
+export const metadata: Metadata = {
+  title: 'Best sellers',
+  description: 'What stores reorder most from L & Y USA, ranked by real wholesale sales. Check availability and request a quote.',
+  alternates: { canonical: '/best-sellers' },
+}
 
 function daysAgoIso(days: number): string {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()

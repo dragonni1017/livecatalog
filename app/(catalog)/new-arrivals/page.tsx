@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import type { Metadata } from 'next'
 import { getAdminClient, supabase } from '@/lib/supabase'
 import { NEW_ARRIVAL_DAYS, fallbackSinceMs, formatArrivalDate, newArrivalsSinceMs } from '@/lib/new-arrivals'
 import { showAllProducts } from '@/lib/admin-catalog-view'
@@ -11,6 +12,12 @@ import { Product } from '@/lib/types'
 // Cache the rendered page for 5 minutes (ISR), like the product page. It has
 // no per-visitor state; a newly applied shipment shows up within 5 min.
 export const revalidate = 300
+
+export const metadata: Metadata = {
+  title: 'New arrivals',
+  description: 'Products just received at L & Y USA, newest first. Wholesale only: check availability and request a quote.',
+  alternates: { canonical: '/new-arrivals' },
+}
 
 // Arrival dates come from receiving (products.arrived_at), not
 // products.created_at (which is the import date). See lib/new-arrivals.ts.
