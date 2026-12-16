@@ -464,6 +464,20 @@ describe('parseItemFullQueryRs', () => {
     expect(r.items.find((i) => i.fullName === 'B')).toMatchObject({ salesDesc: 'non-inventory desc', salesPrice: 4.5 })
   })
 
+  it('keeps the QuickBooks barcode as typed, leading zero and all (direct or in a BarCode aggregate)', () => {
+    const xml = `<?xml version="1.0"?><QBXML><QBXMLMsgsRs>
+      <ItemQueryRs requestID="1" statusCode="0" statusSeverity="Info" statusMessage="Status OK">
+        <ItemInventoryRet><ListID>1</ListID><FullName>F1</FullName><SalesPrice>12.50</SalesPrice><BarCodeValue>012345678905</BarCodeValue></ItemInventoryRet>
+        <ItemInventoryRet><ListID>2</ListID><FullName>F2</FullName><BarCode><BarCodeValue>737879106860</BarCodeValue></BarCode></ItemInventoryRet>
+        <ItemInventoryRet><ListID>3</ListID><FullName>F3</FullName><SalesDesc>00123</SalesDesc></ItemInventoryRet>
+      </ItemQueryRs></QBXMLMsgsRs></QBXML>`
+    const r = parseItemFullQueryRs(xml)
+    expect(r.items.map((i) => i.barcode)).toEqual(['012345678905', '737879106860', undefined])
+    // Numbers still come out as numbers where the pull converts them; text stays text.
+    expect(r.items[0].salesPrice).toBe(12.5)
+    expect(r.items[2].salesDesc).toBe('00123')
+  })
+
   it('derives sku from a parent-prefixed FullName while keeping the original', () => {
     const xml = `<?xml version="1.0"?><QBXML><QBXMLMsgsRs>
       <ItemQueryRs requestID="1" statusCode="0" statusSeverity="Info" statusMessage="Status OK">

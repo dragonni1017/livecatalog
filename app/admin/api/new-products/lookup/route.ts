@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       const proposal = proposeNewProduct({
         sku: line.sku,
         givenBarcode: line.barcode,
-        qb: q ? { salesDesc: q.sales_desc, fullName: q.full_name, salesPrice: q.sales_price } : null,
+        qb: q ? { salesDesc: q.sales_desc, fullName: q.full_name, salesPrice: q.sales_price, barcode: q.barcode ?? null } : null,
         shipmentLine: s
           ? {
               barcode: s.barcode_from_file,

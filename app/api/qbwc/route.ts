@@ -24,6 +24,7 @@ import {
 } from '@/lib/qb-invoice-pull'
 import { autoRequestSalesRepPull, buildSalesRepPullRequest, getSalesRepPullState, storeSalesReps, updateSalesRepPullState } from '@/lib/qb-sales-reps'
 import { qbLineParts } from '@/lib/qb-order-lines'
+import { itemDirectoryHasBarcode } from '@/lib/qb-item-directory'
 import {
   buildCustomerAddRq,
   buildCustomerFullQueryRq,
@@ -792,6 +793,9 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
         // the payload names the same key twice, and it takes every other row
         // in that batch down with it -- one repeated item silently loses the
         // entire page. Last occurrence wins; they are the same item.
+        // The barcode column (0119) on EVERY row or none: one upsert sends one
+        // column list, so a key on only some rows would blank the others.
+        const withBarcode = await itemDirectoryHasBarcode(db)
         const byListId = new Map<string, Record<string, unknown>>()
         for (const i of result.items) {
           byListId.set(i.listId, {
@@ -802,6 +806,7 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
             item_type: i.itemType ?? null,
             sales_price: i.salesPrice ?? null,
             is_active: i.isActive ?? null,
+            ...(withBarcode ? { barcode: i.barcode ?? null } : {}),
             pulled_at: new Date().toISOString(),
           })
         }
