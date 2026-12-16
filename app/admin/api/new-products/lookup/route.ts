@@ -50,8 +50,10 @@ export async function POST(request: NextRequest) {
         continue
       }
       const inErply = erplyOn ? await getErplyProductByCode(line.sku).catch(() => null) : null
-      if (inErply) {
-        // The nightly sync brings an Erply product into the catalog by itself.
+      // The nightly sync brings an Erply product into the catalog by itself.
+      // In Erply at $0 but not the catalog is a create that was cut off
+      // (2026-12-16): proposed like a new one, and Create finishes it.
+      if (inErply && inErply.price > 0) {
         rows.push({ sku: line.sku, status: 'in-erply', existingName: inErply.name, barcodeTakenBy: null, proposal: null })
         continue
       }
