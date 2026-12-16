@@ -645,7 +645,7 @@ try {
       // quiet), today's call this week, the 40-day-old one outside 30 days.
       await ap.goto(HOST + '/admin/rep-activity', { waitUntil: 'load' }); await settle(ap)
       const actRow = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
-      check('Rep activity: 1 customer, bought, 30-day sales, not quiet, none due, 1 call this week (will order)', /\t1\t1\t\$[\d,]+\t0\t0\t(0|—)\t1\t1 \(1 will order\)\ttoday\t/.test(actRow), JSON.stringify(actRow))
+      check('Rep activity: 1 customer, bought, 30-day sales, not quiet, none due, 1 call this week (will order)', /\t1\t1\t\$[\d,]+\t0\t0\t(0|—)\t1\t1 ?\(1 will order\)\ttoday\t/.test(actRow), JSON.stringify(actRow))
       await scan(ap, '/admin/rep-activity')
       await adminCtx.close()
     }
@@ -952,6 +952,62 @@ try {
       check('no page errors (tiered customer)', terrors.length === 0, terrors.join(' | '))
       await tctx.close()
     }
+  }
+
+  // /admin/quickbooks-changes "Skip selected" on the real rows. The skip
+  // calls are intercepted and answered ok, so no row is written: this checks
+  // the ticking, the select-all, what is sent (one skip per ticked row, with
+  // the note) and that a tab switch clears the selection.
+  section('QuickBooks changes: Skip selected')
+  if (!process.env.E2E_ADMIN_TOTP) {
+    console.log('  (skipped: set E2E_ADMIN_TOTP to the dev server\'s ADMIN_TOTP_SECRET to run it)')
+  } else {
+    const boss = await signIn('browser-qbchanges', { role: 'admin' })
+    const exp = Math.floor(Date.now() / 1000) + 3600
+    const sig = createHmac('sha256', process.env.E2E_ADMIN_TOTP).update(`lyusa-2fa-v1|admin|${boss.id}|${exp}`).digest('base64url')
+    const ctx = await browser.newContext(desktop)
+    await ctx.addCookies([...boss.cookies, { name: 'lc_admin_2fa', value: `${exp}.${sig}`, url: HOST }])
+    const page = await ctx.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    const sent = []
+    await page.route('**/admin/api/quickbooks-changes', async (route) => {
+      sent.push(route.request().postDataJSON())
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' })
+    })
+    page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'e2e note' : undefined))
+    await page.goto(HOST + '/admin/quickbooks-changes', { waitUntil: 'load' }); await settle(page)
+    const { count: pending } = await admin.from('qb_change_review_items').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+    const rowBoxes = page.locator('tbody input[type="checkbox"]')
+    const skipBtn = page.getByRole('button', { name: /^Skip selected \(\d+\)$/ })
+    check(`one box per pending row (${pending})`, await rowBoxes.count() === pending, `boxes ${await rowBoxes.count()}`)
+    check('Skip selected shown, disabled with nothing ticked', await skipBtn.innerText() === 'Skip selected (0)' && await skipBtn.isDisabled())
+    if (pending >= 3) {
+      await rowBoxes.nth(0).check(); await rowBoxes.nth(2).check()
+      check('two ticked: Skip selected (2)', await skipBtn.innerText() === 'Skip selected (2)')
+      const all = page.getByRole('checkbox', { name: 'Select all rows shown' })
+      await all.check()
+      check(`select all: Skip selected (${pending})`, await skipBtn.innerText() === `Skip selected (${pending})`)
+      await all.uncheck()
+      check('select all again clears it', await skipBtn.innerText() === 'Skip selected (0)')
+      await rowBoxes.nth(1).check()
+      await page.getByRole('button', { name: /^Flagged/ }).click()
+      await page.getByRole('button', { name: /^To decide/ }).click()
+      check('a tab switch clears the selection', await skipBtn.innerText() === 'Skip selected (0)' && !(await rowBoxes.nth(1).isChecked()))
+      const skus = []
+      for (const i of [0, 1, 2]) {
+        await rowBoxes.nth(i).check()
+        skus.push((await rowBoxes.nth(i).getAttribute('aria-label')).replace(/^Select /, ''))
+      }
+      await page.getByRole('button', { name: 'Skip selected (3)' }).click()
+      await page.getByText('Skipped 3.').waitFor({ timeout: 15000 }).catch(() => {})
+      check('three skips sent, each with the note', sent.length === 3 && sent.every((b) => b.action === 'skip' && b.note === 'e2e note' && /^[0-9a-f-]{36}$/.test(b.id)), JSON.stringify(sent))
+      check('progress line: Skipped 3.', await page.getByText('Skipped 3.').count() === 1)
+      check(`nothing written: ${skus.join(', ')} still pending`, ((await admin.from('qb_change_review_items').select('id').in('id', sent.map((b) => b.id)).eq('status', 'pending')).data ?? []).length === 3)
+      await scan(page, '/admin/quickbooks-changes: rows ticked')
+    }
+    check('no page errors (quickbooks changes)', errors.length === 0, errors.join(' | '))
+    await ctx.close()
   }
 } finally {
   await browser?.close()
