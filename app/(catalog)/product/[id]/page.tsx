@@ -37,6 +37,16 @@ import { hiddenReason, showAllProducts } from '@/lib/admin-catalog-view'
 // which is fine for a quote-request catalog.
 export const revalidate = 600
 
+// Without generateStaticParams a route with a [param] is rendered on every
+// request and `revalidate` is silently ignored (it was, until 2026-12-16).
+// An empty list = build no product at deploy (builds stay short), render each
+// on its first visit, then serve it from cache for 10 minutes. Admin edits
+// clear a product's page at once (lib/product-page-cache.ts); an admin's
+// "show all products" view (draft mode) always bypasses the cache.
+export async function generateStaticParams() {
+  return []
+}
+
 function formatPrice(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`
 }
