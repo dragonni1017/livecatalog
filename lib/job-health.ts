@@ -2,6 +2,7 @@ import type { getAdminClient } from '@/lib/supabase'
 import { syncHealth, type SyncRunRow } from '@/lib/sync-runs'
 import { BACKUP_TABLES } from '@/lib/backup'
 import { DATA_RETENTION_ACTION } from '@/lib/data-retention'
+import { BARCODE_AUTOFILL_ACTION } from '@/lib/barcode-autofill'
 import { INVOICE_PULL_EVERY_HOURS } from '@/lib/qb-invoice-pull'
 import { SALES_REP_PULL_EVERY_HOURS } from '@/lib/qb-sales-reps'
 
@@ -39,6 +40,10 @@ export interface JobHealthInputs {
   cleanup?: { at: string; summary: string | null } | null
   /** DATA_RETENTION=off. */
   cleanupOff?: boolean
+  /** Latest nightly barcode fill (audit_log, lib/barcode-autofill.ts); undefined = not checked. */
+  barcodeFill?: { at: string; summary: string | null } | null
+  /** BARCODE_AUTOFILL=off. */
+  barcodeFillOff?: boolean
   /** QuickBooks pulls other than items (each a *_pull_state row); undefined = not checked. */
   qbPulls?: { invoices: PullState | null; repNames: PullState | null; customers: PullState | null }
   qbSessionAt: string | null
@@ -135,6 +140,17 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
     out.push({ key: 'cleanup', label: 'Nightly clean-up', href: '/admin/database', level, message, lastRun: c?.at ?? null })
   }
 
+  // Nightly barcode fill from QuickBooks, 10:30 UTC (lib/barcode-autofill.ts).
+  if (i.barcodeFill !== undefined) {
+    const b = i.barcodeFill
+    let level: HealthLevel, message: string
+    if (i.barcodeFillOff) { level = 'off'; message = 'Turned off (BARCODE_AUTOFILL=off).' }
+    else if (!b) { level = 'unknown'; message = 'No run yet (nightly at 10:30 UTC).' }
+    else if ((now - Date.parse(b.at)) / HOUR > 26) { level = 'warning'; message = `No run for ${ago(b.at, now).replace(' ago', '')}; it should run nightly.` }
+    else { level = 'ok'; message = (b.summary ?? 'Ran.').replace(/ Set: .*$/, '') }
+    out.push({ key: 'barcode_fill', label: 'Barcode fill from QuickBooks', href: '/admin/audit-log', level, message, lastRun: b?.at ?? null })
+  }
+
   // QuickBooks Web Connector: calls in every 15 minutes.
   {
     const at = i.qbSessionAt
@@ -200,7 +216,7 @@ export function pullHealth(p: PullState | null, everyHours: number, schedule: st
 export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>, now: number = Date.now()): Promise<JobHealthInputs> {
   const weekAgo = new Date(now - 7 * 24 * HOUR).toISOString()
   const pullSel = 'status, completed_at, requested_at, error_message'
-  const [sync, woo, cust, ready, qb, pull, mail, backup, cleanup, invPull, repPull, custPull] = await Promise.all([
+  const [sync, woo, cust, ready, qb, pull, mail, backup, cleanup, invPull, repPull, custPull, barcodeFill] = await Promise.all([
     db.from('sync_runs').select('source, status, started_at').order('started_at', { ascending: false }).limit(10),
     db.from('woo_visibility_runs').select('started_at, mode, status, message').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('job_runs').select('started_at, status, message').eq('job', 'customer_sync').order('started_at', { ascending: false }).limit(1).maybeSingle(),
@@ -213,6 +229,7 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     db.from('qb_invoice_pull_state').select(pullSel).eq('id', 1).maybeSingle(),
     db.from('qb_sales_rep_pull_state').select(pullSel).eq('id', 1).maybeSingle(),
     db.from('qb_customer_pull_state').select(pullSel).eq('id', 1).maybeSingle(),
+    db.from('audit_log').select('created_at, new_value').eq('action', BARCODE_AUTOFILL_ACTION).order('created_at', { ascending: false }).limit(1).maybeSingle(),
   ])
   const cleanupRow = cleanup.data as { created_at: string; new_value: string | null } | null
   const mails = (mail.data ?? []) as { status: string; sent_at: string }[]
@@ -225,6 +242,8 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     backupExpected: BACKUP_TABLES.length,
     cleanup: cleanupRow ? { at: cleanupRow.created_at, summary: cleanupRow.new_value } : null,
     cleanupOff: process.env.DATA_RETENTION === 'off',
+    barcodeFill: barcodeFill.data ? { at: (barcodeFill.data as { created_at: string }).created_at, summary: (barcodeFill.data as { new_value: string | null }).new_value } : null,
+    barcodeFillOff: process.env.BARCODE_AUTOFILL === 'off',
     qbPulls: {
       invoices: (invPull.data as PullState | null) ?? null,
       repNames: (repPull.data as PullState | null) ?? null,
