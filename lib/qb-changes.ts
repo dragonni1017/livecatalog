@@ -30,6 +30,8 @@ export interface PulledQbItem {
   salesDesc?: string
   salesPrice?: number
   isActive?: boolean
+  /** QuickBooks TimeCreated (lib/qb-autoskip.ts uses it for new items). */
+  timeCreated?: string
 }
 
 export interface QbChange {
