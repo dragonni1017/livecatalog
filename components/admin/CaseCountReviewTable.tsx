@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ShowMoreButton, useShowMore } from '@/components/admin/ShowMore'
 import { useRouter } from 'next/navigation'
 import { postReview, useBulkReview } from './useBulkReview'
 import { caseCountOptions, suggestedCaseCount, withCaseCount, type CaseCountEvidence } from '@/lib/case-count-review'
@@ -167,7 +168,9 @@ export default function CaseCountReviewTable({ rows }: { rows: CaseCountReviewRo
     approved: rows.filter((r) => r.status === 'approved').length,
     skipped: rows.filter((r) => r.status === 'skipped').length,
   }), [rows])
-  const shown = rows.filter((r) => r.status === view && (view !== 'pending' || agree === 'all' || (agree === 'agree') === !!suggestedCaseCount(r)))
+  const matching = rows.filter((r) => r.status === view && (view !== 'pending' || agree === 'all' || (agree === 'agree') === !!suggestedCaseCount(r)))
+  // 50 at a time (components/admin/ShowMore.tsx); selection acts on the rows drawn.
+  const { visible: shown, left, more } = useShowMore(matching, `${view}|${agree}`)
   const selectable = view === 'pending' ? shown.filter(actionable) : []
   const picked = selectable.filter((r) => selected.has(r.id))
   const pickedWithSuggestion = picked.filter((r) => suggestedCaseCount(r))
@@ -248,6 +251,7 @@ export default function CaseCountReviewTable({ rows }: { rows: CaseCountReviewRo
           </tbody>
         </table>
       </div>
+      <ShowMoreButton left={left} onMore={more} />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ShowMoreButton, useShowMore } from '@/components/admin/ShowMore'
 import { useRouter } from 'next/navigation'
 import { postReview, useBulkReview } from './useBulkReview'
 
@@ -124,7 +125,9 @@ export default function NameReviewTable({ rows }: { rows: NameReviewRow[] }) {
     skipped: rows.filter((r) => r.status === 'skipped').length,
   }), [rows])
   const problems = useMemo(() => [...new Set(rows.filter((r) => r.status === view).map((r) => r.problem))].sort(), [rows, view])
-  const shown = rows.filter((r) => r.status === view && (problem === 'all' || r.problem === problem))
+  const matching = rows.filter((r) => r.status === view && (problem === 'all' || r.problem === problem))
+  // 50 at a time (components/admin/ShowMore.tsx); selection acts on the rows drawn.
+  const { visible: shown, left, more } = useShowMore(matching, `${view}|${problem}`)
   // Rows being edited are left out: their own Rename button saves the edit.
   const selectable = view === 'pending' ? shown.filter((r) => bulkRenamable(r) && !edited.has(r.id)) : []
   const picked = selectable.filter((r) => selected.has(r.id))
@@ -210,6 +213,7 @@ export default function NameReviewTable({ rows }: { rows: NameReviewRow[] }) {
           </tbody>
         </table>
       </div>
+      <ShowMoreButton left={left} onMore={more} />
     </div>
   )
 }

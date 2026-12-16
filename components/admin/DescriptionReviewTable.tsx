@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ShowMoreButton, useShowMore } from '@/components/admin/ShowMore'
 import { useRouter } from 'next/navigation'
 import { postReview, useBulkReview } from './useBulkReview'
 import { resolveCdnImage } from '@/lib/image'
@@ -126,9 +127,11 @@ export default function DescriptionReviewTable({ rows }: { rows: DescriptionRevi
     skipped: rows.filter((r) => r.status === 'skipped').length,
   }), [rows])
   // Products on the website first: those are the descriptions customers see.
-  const shown = rows
+  const matching = rows
     .filter((r) => r.status === view && (notes === 'all' || (notes === 'with') === Boolean(r.problem)))
     .sort((a, b) => Number(!!a.product?.manually_hidden) - Number(!!b.product?.manually_hidden))
+  // 50 at a time (components/admin/ShowMore.tsx); everything below acts on the rows drawn.
+  const { visible: shown, left, more } = useShowMore(matching, `${view}|${notes}`)
 
   // Approve all: pending rows in view WITHOUT a photo note and not being
   // edited, one at a time through the same route as the button (it refuses a
@@ -187,7 +190,7 @@ export default function DescriptionReviewTable({ rows }: { rows: DescriptionRevi
           )}
           {bulkRows.length > 0 && (
             <button onClick={approveAll} disabled={!!bulk} className="rounded-md border border-green-600 bg-white px-3 py-1.5 text-sm font-semibold text-green-700 hover:bg-green-50 disabled:opacity-60">
-              Approve all {bulkRows.length} without a note
+              Approve all {bulkRows.length} shown without a note
             </button>
           )}
         </div>
@@ -218,6 +221,7 @@ export default function DescriptionReviewTable({ rows }: { rows: DescriptionRevi
           </tbody>
         </table>
       </div>
+      <ShowMoreButton left={left} onMore={more} />
     </div>
   )
 }
