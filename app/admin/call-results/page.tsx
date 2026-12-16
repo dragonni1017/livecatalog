@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import { loadCallData, resultsFor, tally, tallyBy, WINDOW_DAYS, type Tally } from '@/lib/call-results'
 import { OUTCOME_LABEL } from '@/lib/followups'
 import { money, shortDate } from '@/lib/customer-activity'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Calls that worked' }
 
 export const dynamic = 'force-dynamic'
 

@@ -5,6 +5,9 @@ import { tierUnitPriceCents } from '@/lib/order-rules'
 import { loadPriceOptions, resolvePriceScope } from '@/lib/price-scope'
 import { caseOffer } from '@/lib/customer-pricing'
 import type { Category, Product } from '@/lib/types'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Price list' }
 
 export const dynamic = 'force-dynamic'
 

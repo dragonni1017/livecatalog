@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { SALES_TAX_FIELDS, type SalesTaxState } from '@/lib/sales-tax'
 import SalesTaxManager from './SalesTaxManager'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Sales tax' }
 
 export const dynamic = 'force-dynamic'
 

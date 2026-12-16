@@ -6,6 +6,9 @@ import LowStockEmailToggle from '@/components/admin/LowStockEmailToggle'
 import { getLowStockSettings } from '@/lib/alert-settings'
 import { isSmtpConfigured } from '@/lib/email'
 import { applyAdminProductFilters, resolveCategoryMemberIds, type AdminProductFilterParams } from '@/lib/admin-products'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Products & stock' }
 
 export const dynamic = 'force-dynamic'
 

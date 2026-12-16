@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { NEWSLETTER_TABLE, type SignupRow } from '@/lib/newsletter'
 import NewsletterTable from './NewsletterTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Newsletter' }
 
 export const dynamic = 'force-dynamic'
 

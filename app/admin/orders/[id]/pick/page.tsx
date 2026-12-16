@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase'
 import PrintButton from '@/components/admin/PrintButton'
 import type { OrderItemRecord, OrderRequest } from '@/lib/types'
 import { buildPickList } from '@/lib/pick-list'
+import { orderMetadata } from '@/lib/admin-order-title'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +37,10 @@ async function loadBins(db: Db, productIds: string[]): Promise<{ available: bool
 // The warehouse pick list for one order: every line with its pick bin, in
 // walking order (lib/pick-list.ts), a tick box per line, quantities in cases /
 // packs / pieces. Printed from the admin order page.
+export async function generateMetadata({ params }: PickPageProps) {
+  return orderMetadata(params, 'Pick')
+}
+
 export default async function PickListPage({ params }: PickPageProps) {
   const { id } = await params
   const db = getAdminClient()

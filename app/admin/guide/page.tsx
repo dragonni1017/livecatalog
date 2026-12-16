@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import PrintButton from '@/components/admin/PrintButton'
 import { DAILY, ROLES, WORKFLOWS } from '@/lib/admin-guide'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Admin guide' }
 
 export const dynamic = 'force-static'
 

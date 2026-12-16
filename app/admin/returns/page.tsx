@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import { loadReturns } from '@/lib/returns-db'
 import type { ReturnRequest } from '@/lib/returns'
 import ReturnsTable, { type ReturnRow } from './ReturnsTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Returns' }
 
 export const dynamic = 'force-dynamic'
 

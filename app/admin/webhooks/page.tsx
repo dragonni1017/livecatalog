@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { isMissingTable, type Delivery, type Endpoint } from '@/lib/webhooks'
 import WebhooksManager from './WebhooksManager'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Webhooks' }
 
 export const dynamic = 'force-dynamic'
 

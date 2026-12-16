@@ -5,6 +5,9 @@ import { getAdminClient } from '@/lib/supabase'
 import type { SyncRunRow } from '@/lib/sync-runs'
 import SyncRunHistory from './SyncRunHistory'
 import WooVisibilityRuns, { type WooVisibilityRun } from './WooVisibilityRuns'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Erply sync' }
 
 export const dynamic = 'force-dynamic'
 

@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import OrdersTable, { type OrderRow } from '@/components/admin/OrdersTable'
 import { waitingIds } from '@/lib/manager-approval'
 import { shippedIds } from '@/lib/shipments'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Orders' }
 
 export const dynamic = 'force-dynamic'
 

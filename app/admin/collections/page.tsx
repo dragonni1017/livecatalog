@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { COLLECTION_FIELDS, notLiveReason, todayPacific, type Collection } from '@/lib/collections'
 import { CollectionDetailsForm } from './CollectionEditor'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Collections' }
 
 export const dynamic = 'force-dynamic'
 

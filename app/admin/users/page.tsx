@@ -2,6 +2,9 @@ import { getAdminClient } from '@/lib/supabase'
 import { getSessionUser } from '@/lib/auth-server'
 import UsersTable, { UserAccount } from '@/components/admin/UsersTable'
 import type { User } from '@supabase/supabase-js'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Users' }
 
 export const dynamic = 'force-dynamic'
 

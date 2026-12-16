@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation'
 import { getAdminClient } from '@/lib/supabase'
 import { COLLECTION_FIELDS, loadCollectionProductIds, notLiveReason, type Collection } from '@/lib/collections'
 import { CollectionDetailsForm, CollectionProductsForm } from '../CollectionEditor'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Collection' }
 
 export const dynamic = 'force-dynamic'
 

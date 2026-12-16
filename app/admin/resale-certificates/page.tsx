@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import type { ResaleCertificate } from '@/lib/resale-certificates'
 import ResaleCertificateTable from './ResaleCertificateTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Resale certificates' }
 
 export const dynamic = 'force-dynamic'
 

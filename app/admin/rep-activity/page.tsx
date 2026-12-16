@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import { parseDays } from '@/lib/gone-quiet'
 import { RECENT_DAYS, ago } from '@/lib/followups'
 import { CALL_WINDOW_DAYS, loadRepActivity, type RepActivityData } from '@/lib/rep-activity'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Rep activity' }
 
 export const dynamic = 'force-dynamic'
 

@@ -4,6 +4,9 @@ import { resolveCdnImage } from '@/lib/image'
 import { extractPackSpec } from '@/lib/pack'
 import { DUP_DISMISS, DUP_REOPEN, dismissedGroups, findDuplicateGroups, type DecisionRow } from '@/lib/duplicates'
 import DuplicateGroups, { type DupGroupView } from '@/components/admin/DuplicateGroups'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Duplicates' }
 
 export const dynamic = 'force-dynamic'
 

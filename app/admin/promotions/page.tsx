@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import { PROMOTION_FIELDS, promotionStatus, type Promotion } from '@/lib/promotions'
 import { todayPacific } from '@/lib/collections'
 import PromotionsManager from './PromotionsManager'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Promotions' }
 
 export const dynamic = 'force-dynamic'
 

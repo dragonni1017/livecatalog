@@ -1,6 +1,9 @@
 import { getAdminClient } from '@/lib/supabase'
 import { resolveSkus } from '@/lib/qb-item-directory'
 import ItemPullPanel from './ItemPullPanel'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'QuickBooks items' }
 
 export const dynamic = 'force-dynamic'
 

@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import BinCapacityManager from '@/components/admin/BinCapacityManager'
 import BinCapacityCalculator from '@/components/admin/BinCapacityCalculator'
 import { binTypeIsUsable } from '@/lib/measurements'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Bins' }
 
 export const dynamic = 'force-dynamic'
 

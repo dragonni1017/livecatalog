@@ -1,4 +1,7 @@
 import LineCard, { type LineCardParams } from '@/components/line-card/LineCard'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Line card' }
 
 export const dynamic = 'force-dynamic'
 

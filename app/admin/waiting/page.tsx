@@ -4,6 +4,9 @@ import { loadWaitingQueues } from '@/lib/waiting-load'
 import { WHO_ORDER, type Who } from '@/lib/waiting-queues'
 import { loadWaitingBaseline, saveWaitingSnapshot } from '@/lib/waiting-snapshots'
 import { queueTrend } from '@/lib/waiting-trend'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Waiting on people' }
 
 export const dynamic = 'force-dynamic'
 

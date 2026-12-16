@@ -7,6 +7,7 @@ import type { OrderItemRecord, OrderRequest } from '@/lib/types'
 import { orderTaxLine, TAX_ESTIMATE_NOTE } from '@/lib/sales-tax'
 import { unitLabel } from '@/lib/order-units'
 import { loadCasePrices, paidPrice } from '@/lib/order-line-price'
+import { orderMetadata } from '@/lib/admin-order-title'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,6 +32,10 @@ interface PrintPageProps {
 
 // Print-optimized sales order, one per order request. The worker prints it (or
 // saves as PDF from the browser dialog) and keys it into QuickBooks Desktop.
+export async function generateMetadata({ params }: PrintPageProps) {
+  return orderMetadata(params, 'Sales order')
+}
+
 export default async function SalesOrderPrintPage({ params }: PrintPageProps) {
   const { id } = await params
   const db = getAdminClient()

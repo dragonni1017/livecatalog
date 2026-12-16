@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { loadSkuMatch, type SkuMatchReport } from '@/lib/sku-match'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'SKU match' }
 
 export const dynamic = 'force-dynamic'
 

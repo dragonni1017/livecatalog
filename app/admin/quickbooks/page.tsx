@@ -1,5 +1,8 @@
 import { getAdminClient } from '@/lib/supabase'
 import QbSyncErrors from '@/components/admin/QbSyncErrors'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'QuickBooks setup' }
 
 // Without this, Next can statically freeze getSyncErrors()'s DB query at
 // build time -- confirmed live 2026-08-31: a probe row inserted after the

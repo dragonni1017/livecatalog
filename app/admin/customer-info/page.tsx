@@ -3,6 +3,9 @@ import { getAdminClient } from '@/lib/supabase'
 import type { SuggestStatus } from '@/lib/customer-info-suggestions'
 import { loadSuggestions, SuggestionsUnavailableError, type SuggestionView } from '@/lib/customer-info-suggestions-db'
 import SuggestionsTable from './SuggestionsTable'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Customer info from reps' }
 
 export const dynamic = 'force-dynamic'
 

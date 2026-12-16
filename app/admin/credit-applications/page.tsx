@@ -2,6 +2,9 @@ import { getAdminClient } from '@/lib/supabase'
 import Link from 'next/link'
 import CreditApplicationTable, { type CreditApplication } from './CreditApplicationTable'
 import { creditHistory, type CreditHistory, type HistoryQbCustomer } from '@/lib/credit-history'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Net-terms applications' }
 
 export const dynamic = 'force-dynamic'
 

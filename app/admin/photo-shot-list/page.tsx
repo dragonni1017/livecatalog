@@ -5,6 +5,9 @@ import { loadNoResultEvents } from '@/lib/hidden-search-demand-load'
 import { rankShotList, shotReasons, type ShotListInput } from '@/lib/photo-shot-list'
 import PrintButton from '@/components/admin/PrintButton'
 import ShotRowPhoto from '@/components/admin/ShotRowPhoto'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Photo shot list' }
 
 export const dynamic = 'force-dynamic'
 
