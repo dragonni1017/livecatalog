@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/supabase'
 import { getActorEmail } from '@/lib/auth-server'
 import { logAudit } from '@/lib/audit'
+import { refreshProductPage } from '@/lib/product-page-cache'
 import {
   fetchReceivingCohort,
   parseSkuList,
@@ -89,6 +90,7 @@ export async function POST(request: NextRequest) {
       }
 
       unhidden.push(sku)
+      refreshProductPage(row.id)
       await logAudit({
         action: 'product_unhidden',
         entity_type: 'product',

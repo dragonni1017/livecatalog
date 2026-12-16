@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth-server'
+import { refreshProductPage } from '@/lib/product-page-cache'
 import {
   CASE_MEASUREMENT_FIELDS,
   CASE_MEASUREMENT_LABELS,
@@ -294,6 +295,7 @@ export async function PATCH(request: NextRequest) {
         { status: 409 },
       )
     }
+    refreshProductPage(id)
 
     // A product whose price is held for Erply (migration 0068) keeps its hold
     // in step with an edit here, or the next sync would put the old held
