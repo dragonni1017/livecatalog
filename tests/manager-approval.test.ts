@@ -14,6 +14,7 @@ const st = vi.hoisted(() => ({
   failUpdates: 0,
   session: null as null | { id: string; email: string; app_metadata: { role: string } },
   submitted: null as null | Row,
+  erplyWriteOffs: [] as string[],
 }))
 
 vi.mock('../lib/order-emails', () => ({ notifyOrderStatusChange: async () => { st.log.push('email') }, notifyReps: async () => {}, notifyCustomer: async () => {} }))
@@ -21,6 +22,8 @@ vi.mock('../lib/audit', () => ({ logAudit: async (e: Row) => { st.audits.push(e)
 vi.mock('../lib/auth-server', () => ({ getSessionUser: async () => st.session, getActorEmail: async () => 'boss@ly-usa.com' }))
 vi.mock('../lib/display-settings', () => ({ getDisplaySettings: async () => ({ prices_require_tier: false }) }))
 vi.mock('../lib/order-auto-assign', () => ({ autoAssignOrder: async () => {} }))
+// Shipped orders come off Erply stock (lib/order-erply-stock.ts): record each call.
+vi.mock('../lib/order-erply-stock', () => ({ writeOffOrderInErply: async (_db: unknown, id: string, ref: string) => { st.erplyWriteOffs.push(`${id}:${ref}`); return { status: 'written', written: [], notInErply: [] } } }))
 vi.mock('../lib/supabase', () => {
   const NEW_COLS = ['needs_manager_approval', 'manager_custom_prices', 'manager_approved_at', 'manager_approved_by']
   const products = [{ id: 'p1', sku: 'A1', name: 'Bow', price_cents: 500, case_price_cents: null, stock_qty: 1000, is_active: true, manually_hidden: false, volume_tiers: null }]
@@ -133,6 +136,7 @@ describe('PATCH /admin/api/orders on a held order', () => {
     expect((await res.json()).error).toBe(HELD_MESSAGE)
     expect(st.log).toEqual([])
     expect(st.orders[0].status).toBe('new')
+    expect(st.erplyWriteOffs).toEqual([]) // never taken off Erply stock
   })
 
   it('refuses "entered in QuickBooks" too, but other statuses and un-ticking still work', async () => {
@@ -146,6 +150,18 @@ describe('PATCH /admin/api/orders on a held order', () => {
     st.orders = [heldOrder({ manager_approved_at: '2026-12-09T10:00:00Z' })]
     expect((await patch({ id: ID, status: 'converted' })).status).toBe(200)
     expect(st.log).toContain('insert:qb_sync_queue')
+  })
+
+  it('Converted takes the order off Erply stock once; saving Converted again does not', async () => {
+    st.erplyWriteOffs = []
+    st.orders = [{ id: ID, status: 'new', entered_in_qb: false, reference_code: 'ORD-9', stock_decremented_at: null, first_response_at: null }]
+    expect((await patch({ id: ID, status: 'converted' })).status).toBe(200)
+    expect(st.erplyWriteOffs).toEqual([`${ID}:ORD-9`])
+    expect(st.orders[0].stock_decremented_at).toBeTruthy()
+    expect((await patch({ id: ID, status: 'converted' })).status).toBe(200)
+    expect((await patch({ id: ID, status: 'contacted' })).status).toBe(200)
+    expect((await patch({ id: ID, status: 'converted' })).status).toBe(200)
+    expect(st.erplyWriteOffs).toHaveLength(1)
   })
 
   it('an order with no custom prices converts as before, also before migration 0112', async () => {

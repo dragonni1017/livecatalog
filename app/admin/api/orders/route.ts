@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { OrderStatus } from '@/lib/types'
 import { logAudit } from '@/lib/audit'
+import { getActorEmail } from '@/lib/auth-server'
 import { notifyOrderStatusChange } from '@/lib/order-emails'
 import { HELD_MESSAGE, loadHold } from '@/lib/manager-approval'
 import { emitOrderEventLater } from '@/lib/webhooks'
@@ -157,6 +158,12 @@ export async function PATCH(request: NextRequest) {
       if (failed.length > 0) {
         console.error('[admin/orders PATCH] stock decrement failed for some items:', failed)
       }
+      // And off Erply stock, the master the nightly sync copies back
+      // (lib/order-erply-stock.ts): once, under the same guard. Never throws;
+      // an Erply problem is recorded in audit_log, the status change stands.
+      const { writeOffOrderInErply } = await import('@/lib/order-erply-stock')
+      const actor = (await getActorEmail().catch(() => null)) ?? 'admin'
+      await writeOffOrderInErply(db, id, current?.reference_code ?? id, actor)
     }
 
     return NextResponse.json({ ok: true })
