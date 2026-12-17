@@ -264,21 +264,24 @@ export async function notifyCustomer(args: {
    * migration 0093): items and quantities only, no prices, subtotal or tax.
    */
   hidePrices?: boolean
+  /** Stock hidden from customers (lib/stock-visibility.ts): no "(N on backorder)" notes. */
+  hideBackorders?: boolean
 }): Promise<void> {
   if (!isSmtpConfigured()) {
     console.log('[orders] SMTP not set — skipping customer confirmation')
     return
   }
 
-  const { referenceCode, accessToken, contact, lineItems, subtotalCents, tax, hidePrices = false } = args
+  const { referenceCode, accessToken, contact, lineItems, subtotalCents, tax, hidePrices = false, hideBackorders = false } = args
   const to = contact.email.trim()
+  const note = (li: LineItem) => (hideBackorders ? '' : backorderNote(li))
   const subject = `We received your order request — ${referenceCode}`
 
   const itemLines = lineItems
     .map((li) =>
       hidePrices
-        ? `  ${qtyText(li)} × ${li.name} (${li.sku})${backorderNote(li)}`
-        : `  ${qtyText(li)} × ${li.name} (${li.sku})${paidText(li)} = ${formatPriceCents(li.line_total_cents)}${backorderNote(li)}`,
+        ? `  ${qtyText(li)} × ${li.name} (${li.sku})${note(li)}`
+        : `  ${qtyText(li)} × ${li.name} (${li.sku})${paidText(li)} = ${formatPriceCents(li.line_total_cents)}${note(li)}`,
     )
     .join('\n')
   const totals = hidePrices

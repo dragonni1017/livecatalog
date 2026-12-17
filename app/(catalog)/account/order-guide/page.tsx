@@ -6,6 +6,8 @@ import { getPriceAudience } from '@/lib/price-access'
 import { GuideUnavailableError, loadGuide } from '@/lib/order-guide-db'
 import type { GuideItemView } from '@/lib/order-guide'
 import OrderGuideEditor from '@/components/catalog/OrderGuideEditor'
+import { getDisplaySettings } from '@/lib/display-settings'
+import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,7 +38,7 @@ export default async function OrderGuidePage() {
       {items === null ? (
         <p className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">Order guides aren&apos;t available yet.</p>
       ) : (
-        <OrderGuideEditor initial={items} mode="customer" saveUrl="/api/account/order-guide" />
+        <OrderGuideEditor initial={items} mode="customer" saveUrl="/api/account/order-guide" showStock={!stockHiddenFromCustomers(await getDisplaySettings())} />
       )}
     </div>
   )

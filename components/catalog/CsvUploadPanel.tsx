@@ -12,7 +12,8 @@ interface LookupProduct {
   /** null while prices are for approved customers only (migration 0093). */
   price_cents: number | null
   image_url: string | null
-  stock_qty: number
+  /** Absent while stock is hidden from customers: the row is added like any other. */
+  stock_qty?: number
 }
 
 type CsvRow = {
@@ -74,7 +75,7 @@ export default function CsvUploadPanel({ addItem }: CsvUploadPanelProps) {
           if ('error' in line) return { ...row, status: 'unit', productName: match.name, message: line.error }
           // Same threshold as AddToCartButton — never add what the normal
           // per-product flow would block.
-          if (match.stock_qty <= 0) return { ...row, status: 'outOfStock', productName: match.name, label: line.label }
+          if (match.stock_qty !== undefined && match.stock_qty <= 0) return { ...row, status: 'outOfStock', productName: match.name, label: line.label }
           return { ...row, status: 'valid', productName: match.name, label: line.label }
         }),
       )

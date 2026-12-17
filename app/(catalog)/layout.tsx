@@ -13,6 +13,8 @@ import { showAllProducts } from '@/lib/admin-catalog-view'
 import AdminViewBar from '@/components/catalog/AdminViewBar'
 import { getDisplaySettings } from '@/lib/display-settings'
 import { PriceGateProvider } from '@/lib/price-gate-context'
+import { StaffStockProvider } from '@/components/catalog/StaffStock'
+import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
 
 // Fetching tiers here (a plain DB read, no cookies()/headers()) is safe for
 // ISR/static rendering — TierSwitcher decides client-side whether to show
@@ -22,6 +24,8 @@ export default async function CatalogLayout({ children }: { children: React.Reac
 
   return (
     <PriceGateProvider gated={settings.prices_require_tier}>
+    {/* Reps and admins get stock separately while it's hidden from customers. */}
+    <StaffStockProvider active={stockHiddenFromCustomers(settings)}>
     <FavoritesProvider>
     <div className="min-h-screen bg-gray-50">
       {/* Sticky top nav */}
@@ -109,6 +113,7 @@ export default async function CatalogLayout({ children }: { children: React.Reac
       <MobileQuoteBar />
     </div>
     </FavoritesProvider>
+    </StaffStockProvider>
     </PriceGateProvider>
   )
 }

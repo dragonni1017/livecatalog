@@ -8,6 +8,8 @@ import { caseBreakSize, caseMultiplierOf, loadOrderWholesale, resolveCustomerPri
 import { loadPromotion, priceWithPromotion } from '@/lib/promotions'
 import { clientIp, createRateLimiter } from '@/lib/rate-limit'
 import { getPriceAudience } from '@/lib/price-access'
+import { getDisplaySettings } from '@/lib/display-settings'
+import { isStaffRole, stockHiddenFromCustomers } from '@/lib/stock-visibility'
 import { unitSizes, type UnitSizes } from '@/lib/order-units'
 
 export const dynamic = 'force-dynamic'
@@ -158,7 +160,10 @@ export async function POST(request: NextRequest) {
     // Units per line over stock, for the cart's Backorder badge. Not the stock
     // level as such, though qty minus this gives it for a backordered line;
     // telling the buyer what's backordered can't avoid that.
-    const backorders = Object.fromEntries(
+    // None while stock is hidden from customers (lib/stock-visibility.ts),
+    // unless a rep/admin asks: the badge gives the stock level away.
+    const hideStock = stockHiddenFromCustomers(await getDisplaySettings()) && !isStaffRole(sessionUser?.app_metadata?.role)
+    const backorders = hideStock ? {} : Object.fromEntries(
       built.lineItems.filter((li) => li.backorder_qty > 0).map((li) => [li.product_id, li.backorder_qty]),
     )
     // Piece / pack / case sizes from each product's own name, so the cart can

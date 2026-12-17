@@ -10,6 +10,8 @@ import { getPriceAudience } from '@/lib/price-access'
 import ReorderButton from '@/components/catalog/ReorderButton'
 import BuyAgain from '@/components/catalog/BuyAgain'
 import { loadBuyAgain, type BuyAgainItem } from '@/lib/buy-again'
+import { getDisplaySettings } from '@/lib/display-settings'
+import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
 
 
 function statusBadge(status: OrderStatus) {
@@ -149,7 +151,7 @@ export default async function MyOrdersPage() {
         </a>
       )}
 
-      {buyAgain.length > 0 && <BuyAgain items={buyAgain} />}
+      {buyAgain.length > 0 && <BuyAgain items={buyAgain} showStock={!stockHiddenFromCustomers(await getDisplaySettings())} />}
 
       {/* Results */}
       {orders !== null && (

@@ -13,7 +13,8 @@ interface LookupProduct {
   /** null while prices are for approved customers only (migration 0093). */
   price_cents: number | null
   image_url: string | null
-  stock_qty: number
+  /** Absent while stock is hidden from customers: nothing is flagged. */
+  stock_qty?: number
 }
 
 // Each line is "SKU", "SKU 12", "SKU, 12" or "SKU 2cs" / "SKU 3 packs":
@@ -59,7 +60,7 @@ export default function QuickOrder() {
         }
         // Sold out still goes on the quote as a backorder, same as
         // AddToCartButton; listed so the buyer knows. Stock is in pieces.
-        if (p.stock_qty < line.pieces) outOfStock.push(sku)
+        if (p.stock_qty !== undefined && p.stock_qty < line.pieces) outOfStock.push(sku)
         addItem(
           { productId: p.id, sku: p.sku, name: p.name, priceCents: p.price_cents ?? 0, imageUrl: p.image_url, unit: line.unit, unitSize: line.unitSize },
           line.pieces,

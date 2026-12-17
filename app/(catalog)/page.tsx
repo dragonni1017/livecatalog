@@ -24,6 +24,7 @@ import { loadSearchVocabulary } from '@/lib/search-vocab'
 import { showAllProducts } from '@/lib/admin-catalog-view'
 import { getDisplaySettings } from '@/lib/display-settings'
 import { catalogMetadata } from '@/lib/catalog-metadata'
+import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
 import { loadCategoryList } from '@/lib/category-list'
 import type { Metadata } from 'next'
 
@@ -63,7 +64,10 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const showAll = await showAllProducts()
   // "Show prices only to approved customers" (migration 0093): no price
   // filter or price sort either, or a guest could narrow prices down with them.
-  const pricesGated = (await getDisplaySettings()).prices_require_tier
+  const displaySettings = await getDisplaySettings()
+  const pricesGated = displaySettings.prices_require_tier
+  // Stock hidden from customers (lib/stock-visibility.ts): no "In stock only" filter.
+  const stockHidden = stockHiddenFromCustomers(displaySettings)
 
   // Unknown values are ignored rather than echoed (same reasoning as price).
   const soldBy = parseSoldBy(soldByRaw)
@@ -77,7 +81,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
 
   const viewDefaultSort = defaultSort({ q, category, dept: deptParam })
   const sort = pricesGated && sortParam?.startsWith('price') ? viewDefaultSort : (sortParam ?? viewDefaultSort)
-  const inStock = instock === '1'
+  const inStock = !stockHidden && instock === '1'
   const minCents = minPrice ? Math.round(parseFloat(minPrice) * 100) : null
   const maxCents = maxPrice ? Math.round(parseFloat(maxPrice) * 100) : null
   const perRaw = parseInt(perParam ?? '', 10)
@@ -417,7 +421,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               <div className="h-8 w-28 rounded-md bg-gray-200 animate-pulse" />
             </div>
           }>
-            <CatalogControls sort={sort} defaultSort={viewDefaultSort} inStock={inStock} perPage={pageSize} soldBy={soldBy ?? ''} caseSize={caseSize?.value ?? ''} hidePriceSort={pricesGated} />
+            <CatalogControls sort={sort} defaultSort={viewDefaultSort} hideStockFilter={stockHidden} inStock={inStock} perPage={pageSize} soldBy={soldBy ?? ''} caseSize={caseSize?.value ?? ''} hidePriceSort={pricesGated} />
           </Suspense>
         </div>
 

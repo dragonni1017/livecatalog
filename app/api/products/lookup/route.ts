@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/supabase'
 import { getPriceAudience } from '@/lib/price-access'
+import { getDisplaySettings } from '@/lib/display-settings'
+import { getSessionUser } from '@/lib/auth-server'
+import { isStaffRole, stockHiddenFromCustomers } from '@/lib/stock-visibility'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +31,11 @@ export async function POST(request: NextRequest) {
     // "Show prices only to approved customers" (migration 0093): no price for
     // anyone else; quick order adds them at $0 and the cart shows none.
     const priced = (await getPriceAudience(getAdminClient())) === 'priced'
-    const products = priced ? (data ?? []) : (data ?? []).map((p) => ({ ...p, price_cents: null }))
+    const withPrice = priced ? (data ?? []) : (data ?? []).map((p) => ({ ...p, price_cents: null }))
+    // Stock hidden from customers (lib/stock-visibility.ts): no stock_qty unless a rep/admin asks.
+    const hideStock = stockHiddenFromCustomers(await getDisplaySettings())
+      && !isStaffRole((await getSessionUser().catch(() => null))?.app_metadata?.role)
+    const products = hideStock ? withPrice.map((p) => { const rest: Record<string, unknown> = { ...p }; delete rest.stock_qty; return rest }) : withPrice
     return NextResponse.json({ products })
   } catch (err) {
     console.error('[products/lookup] error:', err)

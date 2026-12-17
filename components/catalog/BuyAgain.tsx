@@ -13,7 +13,7 @@ function monthYear(d: string): string {
 }
 
 /** /my-orders: the buyer's regular items (lib/buy-again.ts), to add back to the cart. */
-export default function BuyAgain({ items }: { items: BuyAgainItem[] }) {
+export default function BuyAgain({ items, showStock = true }: { items: BuyAgainItem[]; showStock?: boolean }) {
   const { addItem } = useCart()
   const router = useRouter()
   const [picked, setPicked] = useState<Set<string>>(() => new Set(items.map((i) => i.product.id)))
@@ -76,7 +76,7 @@ export default function BuyAgain({ items }: { items: BuyAgainItem[] }) {
                     </Link>
                     <span className="block text-xs text-gray-600">
                       <span className="font-mono">{i.product.sku}</span> · ordered {i.times} time{i.times === 1 ? '' : 's'}, last {monthYear(i.lastDate)}
-                      {i.product.stock_qty <= 0 && <span className="text-amber-800"> · out of stock</span>}
+                      {showStock && i.product.stock_qty <= 0 && <span className="text-amber-800"> · out of stock</span>}
                     </span>
                   </td>
                   <td className="px-3 py-3 text-right align-top">
