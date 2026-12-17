@@ -614,6 +614,34 @@ export async function getErplyProductByCode(
 }
 
 /**
+ * Erply productID and warehouse stock for each of `codes`, keyed by the
+ * upper-cased code: one getProducts (exact code, getStockInfo) per code, a few
+ * at a time. For a stock count (docs/STOCK-COUNT-PLAN.md): a bin holds a few
+ * dozen products, where the whole-catalog getErplyStockIndex walk takes 15+
+ * calls. A code Erply doesn't have is simply absent.
+ */
+export async function getErplyStockByCodes(
+  codes: string[],
+  warehouseId = 1,
+  concurrency = 4,
+): Promise<Map<string, { productId: number; stockQty: number }>> {
+  const out = new Map<string, { productId: number; stockQty: number }>()
+  if (!isConfigured() || !codes.length) return out
+  const sessionKey = await getSessionKey()
+  const queue = [...new Set(codes.map((c) => c.trim()).filter(Boolean))]
+  const worker = async () => {
+    for (let code = queue.shift(); code !== undefined; code = queue.shift()) {
+      const data = await erplyPost<ErplyProduct>({ request: 'getProducts', sessionKey, code, getStockInfo: '1' })
+      const k = code.toUpperCase()
+      const rec = data.records?.find((r) => (r.code ?? '').trim().toUpperCase() === k)
+      if (rec) out.set(k, { productId: rec.productID, stockQty: erplyQty(rec.warehouses?.[String(warehouseId)]?.totalInStock) })
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker))
+  return out
+}
+
+/**
  * Which of `codes` exist in Erply, active or not, as upper-cased codes. One
  * getProducts per code, a few at a time; a record only counts when its code
  * matches exactly, so a partial match can't pass. Used by the container check
