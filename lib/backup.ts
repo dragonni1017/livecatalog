@@ -99,6 +99,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   customer_item_cadence: 'rebuilt from qb_invoice_lines (lib/sales-stats.ts)',
   webhook_deliveries: 'a 30-day send log (lib/data-retention.ts)',
   qb_invoice_pull_state: 'pull progress',
+  qb_open_invoice_pull_state: 'pull progress',
   qb_sales_reps: 'rebuilt by the QuickBooks sales rep pull',
   qb_sales_rep_pull_state: 'pull progress',
   qb_customer_pull_state: 'pull progress',

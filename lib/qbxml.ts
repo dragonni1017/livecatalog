@@ -146,6 +146,15 @@ export function buildInvoicePullRq(args: {
   )
 }
 
+// Unpaid invoices of any age (migration 0123, lib/qb-open-invoice-pull.ts):
+// headers + details, no lines, no date filter. Element order is qbXML's:
+// MaxReturned, PaidStatus, IncludeRetElement.
+export function buildOpenInvoicePullRq(args: { iterator: 'Start' | 'Continue'; iteratorID?: string | null; maxReturned: number }): string {
+  const iterAttr = args.iterator === 'Continue' && args.iteratorID ? ` iterator="Continue" iteratorID="${xmlEscape(args.iteratorID)}"` : ' iterator="Start"'
+  const include = [...INVOICE_PULL_FIELDS, ...INVOICE_DETAIL_FIELDS].map((f) => `<IncludeRetElement>${f}</IncludeRetElement>`).join('')
+  return wrapQbxml(`<InvoiceQueryRq requestID="1"${iterAttr}><MaxReturned>${args.maxReturned}</MaxReturned><PaidStatus>NotPaidOnly</PaidStatus>${include}</InvoiceQueryRq>`)
+}
+
 // A name-filtered CustomerQueryRq/ItemQueryRq that finds nothing returns
 // statusCode 500 (statusSeverity "Warn"), not an empty success result — the
 // signal callers use to fall back to CustomerAddRq/ItemNonInventoryAddRq

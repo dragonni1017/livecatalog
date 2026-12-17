@@ -54,6 +54,12 @@ vi.mock('../lib/supabase', () => {
       lt: (k: string, v: string) => { filters.push((r) => String(r[k]) < v); return b },
       in: (k: string, v: unknown[]) => { filters.push((r) => v.includes(r[k])); return b },
       is: (k: string) => { filters.push((r) => r[k] == null); return b },
+      or: (expr: string) => {
+        const terms = expr.split(',').map((t) => { const [k, op, ...v] = t.split('.'); return { k, op, v: v.join('.') } })
+        const val = (v: string) => (v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : v)
+        filters.push((r) => terms.some((t) => (t.op === 'is' ? r[t.k] == null : r[t.k] === val(t.v))))
+        return b
+      },
       not: (k: string, o: string, v: string) => { const list = v.replace(/[()"]/g, '').split(','); filters.push((r) => !(o === 'in' ? list.includes(String(r[k])) : r[k] === v)); return b },
       order: () => b, limit: () => b, range: () => b,
       update: (p: Row) => { op = 'update'; payload = p; return b },
@@ -70,7 +76,7 @@ vi.mock('../lib/supabase', () => {
 })
 
 const { buildInvoicePullRq, parseInvoicePullRs } = await import('../lib/qbxml')
-const { requestInvoicePull, storeInvoicePage, autoRequestInvoicePull, windowStart } = await import('../lib/qb-invoice-pull')
+const { requestInvoicePull, storeInvoicePage, autoRequestInvoicePull, windowStart, dropInvoicesNotSeen } = await import('../lib/qb-invoice-pull')
 const { foldInvoices, matchesQuiet, daysSince } = await import('../lib/customer-activity')
 const { POST } = await import('../app/api/qbwc/route')
 
@@ -197,6 +203,41 @@ describe('a Web Connector session pulls invoice history', () => {
   const send = () => call(env(`<sendRequestXML xmlns="${NS}"><ticket>T1</ticket></sendRequestXML>`))
   const receive = (qbxml: string) => call(env(`<receiveResponseXML xmlns="${NS}"><ticket>T1</ticket><response>${esc(qbxml)}</response></receiveResponseXML>`))
   const unesc = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+
+  it('open invoices (0123): daily by itself, unpaid only with details, pages through, then marks paid what QuickBooks no longer returns', async () => {
+    // The weekly history pull ran just now, so this session goes to the open pull.
+    st.tables.qb_invoice_pull_state[0] = { ...st.tables.qb_invoice_pull_state[0], status: 'done', requested_at: new Date().toISOString(), completed_at: new Date().toISOString() }
+    st.tables.qb_open_invoice_pull_state = [{ id: 1, status: 'idle', iterator_id: null, pulled_count: 0, requested_at: null, completed_at: null, error_message: null }]
+    // Was unpaid; QuickBooks won't return it any more (paid since).
+    st.tables.qb_invoices = [{ txn_id: 'PAID', customer_list_id: 'L1', customer_name: 'Shop One', txn_date: '2024-03-01', subtotal_cents: 5000, ref_number: '0007', is_paid: false, balance_cents: 5000, pulled_at: '2000-01-01T00:00:00Z' }]
+    const open = (txn: string, refNo: string, bal: string) => `<InvoiceRet><TxnID>${txn}</TxnID><CustomerRef><ListID>L1</ListID><FullName>Shop One</FullName></CustomerRef><TxnDate>2024-02-01</TxnDate><Subtotal>${bal}</Subtotal><RefNumber>${refNo}</RefNumber><DueDate>2024-03-02</DueDate><BalanceRemaining>${bal}</BalanceRemaining><IsPaid>false</IsPaid></InvoiceRet>`
+    const first = unesc(await send())
+    expect(first).toContain('<PaidStatus>NotPaidOnly</PaidStatus>')
+    expect(first).toContain('<IncludeRetElement>BalanceRemaining</IncludeRetElement>')
+    expect(first).not.toContain('TxnDateRangeFilter')
+    expect(first).not.toContain('IncludeLineItems')
+    expect(st.tables.qb_sessions[0].pending_request_kind).toBe('open_invoice_query')
+    await receive(invoiceRs(open('O-1', '001234', '400.50'), 'iteratorRemainingCount="1" iteratorID="{op}"'))
+    expect(st.tables.qb_open_invoice_pull_state[0]).toMatchObject({ status: 'in_progress', iterator_id: '{op}' })
+    expect(unesc(await send())).toContain('iterator="Continue" iteratorID="{op}"')
+    await receive(invoiceRs(open('O-2', '001235', '99.00'), 'iteratorRemainingCount="0" iteratorID="{op}"'))
+    expect(st.tables.qb_open_invoice_pull_state[0]).toMatchObject({ status: 'done', pulled_count: 2 })
+    const by = Object.fromEntries(st.tables.qb_invoices.map((r) => [r.txn_id, r]))
+    expect(by['O-1']).toMatchObject({ ref_number: '001234', balance_cents: 40050, is_paid: false, due_date: '2024-03-02' })
+    expect(by.PAID).toMatchObject({ is_paid: true, balance_cents: 0 })
+    expect(st.tables.audit_log).toContainEqual(expect.objectContaining({ action: 'qb_open_invoices_marked_paid' }))
+  })
+
+  it('the weekly cleanup keeps unpaid invoices (the open pull looks after them); paid and pre-details ones go', async () => {
+    st.tables.qb_invoices = [
+      { txn_id: 'UNPAID-OLD', is_paid: false, pulled_at: '2000-01-01T00:00:00Z' },
+      { txn_id: 'PAID-OLD', is_paid: true, pulled_at: '2000-01-01T00:00:00Z' },
+      { txn_id: 'NODETAIL-OLD', is_paid: null, pulled_at: '2000-01-01T00:00:00Z' },
+      { txn_id: 'FRESH', is_paid: true, pulled_at: '2030-01-01T00:00:00Z' },
+    ]
+    await dropInvoicesNotSeen((await import('../lib/supabase')).getAdminClient() as never, '2026-12-17T00:00:00Z')
+    expect(st.tables.qb_invoices.map((r) => r.txn_id).sort()).toEqual(['FRESH', 'UNPAID-OLD'])
+  })
 
   it('requests itself (first time), pages through, keeps the session open, then drops invoices it no longer sees', async () => {
     st.tables.qb_invoices = [{ txn_id: 'OLD', customer_list_id: 'L9', customer_name: null, txn_date: '2025-01-01', subtotal_cents: 1, pulled_at: '2000-01-01T00:00:00Z' }]

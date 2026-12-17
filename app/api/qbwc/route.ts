@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse, after } from 'next/server'
+import { autoRequestOpenInvoicePull, buildOpenInvoicePullRequest, getOpenInvoicePullState, markPaidNotSeen, updateOpenInvoicePullState } from '@/lib/qb-open-invoice-pull'
 import { XMLParser } from 'fast-xml-parser'
 import { getAdminClient } from '@/lib/supabase'
 import { ilikeExact } from '@/lib/order-access'
@@ -173,6 +174,8 @@ type PendingRequestKind =
   | 'invoice_query'
   // QuickBooks' sales rep list, one request (lib/qb-sales-reps.ts, migration 0108).
   | 'sales_rep_query'
+  // Unpaid invoices, any age, daily (lib/qb-open-invoice-pull.ts, migration 0123).
+  | 'open_invoice_query'
 
 interface QbSession {
   ticket: string
@@ -457,6 +460,12 @@ async function handleSendRequestXML(db: Db, params: any): Promise<string> {
       return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildInvoicePullRequest(pull)))
     }
     await clearPending(db, ticket)
+  } else if (session.pending_request_kind === 'open_invoice_query') {
+    const pull = await getOpenInvoicePullState(db)
+    if (pull && pull.status === 'in_progress') {
+      return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildOpenInvoicePullRequest(pull)))
+    }
+    await clearPending(db, ticket)
   } else if (!session.pending_request_kind) {
     // Not mid any other flow — check whether admin has requested a pull.
     // Customers first, then items: if both are requested they run in
@@ -485,6 +494,15 @@ async function handleSendRequestXML(db: Db, params: any): Promise<string> {
       if (invoicePull.status === 'requested') await updateInvoicePullState(db, { status: 'in_progress' })
       await setPending(db, ticket, 'invoice_query', null, null)
       return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildInvoicePullRequest(invoicePull)))
+    }
+    // Unpaid invoices, any age, once a day: what customers owe, current within
+    // a day (docs/CUSTOMER-INVOICES-PLAN.md). Null before migration 0123.
+    await autoRequestOpenInvoicePull(db)
+    const openPull = await getOpenInvoicePullState(db)
+    if (openPull && (openPull.status === 'requested' || openPull.status === 'in_progress')) {
+      if (openPull.status === 'requested') await updateOpenInvoicePullState(db, { status: 'in_progress' })
+      await setPending(db, ticket, 'open_invoice_query', null, null)
+      return simpleResult('sendRequestXML', 'sendRequestXMLResult', xmlEscape(buildOpenInvoicePullRequest(openPull)))
     }
     // Once a day the item pull requests itself (lib/qb-change-capture.ts), so
     // QuickBooks price/description changes reach /admin/quickbooks-changes
@@ -905,6 +923,26 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
         await updateInvoicePullState(db, { status: 'done', iterator_id: null, pulled_count: pulledSoFar, completed_at: new Date().toISOString() })
         await dropInvoicesNotSeen(db, pull?.requested_at ?? null)
         if (withLines) await dropInvoiceLinesNotSeen(db, pull?.requested_at ?? null)
+      }
+    }
+  } else if (session?.pending_request_kind === 'open_invoice_query') {
+    const result = parseInvoicePullRs(responseXml, { withDetails: true })
+    const pull = await getOpenInvoicePullState(db)
+    const pulledSoFar = (pull?.pulled_count ?? 0) + result.invoices.length
+    if (!result.status.ok) {
+      await updateOpenInvoicePullState(db, { status: 'error', iterator_id: null, error_message: result.status.message || 'Open invoice pull failed' })
+    } else {
+      const storeFailed = await storeInvoicePage(db, result.invoices, new Date().toISOString(), true)
+      if (storeFailed) {
+        await updateOpenInvoicePullState(db, { status: 'error', iterator_id: null, error_message: storeFailed })
+      } else if (result.iteratorId && (result.remainingCount ?? 0) > 0) {
+        await updateOpenInvoicePullState(db, { status: 'in_progress', iterator_id: result.iteratorId, pulled_count: pulledSoFar })
+        shouldClearPending = false
+      } else {
+        // Complete: still-unpaid invoices QuickBooks didn't return were paid.
+        const paid = await markPaidNotSeen(db, pull?.requested_at ?? null)
+        await updateOpenInvoicePullState(db, { status: 'done', iterator_id: null, pulled_count: pulledSoFar, completed_at: new Date().toISOString() })
+        if (paid) await db.from('audit_log').insert({ action: 'qb_open_invoices_marked_paid', entity_type: 'qb_invoice_pull', entity_id: '1', entity_label: 'open invoices', new_value: `${paid} invoice(s) paid since the last pull`, performed_by: 'qbwc' })
       }
     }
   }
