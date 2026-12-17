@@ -50,7 +50,7 @@ not an overwrite).
 | 2 | **Count screen** (`/admin/count`, phone-first): bin picker (scan or list), snapshot from Erply, scan/type barcode or SKU, big number entry, save per line, "not here = 0", add unassigned items. | L |
 | 3 | **Review and apply**: preview with flags, apply to Erply (write-offs then registrations, batched), read back, mirror catalog, audit + `stock_adjustments`, per-line results; undo = the opposite movement for a just-applied count. | M |
 | 4 | **Keep it right** (done 2026-12-17, `lib/order-erply-stock.ts`): Converted order -> Erply write-off per line, once, under the same `stock_decremented_at` guard (0037); the catalog decrement stays (the nightly sync then agrees). Reason: Erply's "Wholesale shipment" write-off reason once the owner adds it (looked up by name), else 4. Best-effort: an Erply error is in audit_log (`order_erply_stock_failed`), never retried, never blocks Converted. Off with `ORDER_ERPLY_WRITEOFF=off`. | M |
-| 5 | **Progress**: `/admin/count` overview: bins counted / not, last counted date, products never counted (still on the fake 1000), "count next" (oldest count first, best sellers first via `product_sales_stats`); dashboard tile. | M |
+| 5 | **Progress** (done 2026-12-17, `lib/stock-count-progress.ts`): top of `/admin/count`: counted of total, still on the fake 1000, stale (> 90 days); "Count next" (uncounted or stale, weighted 1 + stores in 90 days, one tap starts it); every bin/category with counted / never / stale / last counted. Dashboard: "Stock counts to apply" to-do tile and a "Stock count" everyday tile. | M |
 
 ## Safety
 
