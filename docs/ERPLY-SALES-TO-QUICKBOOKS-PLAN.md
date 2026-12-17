@@ -3,6 +3,9 @@
 Status: **plan, nothing built** (2026-12-03). Needs answers from whoever keeps
 the books (section 1) before any code.
 
+The questions in section 1, rewritten as a plain-language answer sheet for the
+bookkeeper (2026-12-17): `docs/ERPLY-SALES-BOOKKEEPER-HANDOFF.md`.
+
 ## Why
 
 The warehouse is going live on Erply's register (warehouse 1, register
