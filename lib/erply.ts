@@ -477,6 +477,58 @@ export async function saveInventoryRegistration(
   return { batches }
 }
 
+export interface StockWriteOffItem {
+  productId: number
+  removeQty: number
+}
+
+/**
+ * Erply reason for a stock-count write-off (getReasonCodes, 2026-12-17: 1
+ * samples, 2 depreciation, 3 broken items, 4 warehouse leftovers, 5 data
+ * correction - duplicate entry). 4 is what the owner chose in 2026-08 for the
+ * same job (taking the fake test stock back down). Add a "Stock count" reason
+ * in Erply and change this to use it instead.
+ */
+export const STOCK_COUNT_WRITEOFF_REASON_ID = 4
+
+/**
+ * Removes stock in Erply: the counterpart of saveInventoryRegistration (Erply
+ * has no "set stock to N"). Same once-only rule: calling this twice removes
+ * twice. Batched 50 per request; the caller verifies by re-reading stock.
+ */
+export async function saveInventoryWriteOff(
+  items: StockWriteOffItem[],
+  reasonId: number = STOCK_COUNT_WRITEOFF_REASON_ID,
+  warehouseId = 1,
+): Promise<{ batches: number }> {
+  if (!isConfigured()) {
+    throw new Error(
+      'Erply is not configured in this environment (ERPLY_CLIENT_CODE / ERPLY_USERNAME / ERPLY_PASSWORD). Stock was NOT written off.',
+    )
+  }
+  const real = items.filter((i) => i.removeQty > 0)
+  if (real.length === 0) return { batches: 0 }
+
+  const sessionKey = await getSessionKey()
+  let batches = 0
+  for (let i = 0; i < real.length; i += REGISTRATION_BATCH_SIZE) {
+    const chunk = real.slice(i, i + REGISTRATION_BATCH_SIZE)
+    const params: Record<string, string> = {
+      request: 'saveInventoryWriteOff',
+      sessionKey,
+      warehouseID: String(warehouseId),
+      reasonID: String(reasonId),
+    }
+    chunk.forEach((c, idx) => {
+      params[`productID${idx + 1}`] = String(c.productId)
+      params[`amount${idx + 1}`] = String(c.removeQty)
+    })
+    await erplyPost(params)
+    batches++
+  }
+  return { batches }
+}
+
 // ── Receiving Phase 2: product creation ──────────────────────────────────────
 
 export interface ErplyProductGroup {
