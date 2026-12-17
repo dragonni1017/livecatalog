@@ -120,6 +120,9 @@ export function buildItemFullQueryRq(args: {
 // (no addresses, memos or links).
 export const INVOICE_PULL_FIELDS = ['TxnID', 'CustomerRef', 'TxnDate', 'Subtotal'] as const
 export const INVOICE_LINE_FIELDS = ['InvoiceLineRet', 'InvoiceLineGroupRet'] as const
+// withDetails (migration 0122, customer invoices): invoice number, due date,
+// amount still owed, paid flag, terms and PO. Still only what's parsed.
+export const INVOICE_DETAIL_FIELDS = ['RefNumber', 'DueDate', 'BalanceRemaining', 'IsPaid', 'TermsRef', 'PONumber'] as const
 export function buildInvoicePullRq(args: {
   iterator: 'Start' | 'Continue'
   iteratorID?: string | null
@@ -127,12 +130,13 @@ export function buildInvoicePullRq(args: {
   /** yyyy-mm-dd, inclusive. */
   fromDate: string
   withLines?: boolean
+  withDetails?: boolean
 }): string {
   const iterAttr =
     args.iterator === 'Continue' && args.iteratorID
       ? ` iterator="Continue" iteratorID="${xmlEscape(args.iteratorID)}"`
       : ` iterator="Start"`
-  const fields = args.withLines ? [...INVOICE_PULL_FIELDS, ...INVOICE_LINE_FIELDS] : INVOICE_PULL_FIELDS
+  const fields: string[] = [...INVOICE_PULL_FIELDS, ...(args.withDetails ? INVOICE_DETAIL_FIELDS : []), ...(args.withLines ? INVOICE_LINE_FIELDS : [])]
   const include = fields.map((f) => `<IncludeRetElement>${f}</IncludeRetElement>`).join('')
   return wrapQbxml(
     `<InvoiceQueryRq requestID="1"${iterAttr}><MaxReturned>${args.maxReturned}</MaxReturned>` +
@@ -511,8 +515,22 @@ export interface QbInvoiceHeader {
   /** yyyy-mm-dd */
   txnDate: string
   subtotalCents?: number
+  /** Only when the pull asked for details (withDetails, migration 0122). */
+  details?: QbInvoiceDetails
   /** Only when the pull asked for lines (withLines). */
   lines?: QbInvoiceLine[]
+}
+
+export interface QbInvoiceDetails {
+  /** The invoice number, as typed (text: leading zeros kept). */
+  refNumber: string | null
+  /** yyyy-mm-dd */
+  dueDate: string | null
+  /** Still owed. */
+  balanceCents: number | null
+  isPaid: boolean | null
+  terms: string | null
+  poNumber: string | null
 }
 
 /** One item line of an invoice (lines inside an item group are flattened in). */
@@ -566,13 +584,30 @@ function invoiceLines(r: any): QbInvoiceLine[] {
   return out
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function invoiceDetails(r: any): QbInvoiceDetails {
+  const text = (v: unknown) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim())
+  const due = text(r.DueDate)
+  const bal = num(r.BalanceRemaining)
+  const paid = text(r.IsPaid)
+  return {
+    refNumber: text(r.RefNumber),
+    dueDate: due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null,
+    balanceCents: bal !== undefined ? Math.round(bal * 100) : null,
+    isPaid: paid === null ? null : paid === 'true',
+    terms: text(r.TermsRef?.FullName),
+    poNumber: text(r.PONumber),
+  }
+}
+
 /**
  * InvoiceQueryRs from buildInvoicePullRq. statusCode 1 ("did not find a
  * matching object") is no invoices in the window, not a failure: it comes
  * back as ok with none. Rows without a TxnID, customer or date are skipped.
  */
-export function parseInvoicePullRs(xml: string): InvoicePullResult {
-  const rs = firstRsNode(xml, 'InvoiceQueryRs')
+export function parseInvoicePullRs(xml: string, opts: { withDetails?: boolean } = {}): InvoicePullResult {
+  // Text parser: an invoice number like "001234" keeps its zeros; numbers are converted below.
+  const rs = firstRsNode(xml, 'InvoiceQueryRs', textParser)
   const raw = readStatus(rs)
   const status = raw.code === 1 ? { ...raw, ok: true } : raw
   if (!status.ok) return { status, invoices: [] }
@@ -590,6 +625,7 @@ export function parseInvoicePullRs(xml: string): InvoicePullResult {
       customerName: r.CustomerRef.FullName ? String(r.CustomerRef.FullName) : undefined,
       txnDate: date,
       subtotalCents: Number.isFinite(sub) ? Math.round(sub * 100) : undefined,
+      ...(opts.withDetails ? { details: invoiceDetails(r) } : {}),
       ...(r.InvoiceLineRet !== undefined || r.InvoiceLineGroupRet !== undefined ? { lines: invoiceLines(r) } : {}),
     })
   }

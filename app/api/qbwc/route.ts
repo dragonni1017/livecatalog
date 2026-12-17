@@ -18,6 +18,7 @@ import {
   dropInvoicesNotSeen,
   getInvoicePullState,
   restartWithoutLines,
+  restartWithoutDetails,
   storeInvoiceLines,
   storeInvoicePage,
   updateInvoicePullState,
@@ -869,13 +870,18 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
       await updateSalesRepPullState(db, storeFailed ? { status: 'error', error_message: storeFailed } : { status: 'done', completed_at: new Date().toISOString() })
     }
   } else if (session?.pending_request_kind === 'invoice_query') {
-    const result = parseInvoicePullRs(responseXml)
     const pull = await getInvoicePullState(db)
     const withLines = !!pull?.with_lines
+    const withDetails = !!pull?.with_details
+    const result = parseInvoicePullRs(responseXml, { withDetails })
     const pulledSoFar = (pull?.pulled_count ?? 0) + result.invoices.length
     const pulledAt = new Date().toISOString()
     if (!result.status.ok) {
-      if (withLines) {
+      if (withDetails) {
+        // A page that asked for the invoice details failed (migration 0122):
+        // start over without them; lines and headers still arrive.
+        await restartWithoutDetails(db, `QuickBooks: ${result.status.message || `status ${result.status.code}`}`)
+      } else if (withLines) {
         // A page that asked for lines failed (migration 0111): start over
         // without them, so the invoice headers ("gone quiet") still arrive.
         await restartWithoutLines(db, `QuickBooks: ${result.status.message || `status ${result.status.code}`}`)
@@ -884,9 +890,11 @@ async function handleReceiveResponseXML(db: Db, params: any): Promise<string> {
       }
     } else {
       // Never let a failed write look like a successful pull (same rule as the item pull).
-      const storeFailed = await storeInvoicePage(db, result.invoices, pulledAt)
+      const storeFailed = await storeInvoicePage(db, result.invoices, pulledAt, withDetails)
       const linesFailed = !storeFailed && withLines ? await storeInvoiceLines(db, result.invoices, pulledAt) : null
-      if (storeFailed) {
+      if (storeFailed && withDetails) {
+        await restartWithoutDetails(db, storeFailed)
+      } else if (storeFailed) {
         await updateInvoicePullState(db, { status: 'error', iterator_id: null, error_message: storeFailed })
       } else if (linesFailed) {
         await restartWithoutLines(db, linesFailed)

@@ -29,6 +29,9 @@ export interface InvoicePullState {
   /** Migration 0111: this pull also asks for line items. false before 0111. */
   with_lines?: boolean
   lines_error?: string | null
+  /** Migration 0122: this pull also asks for invoice number, due date, balance, paid, terms, PO. */
+  with_details?: boolean
+  details_error?: string | null
 }
 
 const isMissing = (e: { code?: string } | null | undefined) => !!e && (e.code === 'PGRST205' || e.code === '42P01')
@@ -36,8 +39,11 @@ const isMissing = (e: { code?: string } | null | undefined) => !!e && (e.code ==
 /** null before migration 0105 (or on any read error): the pull just doesn't run. */
 export async function getInvoicePullState(db: Db): Promise<InvoicePullState | null> {
   const base = 'status, iterator_id, pulled_count, from_date, requested_at, completed_at, error_message'
+  const full = await db.from('qb_invoice_pull_state').select(`${base}, with_lines, lines_error, with_details, details_error`).eq('id', 1).maybeSingle()
+  if (!full.error) return full.data as InvoicePullState | null
+  // Before migration 0122 the detail columns don't exist: no details, as before.
   const { data, error } = await db.from('qb_invoice_pull_state').select(`${base}, with_lines, lines_error`).eq('id', 1).maybeSingle()
-  if (!error) return data as InvoicePullState | null
+  if (!error) return data ? { ...(data as InvoicePullState), with_details: false } : null
   // Before migration 0111 the line columns don't exist: headers only, as before.
   const old = await db.from('qb_invoice_pull_state').select(base).eq('id', 1).maybeSingle()
   if (old.error || !old.data) return null
@@ -53,13 +59,14 @@ export function windowStart(now = new Date()): string {
   return new Date(now.getTime() - INVOICE_WINDOW_DAYS * 864e5).toISOString().slice(0, 10)
 }
 
-export function buildInvoicePullRequest(state: Pick<InvoicePullState, 'iterator_id' | 'from_date' | 'with_lines'>): string {
+export function buildInvoicePullRequest(state: Pick<InvoicePullState, 'iterator_id' | 'from_date' | 'with_lines' | 'with_details'>): string {
   const fromDate = state.from_date ?? windowStart()
   const withLines = !!state.with_lines
+  const withDetails = !!state.with_details
   const maxReturned = withLines ? INVOICE_PULL_PAGE_SIZE_WITH_LINES : INVOICE_PULL_PAGE_SIZE
   return state.iterator_id
-    ? buildInvoicePullRq({ iterator: 'Continue', iteratorID: state.iterator_id, maxReturned, fromDate, withLines })
-    : buildInvoicePullRq({ iterator: 'Start', maxReturned, fromDate, withLines })
+    ? buildInvoicePullRq({ iterator: 'Continue', iteratorID: state.iterator_id, maxReturned, fromDate, withLines, withDetails })
+    : buildInvoicePullRq({ iterator: 'Start', maxReturned, fromDate, withLines, withDetails })
 }
 
 /** Fresh pull of the last 12 months. Refused while one is running. */
@@ -69,10 +76,12 @@ export async function requestInvoicePull(db: Db, opts: { by: string; now?: Date 
   const patch = { status: 'requested', iterator_id: null, pulled_count: 0, error_message: null, from_date: windowStart(now), requested_at: at, completed_at: null, updated_at: at }
   const claim = (p: Record<string, unknown>) =>
     db.from('qb_invoice_pull_state').update(p).eq('id', 1).not('status', 'in', '("requested","in_progress")').select('id')
-  // Every new pull tries lines again (migration 0111). Before 0111 those
-  // columns don't exist (PGRST204), so it asks for headers only, as before.
-  let { data, error } = await claim({ ...patch, with_lines: true, lines_error: null })
-  if (error?.code === 'PGRST204' || error?.code === '42703') ({ data, error } = await claim(patch))
+  // Every new pull tries lines (0111) and details (0122) again. Before those
+  // migrations the columns don't exist (PGRST204), so it asks for less, as before.
+  const noColumn = (e: { code?: string } | null) => e?.code === 'PGRST204' || e?.code === '42703'
+  let { data, error } = await claim({ ...patch, with_lines: true, lines_error: null, with_details: true, details_error: null })
+  if (noColumn(error)) ({ data, error } = await claim({ ...patch, with_lines: true, lines_error: null }))
+  if (noColumn(error)) ({ data, error } = await claim(patch))
   if (isMissing(error)) return { ok: false, status: 503, error: 'Run migration 0105_qb_invoices.sql in the Supabase SQL editor first.' }
   if (error) throw new Error(error.message)
   if (!data?.length) return { ok: false, status: 409, error: 'An invoice pull is already waiting or running.' }
@@ -120,6 +129,20 @@ export async function restartWithoutLines(db: Db, reason: string, now = new Date
 }
 
 /**
+ * A pull that failed while asking for the invoice details (0122) starts over
+ * without them (keeping lines as they were), so headers and lines still
+ * arrive. Same reason as restartWithoutLines; the next pull tries again.
+ */
+export async function restartWithoutDetails(db: Db, reason: string, now = new Date()): Promise<void> {
+  const at = now.toISOString()
+  await updateInvoicePullState(db, {
+    status: 'requested', iterator_id: null, pulled_count: 0, error_message: null,
+    with_details: false, details_error: reason.slice(0, 500), requested_at: at, completed_at: null,
+  })
+  await db.from('audit_log').insert({ action: 'qb_invoice_pull_details_dropped', entity_type: 'qb_invoice_pull', entity_id: '1', entity_label: 'restarted without details', new_value: reason.slice(0, 500), performed_by: 'qbwc' })
+}
+
+/**
  * One page's lines into qb_invoice_lines (migration 0111). Every row carries
  * every key (bulk-upsert rule). Returns an error message, or null.
  */
@@ -151,8 +174,12 @@ export async function storeInvoiceLines(db: Db, invoices: QbInvoiceHeader[], pul
   return null
 }
 
-/** One page into qb_invoices. Every row carries every key (bulk-upsert rule); de-duplicated by TxnID. */
-export async function storeInvoicePage(db: Db, invoices: QbInvoiceHeader[], pulledAt = new Date().toISOString()): Promise<string | null> {
+/**
+ * One page into qb_invoices. Every row carries every key (bulk-upsert rule);
+ * de-duplicated by TxnID. withDetails (0122): the six detail columns on every
+ * row; without it they're left out entirely, so stored details aren't blanked.
+ */
+export async function storeInvoicePage(db: Db, invoices: QbInvoiceHeader[], pulledAt = new Date().toISOString(), withDetails = false): Promise<string | null> {
   if (!invoices.length) return null
   const byTxn = new Map<string, Record<string, unknown>>()
   for (const i of invoices) {
@@ -162,6 +189,10 @@ export async function storeInvoicePage(db: Db, invoices: QbInvoiceHeader[], pull
       customer_name: i.customerName ?? null,
       txn_date: i.txnDate,
       subtotal_cents: i.subtotalCents ?? null,
+      ...(withDetails ? {
+        ref_number: i.details?.refNumber ?? null, due_date: i.details?.dueDate ?? null, balance_cents: i.details?.balanceCents ?? null,
+        is_paid: i.details?.isPaid ?? null, terms: i.details?.terms ?? null, po_number: i.details?.poNumber ?? null,
+      } : {}),
       pulled_at: pulledAt,
     })
   }
