@@ -4,6 +4,7 @@ import { BACKUP_TABLES } from '@/lib/backup'
 import { DATA_RETENTION_ACTION } from '@/lib/data-retention'
 import { BARCODE_AUTOFILL_ACTION } from '@/lib/barcode-autofill'
 import { INVOICE_PULL_EVERY_HOURS } from '@/lib/qb-invoice-pull'
+import { OPEN_INVOICE_PULL_EVERY_HOURS } from '@/lib/qb-open-invoice-pull'
 import { SALES_REP_PULL_EVERY_HOURS } from '@/lib/qb-sales-reps'
 
 // Job health panel on /admin: for each background job, when it last ran and
@@ -45,7 +46,7 @@ export interface JobHealthInputs {
   /** BARCODE_AUTOFILL=off. */
   barcodeFillOff?: boolean
   /** QuickBooks pulls other than items (each a *_pull_state row); undefined = not checked. */
-  qbPulls?: { invoices: PullState | null; repNames: PullState | null; customers: PullState | null }
+  qbPulls?: { invoices: PullState | null; repNames: PullState | null; customers: PullState | null; openInvoices?: PullState | null }
   qbSessionAt: string | null
   itemPull: { status: string | null; completed_at: string | null; requested_at: string | null; error_message: string | null } | null
   emails: { failed: number; fallback: number; sent: number; lastAt: string | null }
@@ -176,6 +177,8 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
   if (i.qbPulls) {
     const p = i.qbPulls
     out.push({ key: 'qb_invoice_pull', label: 'QuickBooks invoice pull', href: '/admin/quickbooks/customers', ...pullHealth(p.invoices, INVOICE_PULL_EVERY_HOURS, 'weekly', now), lastRun: p.invoices?.completed_at ?? null })
+    // Unpaid invoices, daily (lib/qb-open-invoice-pull.ts, 0123). Absent before 0123.
+    if (p.openInvoices !== undefined) out.push({ key: 'qb_open_invoice_pull', label: 'QuickBooks unpaid invoices', href: '/admin/quickbooks/customers', ...pullHealth(p.openInvoices, OPEN_INVOICE_PULL_EVERY_HOURS + 6, 'daily', now), lastRun: p.openInvoices?.completed_at ?? null })
     out.push({ key: 'qb_rep_names', label: 'QuickBooks rep names', href: '/admin/customer-reps', ...pullHealth(p.repNames, SALES_REP_PULL_EVERY_HOURS, 'weekly', now), lastRun: p.repNames?.completed_at ?? null })
     out.push({ key: 'qb_customer_pull', label: 'QuickBooks customer pull', href: '/admin/quickbooks/customers', ...pullHealth(p.customers, CUSTOMER_PULL_STALE_HOURS, 'on request', now), lastRun: p.customers?.completed_at ?? null })
   }
@@ -216,7 +219,7 @@ export function pullHealth(p: PullState | null, everyHours: number, schedule: st
 export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>, now: number = Date.now()): Promise<JobHealthInputs> {
   const weekAgo = new Date(now - 7 * 24 * HOUR).toISOString()
   const pullSel = 'status, completed_at, requested_at, error_message'
-  const [sync, woo, cust, ready, qb, pull, mail, backup, cleanup, invPull, repPull, custPull, barcodeFill] = await Promise.all([
+  const [sync, woo, cust, ready, qb, pull, mail, backup, cleanup, invPull, repPull, custPull, barcodeFill, openPull] = await Promise.all([
     db.from('sync_runs').select('source, status, started_at').order('started_at', { ascending: false }).limit(10),
     db.from('woo_visibility_runs').select('started_at, mode, status, message').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('job_runs').select('started_at, status, message').eq('job', 'customer_sync').order('started_at', { ascending: false }).limit(1).maybeSingle(),
@@ -230,6 +233,7 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     db.from('qb_sales_rep_pull_state').select(pullSel).eq('id', 1).maybeSingle(),
     db.from('qb_customer_pull_state').select(pullSel).eq('id', 1).maybeSingle(),
     db.from('audit_log').select('created_at, new_value').eq('action', BARCODE_AUTOFILL_ACTION).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('qb_open_invoice_pull_state').select(pullSel).eq('id', 1).maybeSingle(),
   ])
   const cleanupRow = cleanup.data as { created_at: string; new_value: string | null } | null
   const mails = (mail.data ?? []) as { status: string; sent_at: string }[]
@@ -246,6 +250,8 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     barcodeFillOff: process.env.BARCODE_AUTOFILL === 'off',
     qbPulls: {
       invoices: (invPull.data as PullState | null) ?? null,
+      // undefined before migration 0123 (table missing): no line on the panel.
+      ...(openPull.error ? {} : { openInvoices: (openPull.data as PullState | null) ?? null }),
       repNames: (repPull.data as PullState | null) ?? null,
       customers: (custPull.data as PullState | null) ?? null,
     },

@@ -207,7 +207,10 @@ export async function storeInvoicePage(db: Db, invoices: QbInvoiceHeader[], pull
  */
 export async function dropInvoicesNotSeen(db: Db, requestedAt: string | null): Promise<void> {
   if (!requestedAt) return
-  const { error } = await db.from('qb_invoices').delete().lt('pulled_at', requestedAt)
+  // Unpaid ones stay: the daily open-invoice pull (0123) keeps them, including
+  // those older than the 12-month window. is_paid null = before details (0122).
+  let { error } = await db.from('qb_invoices').delete().lt('pulled_at', requestedAt).or('is_paid.is.null,is_paid.eq.true')
+  if (error?.code === '42703' || error?.code === 'PGRST204') ({ error } = await db.from('qb_invoices').delete().lt('pulled_at', requestedAt))
   if (error) console.error('[qbwc] dropping old invoices failed:', error.message)
 }
 
