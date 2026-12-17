@@ -616,7 +616,14 @@ try {
     // The approved code's customer is now the rep's: log a call to them.
     await page.goto(HOST + '/rep', { waitUntil: 'load' }); await settle(page)
     check('rep home: no more questions about the test codes', await page.getByRole('button', { name: new RegExp(`that's me: E2E[AB]${n}`) }).count() === 0)
+    // Their balance (customer invoices phase 4): an unpaid invoice from 400
+    // days ago (outside the 12-month window the later checks count).
+    const old = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10)
+    const bal = await admin.from('qb_invoices').insert({ txn_id: `E2E-TXN-BAL-${stamp}`, customer_list_id: listId, customer_name: company, txn_date: old(400), subtotal_cents: 2500, pulled_at: now, ref_number: 'B-77', due_date: old(370), balance_cents: 2500, is_paid: false, terms: null, po_number: null })
+    check('balance test invoice seeded', !bal.error, bal.error?.message)
     await page.goto(HOST + `/rep/customers/${encodeURIComponent(listId)}`, { waitUntil: 'load' }); await settle(page)
+    const balText = await page.getByRole('region', { name: /Balance/ }).or(page.locator('section[aria-labelledby="balance-h"]')).innerText().catch(() => '')
+    check('rep customer page: what they owe and overdue', /Owes\s*\$25\.00/.test(balText) && balText.includes('overdue') && balText.includes('B-77') && /\d+ days late/.test(balText), JSON.stringify(balText.slice(0, 200)))
     await page.getByRole('button', { name: `Log a call to ${company}` }).click()
     await page.getByLabel('How did it go?').selectOption('will_order')
     await page.getByLabel('Note (optional)').fill('e2e: call back Friday')
