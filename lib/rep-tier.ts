@@ -12,17 +12,33 @@
  *    client.
  */
 import { cache } from 'react'
+import { CACHE_TAGS, sharedCache } from '@/lib/shared-cache'
 import { getAdminClient } from '@/lib/supabase'
 import type { PriceTier } from '@/lib/rep-tier-shared'
 
 // React.cache dedupes this within a single request/render pass — ProductCard
 // renders once per product in a grid, this only hits Supabase once per page.
-export const getActivePriceTiers = cache(async (): Promise<PriceTier[]> => {
-  const db = getAdminClient()
-  const { data } = await db
+// Shared across requests for an hour (lib/shared-cache.ts): price_tiers only
+// changes by migration / SQL editor. A failed read is never cached.
+const readActivePriceTiers = sharedCache(async (): Promise<PriceTier[]> => {
+  const { data, error } = await getAdminClient()
     .from('price_tiers')
     .select('code, label, discount_percent, case_multiplier')
     .eq('active', true)
     .order('display_order')
+  if (error) throw new Error(`price_tiers: ${error.message}`)
   return (data ?? []) as PriceTier[]
+}, ['price-tiers-v1'], { tags: [CACHE_TAGS.priceTiers], revalidate: 3600 })
+
+export const getActivePriceTiers = cache(async (): Promise<PriceTier[]> => {
+  try {
+    return await readActivePriceTiers()
+  } catch {
+    const { data } = await getAdminClient()
+      .from('price_tiers')
+      .select('code, label, discount_percent, case_multiplier')
+      .eq('active', true)
+      .order('display_order')
+    return (data ?? []) as PriceTier[]
+  }
 })

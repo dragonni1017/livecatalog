@@ -13,7 +13,7 @@ import HomeHero from '@/components/catalog/HomeHero'
 import RecentlyViewed from '@/components/catalog/RecentlyViewed'
 import { catalogHref, defaultSort, filterChips, type CatalogState } from '@/lib/catalog-url'
 import CatalogControls from '@/components/catalog/CatalogControls'
-import { Category, Product } from '@/lib/types'
+import { Product } from '@/lib/types'
 import { parseCaseSize, parseSoldBy } from '@/lib/catalog-filters'
 import { resolveCategorySlug } from '@/lib/category-slugs'
 import { permanentRedirect } from 'next/navigation'
@@ -24,6 +24,7 @@ import { loadSearchVocabulary } from '@/lib/search-vocab'
 import { showAllProducts } from '@/lib/admin-catalog-view'
 import { getDisplaySettings } from '@/lib/display-settings'
 import { catalogMetadata } from '@/lib/catalog-metadata'
+import { loadCategoryList } from '@/lib/category-list'
 import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
@@ -31,8 +32,7 @@ export const dynamic = 'force-dynamic'
 // Per-view title, canonical link and robots (lib/catalog-metadata.ts).
 export async function generateMetadata({ searchParams }: CatalogPageProps): Promise<Metadata> {
   const { q, category, dept } = await searchParams
-  const { data } = category ? await supabase.from('categories').select('name, slug') : { data: [] }
-  return catalogMetadata({ q, category, dept }, (data ?? []) as { name: string; slug: string }[])
+  return catalogMetadata({ q, category, dept }, category ? await loadCategoryList() : [])
 }
 
 const PER_PAGE_OPTIONS = [20, 50, 100]
@@ -89,12 +89,12 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   // category, filter, sort or later page, so it doesn't crowd browsing.
   const isLandingView =
     !q && !category && !deptParam && !sortParam && !instock && !minPrice && !maxPrice && !soldBy && !caseSize && currentPage === 1
-  const [{ data: categoriesData }, collections, stripCards] = await Promise.all([
-    supabase.from('categories').select('*').order('name'),
+  const [categoriesData, collections, stripCards] = await Promise.all([
+    loadCategoryList(),
     loadLiveCollections(getAdminClient()),
     isLandingView ? loadCollectionStrip(getAdminClient()) : Promise.resolve([]),
   ])
-  const categories = (categoriesData ?? []) as Category[]
+  const categories = categoriesData
   // Products per category/department for the grouped menu (cached 10 min).
   const categoryCounts = await loadCategoryCounts(categories)
   // Department tiles on the plain landing view only, like the collection strip.

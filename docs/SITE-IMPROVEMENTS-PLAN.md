@@ -7,8 +7,8 @@ in this order. Nothing here needs a migration or a Vercel env var.
 |---|---|---|---|
 | 1 | Security headers | ~1 hour | **skipped** (owner, 2026-12-16) |
 | 2 | Sitemap, robots, page titles | ~1 hour | **done** 2026-12-16 |
-| 3 | Product pages served from cache | 1-2 hours | none |
-| 4 | Fewer database reads on the home/search page | ~half a day | none |
+| 3 | Product pages served from cache | 1-2 hours | **done** 2026-12-16 (#464) |
+| 4 | Fewer database reads on the home/search page | ~half a day | **done** 2026-12-16 |
 
 ---
 
@@ -135,6 +135,13 @@ actions.
 ---
 
 ## 4. Fewer database reads on the home/search page
+
+**Done 2026-12-16** (`lib/shared-cache.ts`, `unstable_cache`: `'use cache'` needs the
+app-wide `cacheComponents` switch). Cached: display settings (1 h, expired at
+once by the admin save: proven in a production build), price tiers (1 h),
+the category list (1 h), category counts (10 min, behind the per-instance
+copy). A failed read is never cached. Collections left alone (none live).
+Category / tier changes are script- or SQL-only, so they wait out the hour.
 
 **Found:** the home page is `force-dynamic` on purpose: every search,
 filter, sort and page number is a different page, so caching the whole page
