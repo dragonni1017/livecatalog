@@ -49,7 +49,7 @@ not an overwrite).
 | 1 | **Foundation.** Migration 0121: `stock_counts` (bin, started, counted_by, status) and `stock_count_lines` (product, Erply id, snapshot qty + time, counted qty, change, applied_at, result). Grants per CLAUDE.md (mirror `products`' grantees, loop `pg_roles`); RLS on, server-only. `saveInventoryWriteOff` in `lib/erply.ts`; pure `lib/stock-count.ts` (change, flags). | M |
 | 2 | **Count screen** (`/admin/count`, phone-first): bin picker (scan or list), snapshot from Erply, scan/type barcode or SKU, big number entry, save per line, "not here = 0", add unassigned items. | L |
 | 3 | **Review and apply**: preview with flags, apply to Erply (write-offs then registrations, batched), read back, mirror catalog, audit + `stock_adjustments`, per-line results; undo = the opposite movement for a just-applied count. | M |
-| 4 | **Keep it right**: Converted order -> Erply write-off per line, once (reuse `stock_decremented_at`, 0037), so shipments come off Erply; the catalog-only decrement retires. | M |
+| 4 | **Keep it right** (done 2026-12-17, `lib/order-erply-stock.ts`): Converted order -> Erply write-off per line, once, under the same `stock_decremented_at` guard (0037); the catalog decrement stays (the nightly sync then agrees). Reason: Erply's "Wholesale shipment" write-off reason once the owner adds it (looked up by name), else 4. Best-effort: an Erply error is in audit_log (`order_erply_stock_failed`), never retried, never blocks Converted. Off with `ORDER_ERPLY_WRITEOFF=off`. | M |
 | 5 | **Progress**: `/admin/count` overview: bins counted / not, last counted date, products never counted (still on the fake 1000), "count next" (oldest count first, best sellers first via `product_sales_stats`); dashboard tile. | M |
 
 ## Safety

@@ -491,6 +491,31 @@ export interface StockWriteOffItem {
  */
 export const STOCK_COUNT_WRITEOFF_REASON_ID = 4
 
+/** The fallback until Erply has a reason named like ORDER_SHIPMENT_REASON_NAME. */
+export const ORDER_SHIPMENT_FALLBACK_REASON_ID = STOCK_COUNT_WRITEOFF_REASON_ID
+/** A shipped order's write-off uses the Erply reason with this name, once it exists (owner adds it). */
+export const ORDER_SHIPMENT_REASON_NAME = /wholesale\s*shipment/i
+
+let reasonCache: { at: number; codes: { id: number; name: string }[] } | null = null
+/**
+ * The ID of the Erply write-off reason whose name matches, or `fallback`.
+ * getReasonCodes, cached 10 minutes per instance. So adding a reason in Erply
+ * takes effect without a code change.
+ */
+export async function writeOffReasonId(name: RegExp, fallback: number): Promise<number> {
+  if (!isConfigured()) return fallback
+  try {
+    if (!reasonCache || Date.now() - reasonCache.at > 10 * 60 * 1000) {
+      const sessionKey = await getSessionKey()
+      const data = await erplyPost<{ reasonID: number | string; name: string }>({ request: 'getReasonCodes', sessionKey })
+      reasonCache = { at: Date.now(), codes: (data.records ?? []).map((r) => ({ id: Number(r.reasonID), name: String(r.name ?? '') })) }
+    }
+    return reasonCache.codes.find((c) => name.test(c.name))?.id ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
 /**
  * Removes stock in Erply: the counterpart of saveInventoryRegistration (Erply
  * has no "set stock to N"). Same once-only rule: calling this twice removes
