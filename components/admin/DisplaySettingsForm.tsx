@@ -73,7 +73,14 @@ export default function DisplaySettingsForm({ initialSettings }: Props) {
         <tbody className="divide-y divide-gray-100">
           {ROWS.map((row) => (
             <tr key={row.label}>
-              <td className="px-4 py-3 text-gray-800">{row.label}</td>
+              <td className="px-4 py-3 text-gray-800">
+                {row.label}
+                {row.listingField === 'show_stock_listing' && (
+                  <span className="mt-0.5 block max-w-xs text-xs text-gray-500">
+                    Both off = customers see no stock anywhere (no filter, sold-out or backorder messages). Reps and admins still see it.
+                  </span>
+                )}
+              </td>
               <td className="px-4 py-3 text-center">
                 <input
                   type="checkbox"

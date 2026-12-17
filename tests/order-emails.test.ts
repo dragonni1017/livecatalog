@@ -103,4 +103,22 @@ describe('notifyCustomer', () => {
     expect(text).not.toMatch(/\$\d/)
     expect(text).not.toContain('Subtotal')
   })
+
+  it('says "on backorder" normally, and not while stock is hidden from customers', async () => {
+    const base = {
+      referenceCode: 'ORD-2026-0003',
+      accessToken: 'tok',
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      contact: { name: 'Jane', email: 'jane@example.com' } as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      lineItems: [{ qty: 8, name: 'Widget', sku: 'W1', unit_price_cents: 250, line_total_cents: 2000, backorder_qty: 3 }] as any,
+      subtotalCents: 2000,
+    }
+    await notifyCustomer(base)
+    await notifyCustomer({ ...base, hideBackorders: true })
+    const [shown, hidden] = sendMail.mock.calls.map((c) => (c as unknown as [{ text: string }])[0].text)
+    expect(shown).toContain('(3 on backorder)')
+    expect(hidden).not.toContain('backorder')
+    expect(hidden).toContain('8 × Widget (W1)')
+  })
 })

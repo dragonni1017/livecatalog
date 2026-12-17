@@ -15,6 +15,8 @@ interface Props {
   initial: GuideItemView[]
   /** customer: own guide, with cart buttons; staff: admin/rep editing someone's. */
   mode: 'customer' | 'staff'
+  /** False while stock is hidden from customers (customer mode only). */
+  showStock?: boolean
   /** PUT endpoint for Save. */
   saveUrl: string
   /** Staff only: whose guide (sent with Save). */
@@ -25,7 +27,7 @@ interface Props {
 // pieces; the stepper counts the chosen unit, sizes from the product's name.
 // No prices here: a tier customer's price isn't the stored retail price, and
 // the cart already shows each viewer's real price (and respects the price gate).
-export default function OrderGuideEditor({ initial, mode, saveUrl, email }: Props) {
+export default function OrderGuideEditor({ initial, mode, saveUrl, email, showStock = true }: Props) {
   const router = useRouter()
   const { addItem } = useCart()
   const [items, setItems] = useState(initial)
@@ -129,7 +131,7 @@ export default function OrderGuideEditor({ initial, mode, saveUrl, email }: Prop
                 )}
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-gray-600">
                   {p && <span className="font-mono">{p.sku}</span>}
-                  {x.available ? p && <StockBadge qty={p.stock_qty ?? 0} /> : <span className="font-medium text-gray-700">No longer available</span>}
+                  {x.available ? p && (mode === 'staff' || showStock) && <StockBadge qty={p.stock_qty ?? 0} /> : <span className="font-medium text-gray-700">No longer available</span>}
                 </div>
               </div>
 

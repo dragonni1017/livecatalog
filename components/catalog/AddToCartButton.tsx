@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import { useCart } from '@/lib/cart-context'
 import { useTierRule } from '@/lib/use-tier-discount'
 import { useIsRep } from '@/lib/use-is-rep'
+import { useStaffStock } from './StaffStock'
 import { useGatedPrice } from '@/lib/use-gated-prices'
 import { tierUnitPriceCents } from '@/lib/order-rules'
 import type { CartItem } from '@/lib/types'
@@ -21,7 +22,8 @@ const MAX_QTY = 9999
 
 interface AddToCartButtonProps {
   // caseCents: products.case_price_cents (migration 0084), for case-priced tiers.
-  product: Omit<CartItem, 'qty'> & { stockQty: number; caseCents?: number | null }
+  /** stockQty undefined = stock hidden from customers (lib/stock-visibility.ts): no sold-out / backorder messages. */
+  product: Omit<CartItem, 'qty'> & { stockQty?: number; caseCents?: number | null }
   // 'card' is the compact control used inside the ProductCard link; 'detail'
   // is the full-width version on the product page.
   variant?: 'card' | 'detail'
@@ -60,9 +62,12 @@ export default function AddToCartButton({ product, variant = 'card', unitSizes: 
   // Sold out or not, it can go on a quote: anything over stock is a backorder
   // (lib/order-submission.ts backorderQty), flagged in the cart and to the
   // rep, who confirms timing. Not capped at stock any more.
-  const outOfStock = product.stockQty <= 0
+  // A rep or admin still gets their stock while it's hidden from customers.
+  const staffQty = useStaffStock(product.productId)
+  const stockQty = product.stockQty ?? staffQty
+  const outOfStock = stockQty !== undefined && stockQty <= 0
   const max = Math.max(1, Math.floor(MAX_QTY / perUnit))
-  const overStock = pieces > Math.max(0, product.stockQty)
+  const overStock = stockQty !== undefined && pieces > Math.max(0, stockQty)
 
   // Rep-only: override this line's unit price for just this order (see
   // lib/order-submission.ts -- the server only honors this for a verified

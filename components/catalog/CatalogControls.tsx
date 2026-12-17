@@ -13,6 +13,8 @@ interface Props {
   caseSize: string
   /** Prices are for approved customers only (migration 0093): no price sort. */
   hidePriceSort?: boolean
+  /** Stock hidden from customers (lib/stock-visibility.ts): no "In stock only" box. */
+  hideStockFilter?: boolean
 }
 
 const SORT_OPTIONS = [
@@ -30,7 +32,7 @@ const DEFAULT_PER_PAGE = 20
 // for the catalog. Writes the choice to the URL (?sort= / ?instock= /
 // ?soldby= / ?case=) and resets to page 1, mirroring SearchInput so the
 // server component can read it back and re-query.
-export default function CatalogControls({ sort, defaultSort, inStock, perPage, soldBy, caseSize, hidePriceSort = false }: Props) {
+export default function CatalogControls({ sort, defaultSort, inStock, perPage, soldBy, caseSize, hidePriceSort = false, hideStockFilter = false }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -46,6 +48,7 @@ export default function CatalogControls({ sort, defaultSort, inStock, perPage, s
 
   return (
     <div className="flex flex-wrap items-center gap-3">
+      {!hideStockFilter && (
       <label className="flex cursor-pointer items-center gap-1.5 text-sm text-gray-600 select-none">
         <input
           type="checkbox"
@@ -57,6 +60,7 @@ export default function CatalogControls({ sort, defaultSort, inStock, perPage, s
         />
         In stock only
       </label>
+      )}
 
       <label className="flex items-center gap-1.5 text-sm text-gray-600">
         <span className="sr-only sm:not-sr-only">Sold by</span>

@@ -11,16 +11,20 @@ const state = vi.hoisted(() => ({
   user: null as { email: string; app_metadata?: Record<string, unknown> } | null,
   tables: {} as Record<string, unknown[]>,
   filters: [] as [string, string, unknown][],
+  stockHidden: false,
+  backorderQty: 0,
 }))
 
 vi.mock('../lib/price-access', () => ({ getPriceAudience: async () => state.audience }))
 vi.mock('../lib/auth-server', () => ({ getSessionUser: async () => state.user }))
+// Stock badge boxes both off = stock hidden from customers (lib/stock-visibility.ts).
+vi.mock('../lib/display-settings', () => ({ getDisplaySettings: async () => ({ prices_require_tier: false, show_stock_listing: !state.stockHidden, show_stock_detail: !state.stockHidden }) }))
 vi.mock('../lib/admin-catalog-view', () => ({ showAllProducts: async () => false, hiddenReason: () => null }))
 vi.mock('../lib/order-submission', () => ({
   buildLineItems: async (_db: unknown, items: { productId: string; qty: number }[]) => ({
     lineItems: items
       .filter((i) => i.productId !== 'gone')
-      .map((i) => ({ product_id: i.productId, unit_price_cents: 1200, case_price_cents: null, qty: i.qty, line_total_cents: 1200 * i.qty, backorder_qty: 0 })),
+      .map((i) => ({ product_id: i.productId, unit_price_cents: 1200, case_price_cents: null, qty: i.qty, line_total_cents: 1200 * i.qty, backorder_qty: state.backorderQty })),
   }),
 }))
 
@@ -54,6 +58,8 @@ beforeEach(() => {
   state.user = null
   state.tables = { products: [P1], categories: [] }
   state.filters = []
+  state.stockHidden = false
+  state.backorderQty = 0
 })
 
 describe('/api/prices', () => {
@@ -108,5 +114,26 @@ describe('price stripping in public product routes', () => {
     const body = await (await reprice(post('http://x/api/cart/reprice', { items }))).json()
     expect(body).toMatchObject({ prices: {}, unavailable: ['gone'], pricesHidden: true })
     expect(JSON.stringify(body)).not.toContain('1200')
+  })
+})
+
+describe('stock hidden from customers (lib/stock-visibility.ts)', () => {
+  it('quick-order lookup: no stock_qty for a customer, stock for a rep', async () => {
+    expect((await (await lookup(post('http://x/api/products/lookup', { skus: ['ABC-1'] }))).json()).products[0].stock_qty).toBe(5)
+    state.stockHidden = true
+    const cust = (await (await lookup(post('http://x/api/products/lookup', { skus: ['ABC-1'] }))).json()).products[0]
+    expect(cust).not.toHaveProperty('stock_qty')
+    expect(cust.sku).toBe('ABC-1')
+    state.user = { email: 'rep@x.com', app_metadata: { role: 'rep' } }
+    expect((await (await lookup(post('http://x/api/products/lookup', { skus: ['ABC-1'] }))).json()).products[0].stock_qty).toBe(5)
+  })
+  it('cart reprice: no backorders for a customer, still for a rep', async () => {
+    state.backorderQty = 3
+    const items = [{ productId: 'p1', qty: 8 }]
+    expect((await (await reprice(post('http://x/api/cart/reprice', { items }))).json()).backorders).toEqual({ p1: 3 })
+    state.stockHidden = true
+    expect((await (await reprice(post('http://x/api/cart/reprice', { items }))).json()).backorders).toEqual({})
+    state.user = { email: 'rep@x.com', app_metadata: { role: 'rep' } }
+    expect((await (await reprice(post('http://x/api/cart/reprice', { items }))).json()).backorders).toEqual({ p1: 3 })
   })
 })

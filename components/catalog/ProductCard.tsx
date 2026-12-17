@@ -8,6 +8,8 @@ import { getActivePriceTiers } from '@/lib/rep-tier'
 import { hiddenReason } from '@/lib/admin-catalog-view'
 import { caseBreakSize } from '@/lib/customer-pricing'
 import StockBadge from './StockBadge'
+import { StaffStockBadge } from './StaffStock'
+import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
 import AddToCartButton from './AddToCartButton'
 import FavoriteButton from './FavoriteButton'
 import { CompareCheckbox } from './CompareButton'
@@ -27,6 +29,7 @@ export default async function ProductCard({ product, priority = false }: Product
   const displayName = stripCsSuffix(product.name)
   const hidden = hiddenReason(product)
   const settings = await getDisplaySettings()
+  const stockHidden = stockHiddenFromCustomers(settings)
   // Plain DB read (no cookies()/headers()) — safe under ISR. Which tier (if
   // any) applies is resolved client-side; see ProductCardPrice/AddToCartButton.
   const tiers = await getActivePriceTiers()
@@ -123,7 +126,7 @@ export default async function ProductCard({ product, priority = false }: Product
               )
             )}
           </div>
-          {settings.show_stock_listing && <StockBadge qty={product.stock_qty} />}
+          {settings.show_stock_listing ? <StockBadge qty={product.stock_qty} /> : stockHidden && <StaffStockBadge productId={product.id} />}
         </div>
         <div className="relative z-10 pt-1">
           <AddToCartButton
@@ -134,7 +137,8 @@ export default async function ProductCard({ product, priority = false }: Product
               priceCents: gated ? 0 : product.price_cents,
               caseCents: gated ? null : product.case_price_cents,
               imageUrl: product.image_url,
-              stockQty: product.stock_qty,
+              // Not sent to the browser while stock is hidden from customers.
+              stockQty: stockHidden ? undefined : product.stock_qty,
             }}
             unitSizes={sizes}
             tiers={tiers}

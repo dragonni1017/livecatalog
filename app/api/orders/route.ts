@@ -15,6 +15,8 @@ import { estimateSalesTax, loadTaxInputs, taxColumns } from '@/lib/sales-tax'
 import { todayPacific } from '@/lib/collections'
 import { clientIp, createRateLimiter } from '@/lib/rate-limit'
 import { listActiveRepEmails, withRepOnlyCc } from '@/lib/reps'
+import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
+import { getDisplaySettings } from '@/lib/display-settings'
 
 export const dynamic = 'force-dynamic'
 
@@ -288,7 +290,7 @@ export async function POST(request: NextRequest) {
         tax: taxColumns(tax),
         buyerSawPrices: buyerSeesPrices,
       }),
-      notifyCustomer({ referenceCode, accessToken, contact: mailContact, lineItems, subtotalCents, tax: taxColumns(tax), hidePrices: !buyerSeesPrices }),
+      notifyCustomer({ referenceCode, accessToken, contact: mailContact, lineItems, subtotalCents, tax: taxColumns(tax), hidePrices: !buyerSeesPrices, hideBackorders: stockHiddenFromCustomers(await getDisplaySettings()) }),
       // Owner for follow-up (docs/ORDER-FOLLOW-UP-PLAN.md part 2). Catches its own errors.
       autoAssignOrder(db, orderId),
     ]).then((results) => {

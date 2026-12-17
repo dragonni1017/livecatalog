@@ -16,6 +16,8 @@ import { DEPARTMENTS, departmentOf, departmentSlug } from '@/lib/category-groups
 import { getDisplaySettings } from '@/lib/display-settings'
 import { getActivePriceTiers } from '@/lib/rep-tier'
 import StockBadge from '@/components/catalog/StockBadge'
+import { StaffStockBadge } from '@/components/catalog/StaffStock'
+import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
 import Barcode from '@/components/catalog/Barcode'
 import AddToCartButton from '@/components/catalog/AddToCartButton'
 import FavoriteButton from '@/components/catalog/FavoriteButton'
@@ -107,6 +109,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
   // "Show prices only to approved customers" (migration 0093): this cached
   // page carries no price; GatedPrice fetches it for a priced visitor.
   const gated = settings.prices_require_tier
+  // Stock hidden from customers (lib/stock-visibility.ts): no badge, count,
+  // sold-out form or "Try these"; reps and admins get a badge client-side.
+  const stockHidden = stockHiddenFromCustomers(settings)
 
   // "More in this category" — other in-catalog products from the same
   // category, so a product page isn't a dead end. Ranked, not alphabetical:
@@ -128,7 +133,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       .order('id')
       .limit(200)
     const candidates = (data ?? []) as Product[]
-    if (product.stock_qty <= 0) alternatives = rankAlternatives(product, candidates)
+    if (product.stock_qty <= 0 && !stockHidden) alternatives = rankAlternatives(product, candidates)
     const shown = new Set(alternatives.map((p) => p.id))
     related = rankRelated(product, candidates.filter((p) => !shown.has(p.id)))
   }
@@ -282,16 +287,18 @@ export default async function ProductPage({ params }: ProductPageProps) {
               )
             )}
 
-            {settings.show_stock_detail && (
+            {settings.show_stock_detail ? (
               <div>
                 <StockBadge qty={product.stock_qty} />
                 {product.stock_qty > 0 && (
                   <span className="ml-2 text-xs text-gray-500">{product.stock_qty} units available</span>
                 )}
               </div>
+            ) : stockHidden && (
+              <div><StaffStockBadge productId={product.id} detail /></div>
             )}
 
-            {product.stock_qty <= 0 && (
+            {product.stock_qty <= 0 && !stockHidden && (
               <BackInStockForm productId={product.id} />
             )}
             {alternatives.length > 0 && <InStockAlternatives products={alternatives} />}
@@ -305,7 +312,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 priceCents: gated ? 0 : product.price_cents,
                 caseCents: gated ? null : product.case_price_cents,
                 imageUrl: product.image_url,
-                stockQty: product.stock_qty,
+                stockQty: stockHidden ? undefined : product.stock_qty,
               }}
               unitSizes={unitSizes(product.name)}
               tiers={tiers}
