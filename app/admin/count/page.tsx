@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getAdminClient } from '@/lib/supabase'
 import StockCountStart, { type CountTargetOption } from '@/components/admin/StockCountStart'
+import { loadProgress, STALE_DAYS, type CountProgress } from '@/lib/stock-count-progress'
 
 export const metadata: Metadata = { title: 'Stock count' }
 
@@ -38,6 +39,8 @@ export default async function StockCountPage() {
     .filter((c) => perCat.get(String(c.id)))
     .map((c) => ({ id: String(c.id), label: c.name, products: perCat.get(String(c.id)) ?? 0 }))
   const open = (counts ?? []) as { id: string; label: string; status: string; started_by: string; started_at: string }[]
+  const progress: CountProgress | null = countsErr ? null : await loadProgress(db).catch(() => null)
+  const pct = progress && progress.products ? Math.round((progress.counted / progress.products) * 100) : 0
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -53,6 +56,44 @@ export default async function StockCountPage() {
           <p className="mt-6 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Run migration 0121 first (stock count tables).</p>
         ) : (
           <>
+            {progress && (
+              <section className="mt-6" aria-labelledby="progress-h">
+                <h2 id="progress-h" className="text-sm font-semibold uppercase tracking-wide text-gray-500">Progress</h2>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                  <div className="rounded-lg border border-gray-200 bg-white p-3"><div className="text-xl font-bold text-gray-900">{progress.counted.toLocaleString()}</div><div className="text-xs text-gray-500">of {progress.products.toLocaleString()} counted ({pct}%)</div></div>
+                  <div className="rounded-lg border border-gray-200 bg-white p-3"><div className="text-xl font-bold text-amber-700">{progress.stillFake.toLocaleString()}</div><div className="text-xs text-gray-500">still on the fake 1000</div></div>
+                  <div className="rounded-lg border border-gray-200 bg-white p-3"><div className="text-xl font-bold text-gray-700">{progress.stale.toLocaleString()}</div><div className="text-xs text-gray-500">counted over {STALE_DAYS} days ago</div></div>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-200" role="img" aria-label={`${pct}% of products counted`}>
+                  <div className="h-full bg-green-600" style={{ width: `${pct}%` }} />
+                </div>
+                {progress.locations.length > 0 && (
+                  <details className="mt-3 rounded-xl border border-gray-200 bg-white">
+                    <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-900">Every bin and category ({progress.locations.length})</summary>
+                    {/* Focusable so keyboard users can scroll it sideways (axe scrollable-region-focusable). */}
+                    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Count progress by bin and category">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-y border-gray-200 bg-gray-50 text-xs uppercase text-gray-500">
+                          <tr><th className="px-3 py-2">Where</th><th className="px-3 py-2 text-right">Products</th><th className="px-3 py-2 text-right">Counted</th><th className="px-3 py-2 text-right">Never</th><th className="px-3 py-2 text-right">Stale</th><th className="px-3 py-2">Last counted</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {progress.locations.map((l) => (
+                            <tr key={`${l.kind}:${l.id}`}>
+                              <td className="px-3 py-2"><span className={l.kind === 'bin' ? 'font-mono' : ''}>{l.label}</span>{l.kind === 'category' && <span className="ml-1 text-xs text-gray-500">(no bin)</span>}</td>
+                              <td className="px-3 py-2 text-right tabular-nums">{l.products}</td>
+                              <td className="px-3 py-2 text-right tabular-nums">{l.counted}</td>
+                              <td className={`px-3 py-2 text-right tabular-nums ${l.neverCounted ? 'font-semibold text-amber-700' : 'text-gray-500'}`}>{l.neverCounted}</td>
+                              <td className="px-3 py-2 text-right tabular-nums text-gray-600">{l.stale}</td>
+                              <td className="px-3 py-2 text-gray-600">{l.lastCounted ? new Date(l.lastCounted).toLocaleDateString() : 'never'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                )}
+              </section>
+            )}
             {open.length > 0 && (
               <section className="mt-6">
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">In progress</h2>
@@ -73,7 +114,7 @@ export default async function StockCountPage() {
                 </ul>
               </section>
             )}
-            <StockCountStart bins={binOptions} categories={catOptions} />
+            <StockCountStart bins={binOptions} categories={catOptions} next={(progress?.next ?? []).map((l) => ({ kind: l.kind, id: l.id, label: l.label, uncounted: l.neverCounted + l.stale }))} />
           </>
         )}
       </div>

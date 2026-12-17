@@ -32,6 +32,9 @@ export default async function AdminDashboard() {
   let qbPending = 0
   let creditPending = 0
   let stagedShipments = 0
+  // Stock counting (docs/STOCK-COUNT-PLAN.md): counts waiting to apply, products on the fake 1000.
+  let countsToApply = 0
+  let fakeStock: number | null = null
   let certPending = 0
   let returnsWaiting = 0
   let accountsWaiting = 0
@@ -205,6 +208,13 @@ export default async function AdminDashboard() {
       .select('id')
       .eq('status', 'staged')
     stagedShipments = stagedRows?.length ?? 0
+
+    const { data: submittedCounts } = await db.from('stock_counts').select('id').eq('status', 'submitted')
+    countsToApply = submittedCounts?.length ?? 0
+    // Not a HEAD count: that hides errors (CLAUDE.md). Products never counted
+    // still on Erply's fake test stock.
+    const { count: fake, error: fakeErr } = await db.from('products').select('id', { count: 'exact' }).eq('is_active', true).eq('stock_qty', 1000).limit(1)
+    fakeStock = fakeErr ? null : fake
   } catch {
     // non-fatal — dashboard still renders without the count
   }
@@ -239,6 +249,7 @@ export default async function AdminDashboard() {
     ...(qbChangesToReview > 0 ? [{ href: '/admin/quickbooks-changes', title: 'QuickBooks changes', tone: 'amber' as const, note: `${plural(qbChangesToReview, 'change')} from QuickBooks to review`, age: qbChangesAge }] : []),
     ...(pricesToReview > 0 ? [{ href: '/admin/price-review', title: 'Price review', tone: 'amber' as const, note: `${plural(pricesToReview, 'price')} to decide, each with a suggestion`, age: pricesAge }] : []),
     ...(stagedShipments > 0 ? [{ href: '/admin/receiving', title: 'Receiving', tone: 'amber' as const, note: `${plural(stagedShipments, 'shipment')} staged, not yet applied` }] : []),
+    ...(countsToApply > 0 ? [{ href: '/admin/count', title: 'Stock counts to apply', tone: 'amber' as const, note: `${plural(countsToApply, 'count')} submitted, waiting for review and Apply` }] : []),
   ]
 
   // Catalog review queues, grouped into one "Catalog reviews" tile with a
@@ -260,6 +271,7 @@ export default async function AdminDashboard() {
     { href: '/admin/products', title: 'Products & stock', note: 'Show/hide, edit details, adjust stock' },
     { href: '/admin/new-products', title: 'New products', note: 'Add products by SKU, priced from QuickBooks' },
     { href: '/admin/receiving', title: 'Receiving', note: 'Register an arriving container as stock' },
+    { href: '/admin/count', title: 'Stock count', note: fakeStock ? `${fakeStock.toLocaleString()} products still on the fake 1000: count a bin or category` : 'Count a bin or category with the scanner' },
     { href: '/admin/price-review', title: 'Price review', note: 'Decide suggested prices' },
     { href: '/admin/quickbooks', title: 'QuickBooks setup', note: 'Web Connector, item list, order sync' },
     { href: '/admin/sync', title: 'Erply sync', note: 'Sync runs and WordPress show/hide runs' },

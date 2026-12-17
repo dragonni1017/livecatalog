@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation'
 import { readApiError } from '@/lib/admin-fetch'
 
 export interface CountTargetOption { id: string; label: string; products: number }
+export interface CountSuggestion { kind: 'bin' | 'category'; id: string; label: string; uncounted: number }
 
 // Start a count: scan a bin label (the scanner types the code + Enter), pick a
 // bin, or pick a category (its products with no bin yet).
-export default function StockCountStart({ bins, categories }: { bins: CountTargetOption[]; categories: CountTargetOption[] }) {
+export default function StockCountStart({ bins, categories, next = [] }: { bins: CountTargetOption[]; categories: CountTargetOption[]; next?: CountSuggestion[] }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -42,6 +43,24 @@ export default function StockCountStart({ bins, categories }: { bins: CountTarge
   const field = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900'
   return (
     <section className="mt-6 space-y-5">
+      {next.length > 0 && (
+        <div>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Count next</h2>
+          <p className="mt-0.5 text-xs text-gray-500">Most uncounted or out-of-date products, best sellers first.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {next.map((n) => (
+              <button
+                key={`${n.kind}:${n.id}`} type="button" disabled={busy}
+                onClick={() => void start(n.kind === 'bin' ? { binId: n.id } : { categoryId: n.id })}
+                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-left text-sm hover:bg-gray-50 disabled:opacity-50"
+              >
+                <span className={`font-semibold text-gray-900 ${n.kind === 'bin' ? 'font-mono' : ''}`}>{n.label}</span>
+                <span className="block text-xs text-gray-500">{n.uncounted} to count{n.kind === 'category' ? ' (no bin)' : ''}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Start a count</h2>
       {bins.length > 0 ? (
         <>
