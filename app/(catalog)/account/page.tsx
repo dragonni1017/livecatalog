@@ -147,6 +147,18 @@ export default async function AccountPage() {
         </Link>
       )}
 
+      {/* QuickBooks invoices and balance (docs/CUSTOMER-INVOICES-PLAN.md). */}
+      <Link
+        href="/account/invoices"
+        className="mb-6 flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:border-red-300"
+      >
+        <span>
+          <span className="block text-sm font-semibold text-gray-900">My invoices</span>
+          <span className="block text-sm text-gray-600">What you owe, open and paid invoices, and a printable statement.</span>
+        </span>
+        <span aria-hidden="true" className="text-gray-500">→</span>
+      </Link>
+
       {/* Profile card */}
       <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">

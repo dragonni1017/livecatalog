@@ -128,6 +128,11 @@ export default async function MyOrdersPage() {
 
       {/* Heading */}
       <h1 className="mb-1 text-2xl font-bold text-gray-900">Your Orders</h1>
+      {isLoggedIn && (
+        <p className="mb-3 text-sm">
+          <Link href="/account/invoices" className="font-medium text-red-700 underline hover:text-red-800">Invoices and what you owe →</Link>
+        </p>
+      )}
       {!isLoggedIn && (
         <p className="mb-6 text-sm text-gray-500">
           Sign in to view your order history.
