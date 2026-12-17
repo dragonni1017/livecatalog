@@ -220,8 +220,18 @@ describe('a Web Connector session pulls invoice history', () => {
 
   it('a QuickBooks error or a failed write stops the pull as an error, never as done', async () => {
     const qbError = invoiceRs('', '', 'statusCode="1000" statusSeverity="Error" statusMessage="There has been an internal error when processing the request."')
-    // Asking for lines (0111) and refused: start over without lines, not an error.
-    expect(unesc(await send())).toContain('<IncludeLineItems>true</IncludeLineItems>')
+    // Asking for details (0122) and lines (0111), refused: first start over
+    // without the details (lines kept), not an error.
+    const first = unesc(await send())
+    expect(first).toContain('<IncludeRetElement>BalanceRemaining</IncludeRetElement>')
+    expect(first).toContain('<IncludeLineItems>true</IncludeLineItems>')
+    await receive(qbError)
+    expect(st.tables.qb_invoice_pull_state[0]).toMatchObject({ status: 'requested', with_details: false, with_lines: true, iterator_id: null, details_error: 'QuickBooks: There has been an internal error when processing the request.' })
+    expect(st.tables.audit_log).toContainEqual(expect.objectContaining({ action: 'qb_invoice_pull_details_dropped' }))
+    // Refused again with lines: start over without lines.
+    const second = unesc(await send())
+    expect(second).not.toContain('BalanceRemaining')
+    expect(second).toContain('<IncludeLineItems>true</IncludeLineItems>')
     await receive(qbError)
     expect(st.tables.qb_invoice_pull_state[0]).toMatchObject({ status: 'requested', with_lines: false, iterator_id: null, lines_error: 'QuickBooks: There has been an internal error when processing the request.' })
     expect(st.tables.audit_log).toContainEqual(expect.objectContaining({ action: 'qb_invoice_pull_lines_dropped' }))
