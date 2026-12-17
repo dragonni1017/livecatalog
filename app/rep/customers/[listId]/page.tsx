@@ -16,6 +16,8 @@ import { FIELD_LABEL, STATUS_LABEL, type SuggestionRow } from '@/lib/customer-in
 import { daysSince, loadActivity, money, shortDate, type CustomerActivity } from '@/lib/customer-activity'
 import { ago, loadFollowupHistory, OUTCOME_LABEL } from '@/lib/followups'
 import LogCall from '@/components/LogCall'
+import CustomerBalance from '@/components/rep/CustomerBalance'
+import { loadCustomerInvoices, summarizeInvoices, todayPacific } from '@/lib/customer-invoices'
 
 export const dynamic = 'force-dynamic'
 
@@ -75,6 +77,12 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
   // QuickBooks invoice history (migration 0105); hidden until the first pull.
   const activity = await loadActivity(db, [c.listId]).catch(() => ({ ready: false, byId: new Map<string, CustomerActivity>(), pulledAt: null }))
   const act = activity.byId.get(c.listId)
+  // What they owe (docs/CUSTOMER-INVOICES-PLAN.md phase 4): only once the
+  // invoice details (0122) have been pulled, so no false zeros before that.
+  const invoices = await loadCustomerInvoices(db, c.listId).catch(() => ({ rows: [], asOf: null }))
+  const hasBalance = invoices.rows.some((r) => r.is_paid != null)
+  const today = todayPacific()
+  const balance = hasBalance ? summarizeInvoices(invoices.rows, today) : null
   // Follow-up calls (migration 0107): null before it's applied, so the section hides.
   const callHistory = await loadFollowupHistory(db, c.listId)
   // Their regular items from QuickBooks invoice lines (migration 0111); hidden
@@ -128,6 +136,7 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
             </div>
           )}
         </dl>
+        {balance && <CustomerBalance summary={balance} today={today} asOf={invoices.asOf} />}
         <StartOrderForCustomer customerLabel={customerLabel} start={start} tierCode={startTier} />
         {guideEmail && (
           <p className="mt-3 text-sm"><Link href={`/rep/order-guides?email=${encodeURIComponent(guideEmail)}`} className="text-red-700 underline">Order guide for this customer</Link></p>
