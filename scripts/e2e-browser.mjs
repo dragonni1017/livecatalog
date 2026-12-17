@@ -797,6 +797,64 @@ try {
   // case price, extras at the piece price; $300+ puts a tier priced above
   // Wholesale (Exclusive) at Wholesale. Retail buyers get neither. Skipped
   // when the server has the case break off (reprice lists no caseBreaks).
+  // /account/invoices (docs/CUSTOMER-INVOICES-PLAN.md): a test QuickBooks
+  // customer (E2E-…, swept by cleanupQuickBooksRows) tied to a confirmed test
+  // login by its unique email. Totals, overdue, detail with lines, statement
+  // aging; another customer's invoice by URL is not found; an unmatched login
+  // sees a message and no data.
+  section('Customer invoices')
+  {
+    const buyer = await signIn('browser-invoices')
+    const listId = `E2E-INV-${stamp}`, other = `E2E-INV-OTHER-${stamp}`
+    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
+    const inv = (txn, o) => ({ txn_id: `E2E-TXN-${txn}-${stamp}`, customer_list_id: listId, customer_name: 'E2E Invoice Co', txn_date: day(-40), subtotal_cents: 10000, pulled_at: new Date().toISOString(), ref_number: txn, due_date: day(-10), balance_cents: 10000, is_paid: false, terms: 'Net 30', po_number: null, ...o })
+    const seeded = await Promise.all([
+      admin.from('qb_customer_directory').insert([
+        { qb_customer_list_id: listId, full_name: 'E2E Invoice Co', company_name: 'E2E Invoice Co', email: buyer.email, phone: null, sales_rep: null, pulled_at: new Date().toISOString() },
+        { qb_customer_list_id: other, full_name: 'E2E Other Co', company_name: 'E2E Other Co', email: null, phone: null, sales_rep: null, pulled_at: new Date().toISOString() },
+      ]),
+      admin.from('qb_invoices').insert([
+        inv('9001', { po_number: 'PO-77', balance_cents: 4000 }),                         // 10 days late, $40 owed
+        inv('9002', { txn_date: day(-5), due_date: day(25), subtotal_cents: 6000, balance_cents: 6000 }), // not due yet
+        inv('9003', { is_paid: true, balance_cents: 0 }),                                   // paid
+        { ...inv('9999', {}), customer_list_id: other, customer_name: 'E2E Other Co' },      // someone else's
+      ]),
+      admin.from('qb_invoice_lines').insert([{ txn_id: `E2E-TXN-9001-${stamp}`, line_no: 1, customer_list_id: listId, txn_date: day(-40), item_full_name: 'Toys:E2E-SKU', sku: 'E2E-SKU', qty: 24, amount_cents: 10000, pulled_at: new Date().toISOString() }]),
+    ])
+    check('invoice test data seeded', seeded.every((r) => !r.error), seeded.map((r) => r.error?.message).join(' '))
+    const ctx = await browser.newContext(desktop)
+    await ctx.addCookies(buyer.cookies)
+    const page = await ctx.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto(HOST + '/account/invoices', { waitUntil: 'load' }); await settle(page)
+    const text = await page.locator('main').innerText()
+    check('totals: $100.00 owed, $40.00 overdue (1), 2 open', /\$100\.00\s*\nTotal owed/.test(text) && /\$40\.00\s*\nOverdue \(1\)/.test(text) && /2\s*\nOpen invoices/.test(text), text.slice(0, 300))
+    // Section titles render uppercase (CSS); days late depends on the time zone (9 or 10).
+    check('overdue badge and paid history', /(?:^|\s)(9|10) days late/.test(text) && /paid \(last 12 months\)[\s\S]*9003/i.test(text), text.slice(0, 600))
+    await scan(page, '/account/invoices')
+    await page.getByRole('link', { name: '9001' }).click(); await page.waitForURL(/\/account\/invoices\/E2E-TXN-9001/); await settle(page, 1500)
+    const detail = await page.locator('main').innerText()
+    check('invoice detail: number, PO, terms, the line, still owed', detail.includes('9001') && detail.includes('PO-77') && detail.includes('Net 30') && detail.includes('E2E-SKU') && /Still owed\s*\$40\.00/.test(detail), detail.slice(0, 300))
+    await page.goto(HOST + '/account/invoices/statement', { waitUntil: 'load' }); await settle(page, 1500)
+    const st = await page.locator('main').innerText()
+    check('statement: aging (current $60, 1-30 days $40) and total $100', /Current\s*\$60\.00/.test(st) && /1–30 days\s*\$40\.00/.test(st) && /Total owed\s*\$100\.00/.test(st), st.slice(0, 300))
+    await scan(page, '/account/invoices/statement')
+    const theirs = await page.goto(`${HOST}/account/invoices/E2E-TXN-9999-${stamp}`, { waitUntil: 'load' })
+    check("another customer's invoice by URL: not found", theirs.status() === 404 && !(await page.locator('body').innerText()).includes('9999'), `status ${theirs.status()}`)
+    check('no page errors (invoices)', errors.length === 0, errors.join(' | '))
+    await ctx.close()
+    // A login with no QuickBooks customer: a message, no data.
+    const stranger = await signIn('browser-noinvoices')
+    const sctx = await browser.newContext(desktop)
+    await sctx.addCookies(stranger.cookies)
+    const sp = await sctx.newPage()
+    await sp.goto(HOST + '/account/invoices', { waitUntil: 'load' }); await settle(sp, 1500)
+    const stext = await sp.locator('main').innerText()
+    check("unmatched login: \"couldn't match\" message, no totals", stext.includes("couldn't match your login") && !stext.includes('Total owed'), stext.slice(0, 200))
+    await sctx.close()
+  }
+
   section('Case break')
   {
     const money = (c) => `$${(c / 100).toFixed(2)}`
