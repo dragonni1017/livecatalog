@@ -303,6 +303,7 @@ export default async function AdminDashboard() {
         { href: '/admin/measurements', title: 'Carton measurements' },
         { href: '/admin/bins', title: 'Bin capacity' },
         { href: '/admin/bins/assign', title: 'Assign products to bins' },
+        { href: '/admin/count', title: 'Stock count' },
         { href: '/admin/catalog-health', title: 'Catalog health' },
         { href: '/admin/owner-questions', title: 'Owner questions' },
       ],
