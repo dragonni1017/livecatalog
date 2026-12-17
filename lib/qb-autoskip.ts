@@ -17,9 +17,10 @@ type Db = ReturnType<typeof getAdminClient>
 // It lands in Skipped with AUTO_SKIP_NOTE (reopenable). If it sells later,
 // the nightly job reopens it (reopenSoldAutoSkips).
 //
-// OFF until the stored dates prove it skips the junk and none of the products
-// the office created (data/autoskip-check-*.mts). Turn on by setting this true.
-export const AUTO_SKIP_ENABLED = false
+// ON since 2026-12-17: over the real QuickBooks dates it skipped all 90
+// hand-skipped junk items and none of the 104 products the office created
+// (data/autoskip-check-20261216.mts). Set false to stop it.
+export const AUTO_SKIP_ENABLED = true
 
 export const AUTO_SKIP_MIN_AGE_DAYS = 365
 export const AUTO_SKIP_SALES_DAYS = 365

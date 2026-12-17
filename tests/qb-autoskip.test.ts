@@ -25,8 +25,8 @@ describe('shouldAutoSkip', () => {
   it('just under 12 months old: kept', () => {
     expect(shouldAutoSkip({ sku: 'T1', timeCreated: '2026-01-10T00:00:00Z', hasProduct: false }, none, none, now)).toBe(false)
   })
-  it('ships OFF until the real dates prove it', () => {
-    expect(AUTO_SKIP_ENABLED).toBe(false)
+  it('on since the real dates proved it (90/90 junk, 0/104 created products)', () => {
+    expect(AUTO_SKIP_ENABLED).toBe(true)
   })
 })
 
