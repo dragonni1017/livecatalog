@@ -279,6 +279,15 @@ export default function CleanupPricing({ ready, unpriced }: Props) {
             )}
           </div>
           {unpriced.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+            {/* The whole list as a spreadsheet for whoever sets prices (lib/price-handoff.ts). */}
+            <a
+              href="/admin/api/cleanup/needs-pricing-export"
+              download
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              Download for pricing (.xlsx)
+            </a>
             <button
               type="button"
               onClick={() => void pullPrices()}
@@ -289,6 +298,7 @@ export default function CleanupPricing({ ready, unpriced }: Props) {
                 ? 'Pulling from Erply…'
                 : `Pull prices from Erply now (${Math.min(unpriced.length, MAX_SKUS_PER_REQUEST)})`}
             </button>
+            </div>
           )}
         </div>
         {unpriced.length > MAX_SKUS_PER_REQUEST && (
