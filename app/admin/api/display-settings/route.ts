@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getAdminClient } from '@/lib/supabase'
 import { DEFAULT_DISPLAY_SETTINGS, DisplaySettings } from '@/lib/display-settings'
+import { CACHE_TAGS, expireTag } from '@/lib/shared-cache'
 
 const FIELDS = Object.keys(DEFAULT_DISPLAY_SETTINGS) as (keyof DisplaySettings)[]
 
@@ -45,6 +46,8 @@ export async function PATCH(request: NextRequest) {
     // Catalog pages are cached (ISR); without this a change (above all
     // prices_require_tier) would only show once each page's cache expired.
     revalidatePath('/', 'layout')
+    // The settings themselves are in the shared data cache (lib/display-settings.ts).
+    expireTag(CACHE_TAGS.displaySettings)
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error('[admin/display-settings PATCH] error:', err)
