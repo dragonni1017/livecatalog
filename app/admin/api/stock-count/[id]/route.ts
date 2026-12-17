@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getActorEmail } from '@/lib/auth-server'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 300
 
 // Lives under /admin, so middleware.ts already requires the admin login.
 //
@@ -10,7 +11,10 @@ export const maxDuration = 60
 //   { action: 'scan', code }               barcode or SKU -> its line (added if new here)
 //   { action: 'submit' }                   open -> submitted (ready for review)
 //   { action: 'cancel' }                   open -> cancelled
-// Nothing here writes to Erply: Apply is the review step (phase 3).
+//   { action: 'reopen' }                   submitted -> open (fix before applying)
+//   { action: 'apply' }                    submitted -> applied: writes the changes to
+//                                          Erply (lib/stock-count-apply.ts). The only
+//                                          action that touches Erply.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Bad id' }, { status: 400 })
@@ -28,6 +32,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     } else if (b.action === 'scan') {
       if (typeof b.code !== 'string') return NextResponse.json({ error: 'code is required.' }, { status: 400 })
       r = await m.findOrAddLine(db, id, b.code.slice(0, 60))
+    } else if (b.action === 'reopen') {
+      const { reopenCount } = await import('@/lib/stock-count-apply')
+      r = await reopenCount(db, id)
+    } else if (b.action === 'apply') {
+      const { applyCount } = await import('@/lib/stock-count-apply')
+      const actor = (await getActorEmail().catch(() => null)) ?? 'admin'
+      r = await applyCount(db, id, actor) as { error: string } | Record<string, unknown>
     } else if (b.action === 'submit' || b.action === 'cancel') {
       r = await m.setCountStatus(db, id, b.action === 'submit' ? 'submitted' : 'cancelled')
     } else {
