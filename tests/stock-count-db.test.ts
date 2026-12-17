@@ -105,7 +105,9 @@ describe('scanning and counting', () => {
     expect(T.stock_count_lines[0].counted_qty).toBe(12)
     expect(await setCountStatus(db, id, 'submitted')).toEqual({ ok: true })
     expect(await saveLineCount(db, id, lineId, 5)).toEqual({ error: 'This count is no longer open.' })
-    expect(await setCountStatus(db, id, 'cancelled')).toEqual({ error: 'This count is no longer open.' })
+    // A submitted count can still be cancelled (from the review screen); not twice.
+    expect(await setCountStatus(db, id, 'cancelled')).toEqual({ ok: true })
+    expect(await setCountStatus(db, id, 'cancelled')).toEqual({ error: 'This count can no longer be cancelled.' })
   })
   it('loadCount shows names and photos, never Erply numbers (blind count)', async () => {
     const { id } = (await startCount(db, { binId: 'bin-1' }, 'a')) as { id: string }

@@ -148,10 +148,11 @@ export async function findOrAddLine(db: Db, countId: string, code: string): Prom
   return { lineId: (line as { id: string }).id, added: true }
 }
 
-/** Open -> submitted (ready for review) or cancelled. */
+/** Open -> submitted (ready for review); open or submitted -> cancelled. Never once applied. */
 export async function setCountStatus(db: Db, countId: string, to: 'submitted' | 'cancelled'): Promise<{ ok: true } | { error: string }> {
   const patch = to === 'submitted' ? { status: 'submitted', submitted_at: new Date().toISOString() } : { status: 'cancelled' }
-  const { data, error } = await db.from('stock_counts').update(patch).eq('id', countId).eq('status', 'open').select('id')
+  const from = to === 'submitted' ? ['open'] : ['open', 'submitted']
+  const { data, error } = await db.from('stock_counts').update(patch).eq('id', countId).in('status', from).select('id')
   if (error) return { error: error.message }
-  return data?.length ? { ok: true } : { error: 'This count is no longer open.' }
+  return data?.length ? { ok: true } : { error: to === 'submitted' ? 'This count is no longer open.' : 'This count can no longer be cancelled.' }
 }
