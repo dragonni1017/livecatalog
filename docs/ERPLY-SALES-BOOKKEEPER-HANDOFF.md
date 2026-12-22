@@ -1,4 +1,4 @@
-# Warehouse register sales into QuickBooks: questions for the bookkeeper
+# QuickBooks questions for the bookkeeper: register sales and open invoices
 
 *L & Y USA · prepared December 2026 · technical plan: `docs/ERPLY-SALES-TO-QUICKBOOKS-PLAN.md`*
 
@@ -70,6 +70,26 @@ Please tick one option per question (or write your own) and send it back.
 **10. Income account:** which QuickBooks income account should register sales use?
 - [ ] The same account website orders use (**"Revenue"**). *Our suggestion.*
 - [ ] A separate account for in-person sales: ______________________
+
+---
+
+## A separate question: open invoices
+
+QuickBooks lists **a large number of invoices as still unpaid**, many of them
+overdue and going back several years, most with no payment applied at all.
+(Your **A/R Aging Summary** report in QuickBooks shows the same.) We think
+the payments were recorded without being applied to the invoices, for
+example taken as a Sales Receipt or a deposit, or paid cash on delivery.
+
+We built a page where customers (and reps) can see their invoices and what
+they owe, but we've **switched it off** until these balances are right, so
+no customer sees a balance they don't really owe.
+
+**11. Are QuickBooks' open invoices what customers really owe?**
+- [ ] **No**: most were paid; the payments weren't applied to the invoices. We'll apply them / close them out in QuickBooks. *Then the customer page can be switched on.*
+- [ ] **Yes**: these balances are real.
+- [ ] Partly. Notes: ______________________________________________
+- When should customers see their balances online? ____ / ____ / ________ (or "not yet")
 
 ---
 
