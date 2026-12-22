@@ -20,7 +20,7 @@ describe('buildProgress', () => {
     now,
   })
 
-  it('totals: counted, still on the fake 1000 (never counted), stale', () => {
+  it('totals: counted, still on placeholder stock (never counted), stale', () => {
     expect(r).toMatchObject({ products: 5, counted: 2, stillFake: 2, stale: 1 })
   })
   it('one row per bin, and per category for products with no bin', () => {
@@ -37,5 +37,19 @@ describe('buildProgress', () => {
     const done = buildProgress({ products: [p('a', { pick_bin_id: 'bin-1' })], lastCounted: new Map([['a', '2026-12-16T00:00:00Z']]), stores90: new Map(), bins: new Map([['bin-1', 'X']]), categories: new Map(), now })
     expect(done.next).toEqual([])
     expect(done.stillFake).toBe(0)
+  })
+})
+
+describe('placeholder stock (same rule as the reorder report)', () => {
+  it('1000, 999, 0 and blank all count as placeholders until counted; real stock and counted ones do not', () => {
+    const r = buildProgress({
+      products: [
+        p('a'), p('b', { stock_qty: 999 }), p('c', { stock_qty: 0 }), { ...p('d'), stock_qty: null },
+        p('e', { stock_qty: 7 }), p('f', { stock_qty: 0 }),
+      ],
+      lastCounted: new Map([['f', '2026-12-16T10:00:00Z']]), // counted at a real 0
+      stores90: new Map(), bins: new Map(), categories: new Map([['cat-1', 'Tumblers']]), now,
+    })
+    expect(r.stillFake).toBe(4)
   })
 })

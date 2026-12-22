@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import { reorderFor } from '../lib/reorder'
-import { onOrderNote, reorderNotes, reorderXlsx, type ReorderRow } from '../lib/reorder-load'
+import { onOrderNote, reorderNotes, reorderXlsx, sumSales, type ReorderRow } from '../lib/reorder-load'
 import { seasonOf } from '../lib/seasons'
 
 const row = (sku: string, stock: number, counted: boolean): ReorderRow => {
@@ -58,5 +58,18 @@ describe('onOrderNote', () => {
     expect(onOrderNote(100, 10, 0, '2027-02-01', now)).toBeNull()
     expect(onOrderNote(100, 10, 600, null, now)).toBeNull()
     expect(onOrderNote(null, 10, 600, '2027-02-01', now)).toBeNull()
+  })
+})
+
+describe('sumSales (what the reorder report caches)', () => {
+  it('pieces per SKU over 12 months and 90 days, biggest 90-day line, latest date; skips blanks and returns', () => {
+    const s = sumSales([
+      { sku: 'abc', qty: 10, txn_date: '2026-12-01' },
+      { sku: 'ABC ', qty: '30', txn_date: '2026-11-01' },
+      { sku: 'ABC', qty: 500, txn_date: '2026-03-01' },
+      { sku: 'ABC', qty: -5, txn_date: '2026-12-10' },
+      { sku: null, qty: 9, txn_date: '2026-12-20' },
+    ], '2026-09-23')
+    expect(s).toEqual({ rows: [['ABC', 40, 540, 30]], salesThrough: '2026-12-01' })
   })
 })

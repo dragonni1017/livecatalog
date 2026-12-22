@@ -61,7 +61,7 @@ export default async function StockCountPage() {
                 <h2 id="progress-h" className="text-sm font-semibold uppercase tracking-wide text-gray-500">Progress</h2>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
                   <div className="rounded-lg border border-gray-200 bg-white p-3"><div className="text-xl font-bold text-gray-900">{progress.counted.toLocaleString()}</div><div className="text-xs text-gray-500">of {progress.products.toLocaleString()} counted ({pct}%)</div></div>
-                  <div className="rounded-lg border border-gray-200 bg-white p-3"><div className="text-xl font-bold text-amber-700">{progress.stillFake.toLocaleString()}</div><div className="text-xs text-gray-500">still on the fake 1000</div></div>
+                  <div className="rounded-lg border border-gray-200 bg-white p-3"><div className="text-xl font-bold text-amber-700">{progress.stillFake.toLocaleString()}</div><div className="text-xs text-gray-500">never counted, on placeholder stock (1000, 999 or 0)</div></div>
                   <div className="rounded-lg border border-gray-200 bg-white p-3"><div className="text-xl font-bold text-gray-700">{progress.stale.toLocaleString()}</div><div className="text-xs text-gray-500">counted over {STALE_DAYS} days ago</div></div>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-200" role="img" aria-label={`${pct}% of products counted`}>

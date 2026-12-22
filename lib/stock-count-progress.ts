@@ -1,11 +1,13 @@
 import type { getAdminClient } from '@/lib/supabase'
-import { FAKE_TEST_STOCK } from '@/lib/stock-count'
+import { PLACEHOLDER_STOCK } from '@/lib/reorder'
 
 type Db = ReturnType<typeof getAdminClient>
 
 // Stock counting progress (docs/STOCK-COUNT-PLAN.md phase 5), for the top of
 // /admin/count and the dashboard: how much is counted, how much still reads
-// Erply's fake 1000, and which bin or category to count next.
+// a placeholder (1000 from the August test, 999 from an older one, 0 or
+// blank: PLACEHOLDER_STOCK, the same rule as the reorder report), and which
+// bin or category to count next.
 //
 // A product is "counted" once a count line for it was applied to Erply.
 // "Stale" = last counted over STALE_DAYS ago. "Count next" ranks locations by
@@ -54,7 +56,7 @@ export function buildProgress(input: {
   for (const p of input.products) {
     const last = input.lastCounted.get(p.id) ?? null
     if (last) counted++
-    if (!last && p.stock_qty === FAKE_TEST_STOCK) stillFake++
+    if (!last && PLACEHOLDER_STOCK.has(p.stock_qty ?? 0)) stillFake++
     if (last && isStale(last)) stale++
     // Where it's counted: its bin, or (no bin yet) its category.
     const kind = p.pick_bin_id ? 'bin' : 'category'

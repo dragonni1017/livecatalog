@@ -74,3 +74,10 @@ describe('readBackOk', () => {
     expect(readBackOk(1000, -988, 1000)).toBe(false)
   })
 })
+
+describe('swingFlag: placeholder snapshots', () => {
+  it('999 is flagged like 1000; a real 0 is not a placeholder flag', () => {
+    expect(swingFlag(999, 12)).toBe('fake_stock')
+    expect(swingFlag(0, 5)).toBeNull()
+  })
+})

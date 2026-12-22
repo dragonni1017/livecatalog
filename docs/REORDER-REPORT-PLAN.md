@@ -55,8 +55,10 @@ else ~185. A dry run treating those as real said "reorder 816 products now",
 mostly noise. So a product that was **never counted and sits on 1000, 999 or
 0** is "count first" (sales shown, no suggestion): `PLACEHOLDER_STOCK` in
 `lib/reorder.ts`. The report starts small and grows as categories are counted.
-(Follow-up: the stock-count progress page's "still on the fake 1000" counts
-only 1000; 999 and 0 belong there too.)
+The stock-count progress page, its dashboard tile and the count review use the
+same placeholder rule since 2026-12-22 (3,491 never counted, matching "count
+first"). The 12-month sales sums are cached for an hour and dropped when a
+QuickBooks invoice pull finishes: page ~6 s to ~1.6 s.
 
 ## First run (2026-12-22, phase 2)
 

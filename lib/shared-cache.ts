@@ -20,6 +20,8 @@ export const CACHE_TAGS = {
   priceTiers: 'price-tiers',
   categories: 'categories',
   categoryCounts: 'category-counts',
+  /** Admin reorder report's 12-month sales sums (lib/reorder-load.ts). */
+  reorderSales: 'reorder-sales',
 } as const
 
 export function sharedCache<A extends unknown[], R>(
