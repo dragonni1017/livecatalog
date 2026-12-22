@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getAdminClient } from '@/lib/supabase'
 import { loadCountPlan, type LoadedPlan } from '@/lib/count-plan-load'
-import { SESSION_SIZE, sharePct, STALE_DAYS } from '@/lib/count-plan'
+import { hoursToCoverage, SESSION_SIZE, sessionMinutes, sharePct, STALE_DAYS } from '@/lib/count-plan'
 import StartSessionButton from '@/components/admin/StartSessionButton'
 
 export const metadata: Metadata = { title: 'Count plan' }
@@ -29,6 +29,8 @@ export default async function CountPlanPage() {
   const after5 = next5.length ? next5[next5.length - 1].coverageAfter : plan?.coverage ?? 0
   const reach = (goal: number) => (plan ? plan.sessions.findIndex((s) => s.coverageAfter >= goal) + 1 : 0)
   const rest = plan?.sessions.slice(SHOWN) ?? []
+  const pace = plan?.paceSeconds ?? null
+  const hours80 = plan ? hoursToCoverage(plan.sessions, pace, 0.8, plan.coverage) : null
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -63,9 +65,15 @@ export default async function CountPlanPage() {
             <p className="mt-3 text-sm text-gray-700">
               {reach(0.8) > 0 && <>80% after {reach(0.8)} session{reach(0.8) === 1 ? '' : 's'}. </>}
               {reach(0.95) > 0 && <>95% after {reach(0.95)}. </>}
-              {plan.paceSeconds != null
-                ? <>Measured pace: about {Math.round(plan.paceSeconds)} seconds a product.</>
+              {pace != null
+                ? <>Measured pace: about {Math.round(pace)} seconds a product{hours80 != null && hours80 > 0 ? <>, so about <strong>{hours80} hours</strong> of counting to reach 80%</> : null}.</>
                 : <>Time per session shows once a few counts are done.</>}
+            </p>
+            <p className="mt-2">
+              <a href="/admin/api/count/plan-export" className="inline-block rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-50">
+                Download plan (.xlsx)
+              </a>
+              <span className="ml-2 text-xs text-gray-600">An overview and a sheet per session with a Counted column, to print for the floor.</span>
             </p>
 
             {plan.openCounts.length > 0 && (
@@ -97,6 +105,7 @@ export default async function CountPlanPage() {
                       <th scope="col" className={`${th} text-right`}>Products</th>
                       <th scope="col" className={`${th} text-right`}>Adds</th>
                       <th scope="col" className={`${th} text-right`}>Known after</th>
+                      {pace != null && <th scope="col" className={`${th} text-right`}>Time</th>}
                       <th scope="col" className={th}><span className="sr-only">Start</span></th>
                     </tr>
                   </thead>
@@ -115,12 +124,13 @@ export default async function CountPlanPage() {
                           <td className={`${td} text-right`}>{n(s.productIds.length)}</td>
                           <td className={`${td} text-right`}>{sharePct(s.valuePerDay, plan!.totalValue)}</td>
                           <td className={`${td} text-right`}>{pct(s.coverageAfter)}</td>
+                          {pace != null && <td className={`${td} whitespace-nowrap text-right`}>~{sessionMinutes(s.productIds.length, pace)} min</td>}
                           <td className={`${td} text-right`}><StartSessionButton label={s.label} productIds={s.productIds} /></td>
                         </tr>
                       )
                     })}
                     {plan.sessions.length === 0 && (
-                      <tr><td colSpan={6} className="px-3 py-6 text-center text-sm text-gray-600">Nothing to count: every selling product is on known stock.</td></tr>
+                      <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-gray-600">Nothing to count: every selling product is on known stock.</td></tr>
                     )}
                   </tbody>
                 </table>

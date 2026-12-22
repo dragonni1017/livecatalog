@@ -202,3 +202,22 @@ export function sessionSuggestion(s: PlanSession, totalValue: number) {
     detail: `${n} product${n === 1 ? '' : 's'} · adds ${sharePct(s.valuePerDay, totalValue)} of sales`,
   }
 }
+
+/** Minutes for a session at the measured pace, rounded up; null until a pace is known. */
+export function sessionMinutes(products: number, paceSeconds: number | null): number | null {
+  if (paceSeconds == null || paceSeconds <= 0) return null
+  return Math.max(1, Math.ceil((products * paceSeconds) / 60))
+}
+
+/**
+ * Hours of counting (at the measured pace) until known stock reaches `goal`:
+ * 0 when it already has; null without a pace or if the plan never gets there.
+ */
+export function hoursToCoverage(sessions: PlanSession[], paceSeconds: number | null, goal: number, coverageNow: number): number | null {
+  if (paceSeconds == null || paceSeconds <= 0) return null
+  if (coverageNow >= goal) return 0
+  const i = sessions.findIndex((s) => s.coverageAfter >= goal)
+  if (i === -1) return null
+  const products = sessions.slice(0, i + 1).reduce((n, s) => n + s.productIds.length, 0)
+  return Math.round(((products * paceSeconds) / 3600) * 10) / 10
+}

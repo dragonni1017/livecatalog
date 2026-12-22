@@ -790,6 +790,8 @@ try {
       await ap.goto(HOST + '/admin/count/plan', { waitUntil: 'load' }); await settle(ap)
       check('/admin/count/plan shows coverage and sessions', await ap.getByText('of sales value on known stock now').count() === 1 && await ap.getByRole('heading', { name: 'Sessions, best first' }).count() === 1)
       await scan(ap, '/admin/count/plan')
+      const planX = await ap.request.get(HOST + '/admin/api/count/plan-export')
+      check('count plan download is an .xlsx (link on the page)', await ap.getByRole('link', { name: 'Download plan (.xlsx)' }).count() === 1 && planX.ok() && /spreadsheetml/.test(planX.headers()['content-type'] ?? '') && /count-plan-\d{4}-\d{2}-\d{2}\.xlsx/.test(planX.headers()['content-disposition'] ?? ''), String(planX.status()))
       const startBtns = ap.getByRole('button', { name: /^Start / })
       if (await startBtns.count()) {
         const sessionLabel = (await startBtns.last().innerText()).replace(/^Start\s*/, '').trim()
