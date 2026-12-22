@@ -33,16 +33,23 @@ describe('invoiceAccess (privacy)', () => {
     ],
   })
   it('not signed in / unconfirmed email: no access', async () => {
-    expect(await invoiceAccess(db, null)).toEqual({ ok: false, reason: 'signin' })
-    expect(await invoiceAccess(db, user('one@shop.com', false))).toEqual({ ok: false, reason: 'unconfirmed' })
+    expect(await invoiceAccess(db, null, true)).toEqual({ ok: false, reason: 'signin' })
+    expect(await invoiceAccess(db, user('one@shop.com', false), true)).toEqual({ ok: false, reason: 'unconfirmed' })
   })
   it('an email shared by two QuickBooks customers: no access (never a guess)', async () => {
-    expect(await invoiceAccess(db, user('shared@ap.com'))).toEqual({ ok: false, reason: 'unmatched' })
-    expect(await invoiceAccess(db, user('nobody@x.com'))).toEqual({ ok: false, reason: 'unmatched' })
+    expect(await invoiceAccess(db, user('shared@ap.com'), true)).toEqual({ ok: false, reason: 'unmatched' })
+    expect(await invoiceAccess(db, user('nobody@x.com'), true)).toEqual({ ok: false, reason: 'unmatched' })
   })
   it('a unique directory email, or an explicit link: that customer', async () => {
-    expect(await invoiceAccess(db, user('ONE@shop.com'))).toEqual({ ok: true, listId: 'L1', customerName: 'Shop One LLC' })
-    expect(await invoiceAccess(db, user('linked@shop.com'))).toEqual({ ok: true, listId: 'L-LINK', customerName: 'Linked Co' })
+    expect(await invoiceAccess(db, user('ONE@shop.com'), true)).toEqual({ ok: true, listId: 'L1', customerName: 'Shop One LLC' })
+    expect(await invoiceAccess(db, user('linked@shop.com'), true)).toEqual({ ok: true, listId: 'L-LINK', customerName: 'Linked Co' })
+  })
+  it('switched off (INVOICES_ENABLED false): nobody gets data, whatever the match', async () => {
+    expect(await invoiceAccess(db, user('ONE@shop.com'), false)).toEqual({ ok: false, reason: 'paused' })
+  })
+  it('ships OFF until the office confirms the QuickBooks balances', async () => {
+    const { INVOICES_ENABLED } = await import('../lib/customer-invoices')
+    expect(INVOICES_ENABLED).toBe(false)
   })
 })
 

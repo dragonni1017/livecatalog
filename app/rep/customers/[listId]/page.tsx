@@ -17,7 +17,7 @@ import { daysSince, loadActivity, money, shortDate, type CustomerActivity } from
 import { ago, loadFollowupHistory, OUTCOME_LABEL } from '@/lib/followups'
 import LogCall from '@/components/LogCall'
 import CustomerBalance from '@/components/rep/CustomerBalance'
-import { loadCustomerInvoices, summarizeInvoices, todayPacific } from '@/lib/customer-invoices'
+import { INVOICES_ENABLED, loadCustomerInvoices, summarizeInvoices, todayPacific } from '@/lib/customer-invoices'
 
 export const dynamic = 'force-dynamic'
 
@@ -80,7 +80,8 @@ export default async function RepCustomerPage({ params }: { params: Promise<{ li
   // What they owe (docs/CUSTOMER-INVOICES-PLAN.md phase 4): only once the
   // invoice details (0122) have been pulled, so no false zeros before that.
   const invoices = await loadCustomerInvoices(db, c.listId).catch(() => ({ rows: [], asOf: null }))
-  const hasBalance = invoices.rows.some((r) => r.is_paid != null)
+  // Off while QuickBooks' open balances aren't trustworthy (INVOICES_ENABLED).
+  const hasBalance = INVOICES_ENABLED && invoices.rows.some((r) => r.is_paid != null)
   const today = todayPacific()
   const balance = hasBalance ? summarizeInvoices(invoices.rows, today) : null
   // Follow-up calls (migration 0107): null before it's applied, so the section hides.
