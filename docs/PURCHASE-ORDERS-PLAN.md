@@ -65,8 +65,12 @@ sheet, and real lead times get measured instead of guessed.
 - **Lead time**: sent date → date of the shipment that completed (or first
   received) each line. Shown on the orders page next to the 60-day setting;
   the setting itself stays a constant until there's enough history.
-- **Last price paid** = the newest applied `shipment_lines.invoice_unit_price_cents`
-  for the SKU. Check per piece vs per case on real rows before showing it.
+- **Price** (changed in phase 2): no purchase cost is stored anywhere. On
+  2026-12-22 no `shipment_lines` row had `invoice_unit_price_cents`, and the
+  QuickBooks pulls carry no item cost. So the price is **per case, typed on
+  the order**, and a new draft starts with the last price typed for that
+  product on an earlier order. "Last price paid" builds up from the app's own
+  orders.
 
 ## Pages
 
@@ -84,7 +88,7 @@ sheet, and real lead times get measured instead of guessed.
 | # | What | Size |
 |---|---|---|
 | 1 | Migration 0124 + `lib/purchase-orders.ts` (pure: on-order sums, status, FIFO receiving allocation, lead time) + tests (**built 2026-12-22**) | S |
-| 2 | Orders pages (list, detail, edit, mark sent, cancel, close short) + order sheet .xlsx + "Create draft order" from the reorder report | M |
+| 2 | Orders pages (list, detail, edit, mark sent, cancel, close short) + order sheet .xlsx + "Create draft order" from the reorder report (**done 2026-12-22**: `lib/purchase-orders-db.ts`, `components/admin/PurchaseOrderEditor.tsx`; the "On order" column moves to phase 3) | M |
 | 3 | Reorder math counts stock on order (`reorderFor` gains `onOrder`), "On order" column on the page and in the download | S |
 | 4 | Receiving allocates to open orders (best-effort after apply, "Match again"), lead time measured and shown | M |
 
@@ -95,5 +99,5 @@ change what gets registered; flag it in the PR anyway.
 ## Open questions
 
 - Supplier name to default to (can be left blank until known).
-- Is `invoice_unit_price_cents` per piece or per case? Check real rows in
-  phase 2; no figures go in the repo (it's public).
+- ~~Is `invoice_unit_price_cents` per piece or per case?~~ Moot: it is never
+  filled (see Price above).
