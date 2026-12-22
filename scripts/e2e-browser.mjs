@@ -65,6 +65,7 @@ const check = (name, ok, extra = '') => {
 
 async function cleanupUser(id, email) {
   await admin.from('purchase_orders').delete().eq('created_by', email) // lines cascade
+  await admin.from('stock_counts').delete().eq('started_by', email) // lines cascade
   await admin.from('customer_addresses').delete().eq('user_id', id)
   await admin.from('saved_orders').delete().eq('owner_user_id', id) // items cascade
   if (email) {
@@ -781,6 +782,33 @@ try {
         }
       } else {
         console.log('  SKIP  purchase order flow: nothing to tick on /admin/reorder')
+      }
+
+      // Count plan: Start a session (the plan's last shown one), it can't be
+      // started twice, it shows as in progress, then cancel it. Starting reads
+      // Erply stock only; nothing is applied. cleanupUser deletes the count.
+      await ap.goto(HOST + '/admin/count/plan', { waitUntil: 'load' }); await settle(ap)
+      check('/admin/count/plan shows coverage and sessions', await ap.getByText('of sales value on known stock now').count() === 1 && await ap.getByRole('heading', { name: 'Sessions, best first' }).count() === 1)
+      await scan(ap, '/admin/count/plan')
+      const startBtns = ap.getByRole('button', { name: /^Start / })
+      if (await startBtns.count()) {
+        const sessionLabel = (await startBtns.last().innerText()).replace(/^Start\s*/, '').trim()
+        await startBtns.last().click()
+        await ap.waitForURL(/\/admin\/count\/[0-9a-f-]{36}$/, { timeout: 60000 }).catch(() => {})
+        const countId = ap.url().match(/\/admin\/count\/([0-9a-f-]{36})$/)?.[1]
+        const { data: cl } = countId ? await admin.from('stock_count_lines').select('product_id').eq('count_id', countId) : { data: [] }
+        check('Start opens a count with the session\'s products', !!countId && (cl ?? []).length > 0 && await ap.getByText(sessionLabel).count() > 0, `${sessionLabel} ${countId} ${(cl ?? []).length}`)
+        const dup = await ap.request.post(HOST + '/admin/api/stock-count', { data: { productIds: (cl ?? []).map((l) => l.product_id), label: 'E2E duplicate' } })
+        check('the same products can\'t be started twice', dup.status() === 400 && /already on the open count/.test((await dup.json().catch(() => ({}))).error ?? ''), String(dup.status()))
+        await ap.goto(HOST + '/admin/count/plan', { waitUntil: 'load' }); await settle(ap)
+        check('plan lists it under In progress', await ap.locator('section', { has: ap.getByRole('heading', { name: 'In progress' }) }).getByText(sessionLabel).count() === 1)
+        const cancel = countId ? await ap.request.post(`${HOST}/admin/api/stock-count/${countId}`, { data: { action: 'cancel' } }) : null
+        check('the test count cancels', !!cancel?.ok(), String(cancel?.status()))
+        await ap.goto(HOST + '/admin/count', { waitUntil: 'load' }); await settle(ap)
+        check('/admin/count "Count next" comes from the plan', await ap.getByRole('link', { name: 'See the full plan' }).count() === 1)
+        await scan(ap, '/admin/count')
+      } else {
+        console.log('  SKIP  count plan Start: no sessions')
       }
       await adminCtx.close()
     }

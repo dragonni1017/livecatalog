@@ -78,14 +78,16 @@ purchase orders.
   coverage, time once measured) each with **Start**; **Download plan (.xlsx)**
   with one sheet per session (SKU, name, value rank) to print for the floor.
 - `/admin/count`: "Count next" uses the same ranking (top 5 sessions) and
-  links to the full plan; the dashboard tile shows the coverage %.
+  links to the full plan (the old bin/category list if the plan can't load).
+  The dashboard tile does **not** show coverage (changed in phase 2): the plan
+  needs the reorder data (~1.5 s) and the dashboard already takes ~4 s.
 
 ## Phases (each its own PR)
 
 | # | What | Size |
 |---|---|---|
 | 1 | `lib/count-plan.ts` (pure: value per product with the price fallback, shelf-check and category sessions of 50, ranking, coverage, pace from timestamps) + loader from the reorder data + tests (**done 2026-12-22**: `lib/count-plan-load.ts`) | S |
-| 2 | `/admin/count/plan` page + Start a session (`startCount` takes a product list and label) + "Count next" and dashboard on the new ranking + browser test (start a session, cancel it) | M |
+| 2 | `/admin/count/plan` page + Start a session (`startCount` takes a product list and label) + "Count next" and dashboard on the new ranking + browser test (start a session, cancel it) (**done 2026-12-22**, without the dashboard; a session can't start while any of its products is on an open count) | M |
 | 3 | Plan download (.xlsx, a sheet per session) + time estimates once a pace is measured | S |
 
 No migration. Read-only until someone presses Start (which opens a count,

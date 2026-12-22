@@ -182,3 +182,23 @@ export function paceSeconds(countedAtByCount: string[][]): number | null {
   }
   return gaps.length >= PACE_MIN_GAPS ? median(gaps) : null
 }
+
+/** "4.1%", "<0.1%": a session's share of all sales value. */
+export function sharePct(value: number, total: number): string {
+  if (total <= 0 || value <= 0) return '0%'
+  const pct = (value / total) * 100
+  return pct < 0.1 ? '<0.1%' : `${pct >= 10 ? Math.round(pct) : Math.round(pct * 10) / 10}%`
+}
+
+/** A session as a "Count next" button (components/admin/StockCountStart.tsx). */
+export function sessionSuggestion(s: PlanSession, totalValue: number) {
+  const n = s.productIds.length
+  return {
+    kind: 'session' as const,
+    id: s.label,
+    label: s.label,
+    uncounted: n,
+    productIds: s.productIds,
+    detail: `${n} product${n === 1 ? '' : 's'} · adds ${sharePct(s.valuePerDay, totalValue)} of sales`,
+  }
+}
