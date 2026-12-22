@@ -13,9 +13,15 @@ type Db = ReturnType<typeof getAdminClient>
 // shipment line) so running it twice adds nothing.
 //
 // Every read is checked: a failed read must never be taken as "no receipts"
-// (that would write received_pieces = 0). Known limit: two matches of the
-// same container at the very same moment (Apply while someone presses
-// "Match received containers") aren't locked against each other.
+// (that would write received_pieces = 0). Two matches of the same container
+// at the same moment: the database refuses any receipt that would give out
+// more than a container line received or fill an order line past what it
+// ordered (trigger po_receipt_guard, 0125); the loser gets RaceError and
+// matching again recomputes from what's stored.
+
+/** A receipt the database refused because another match got there first. */
+export class RaceError extends Error {}
+const isGuard = (message: string) => /po_receipt_guard/.test(message)
 
 export interface MatchResult {
   shipments: number
@@ -79,7 +85,7 @@ export async function matchShipments(db: Db, shipmentIds: string[]): Promise<Mat
     // Every row carries every key (CLAUDE.md: bulk insert column lists).
     const rows = allocations.map((a) => ({ po_line_id: a.lineId, shipment_id: s.id, shipment_line_id: a.shipmentLineId, pieces: a.pieces, received_at: s.applied_at ?? new Date().toISOString() }))
     const { data: inserted, error: ie } = await db.from('purchase_order_receipts').upsert(rows, { onConflict: 'po_line_id,shipment_line_id', ignoreDuplicates: true }).select('po_line_id, pieces')
-    if (ie) throw new Error(ie.message)
+    if (ie) throw isGuard(ie.message) ? new RaceError(ie.message) : new Error(ie.message)
     for (const r of inserted ?? []) {
       out.receipts++
       out.pieces += r.pieces

@@ -775,6 +775,15 @@ try {
             const { data: line } = await admin.from('purchase_order_lines').select('pieces, received_pieces').eq('po_id', poId).single()
             check('order is Received, both containers listed, 2 cases in', await ap.locator('span.rounded-full', { hasText: /^Received$/ }).count() === 1 && await ap.getByText(/from E2E-CONT-[AB] on /).count() === 2 && line?.received_pieces === 2 * cp && line?.pieces === 2 * cp, JSON.stringify(line))
             check('a received order can no longer be cancelled', await ap.getByRole('button', { name: 'Cancel order' }).count() === 0)
+            // The database refuses over-crediting (0125 po_receipt_guard): one
+            // more receipt for this fully received line must fail.
+            const { data: poLine } = await admin.from('purchase_order_lines').select('id').eq('po_id', poId).single()
+            const { data: shipA } = await admin.from('shipments').select('id').eq('file_hash', `e2e-po-${stamp}-A`).single()
+            const { data: slA } = shipA ? await admin.from('shipment_lines').select('id').eq('shipment_id', shipA.id).single() : { data: null }
+            const { error: overErr } = poLine && slA
+              ? await admin.from('purchase_order_receipts').insert({ po_line_id: poLine.id, shipment_id: shipA.id, shipment_line_id: slA.id, pieces: 1, received_at: new Date().toISOString() })
+              : { error: { message: 'setup failed' } }
+            check('the database refuses a receipt past what was ordered or received (0125)', /po_receipt_guard/.test(overErr?.message ?? ''), overErr?.message ?? 'insert was allowed')
           }
           await admin.from('shipments').delete().like('file_hash', `e2e-po-${stamp}-%`) // lines and receipts cascade
         } else {

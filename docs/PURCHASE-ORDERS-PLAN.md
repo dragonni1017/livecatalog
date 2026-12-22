@@ -115,6 +115,8 @@ change what gets registered; flag it in the PR anyway.
   page and the order sheet ("Price per" column).
 - Adding a product by SKU tries the exact SKU first and never treats `* % _`
   as wildcards.
-- Known limit: two matches of the same container at the same moment (Apply
-  while someone presses "Match received containers") aren't locked against
-  each other. Unlikely; a database lock would need a migration.
+- Two matches of the same container at the same moment (Apply while someone
+  presses "Match received containers"): **0125** adds a trigger that locks the
+  container line and order line per receipt and refuses one that would give
+  out more than was received or fill a line past what was ordered. The loser
+  gets "Match again"; nothing is double-counted.
