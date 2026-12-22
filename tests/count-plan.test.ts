@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlan, isShelfCheck, paceSeconds, valuesPerDay, type PlanProduct } from '../lib/count-plan'
+import { buildPlan, isShelfCheck, paceSeconds, sessionSuggestion, sharePct, valuesPerDay, type PlanProduct } from '../lib/count-plan'
 
 const now = new Date('2026-12-22T12:00:00Z')
 const p = (id: string, o: Partial<PlanProduct> = {}): PlanProduct => ({
@@ -80,5 +80,17 @@ describe('paceSeconds', () => {
     const count = [0, 20, 40, 70, 90, 2000, 2030, 2050, 2080, 2100, 2120, 2150].map(at) // one 1910 s break
     expect(paceSeconds([count])).toBe(20)
     expect(paceSeconds([count.slice(0, 5)])).toBeNull()
+  })
+})
+
+describe('sharePct / sessionSuggestion', () => {
+  it('share of sales value, rounded for reading', () => {
+    expect([sharePct(365, 1000), sharePct(41, 1000), sharePct(0.5, 1000), sharePct(0, 1000), sharePct(5, 0)]).toEqual(['37%', '4.1%', '<0.1%', '0%', '0%'])
+  })
+  it('a session as a Count next button: its products and what it adds', () => {
+    const plan = buildPlan([p('a', { ratePerDay: 3 }), p('b', { ratePerDay: 1 })], new Set(), now)
+    expect(sessionSuggestion(plan.sessions[0], plan.totalValue)).toEqual({
+      kind: 'session', id: 'Plush · best sellers', label: 'Plush · best sellers', uncounted: 2, productIds: ['a', 'b'], detail: '2 products · adds 100% of sales',
+    })
   })
 })

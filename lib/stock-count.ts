@@ -42,15 +42,20 @@ export function swingFlag(snapshot: number | null | undefined, counted: number |
   return null
 }
 
-export type CountTarget = { binId: string } | { categoryId: string }
+/** A bin, a category's products with no bin, or a planned session's product list (lib/count-plan.ts). */
+export type CountTarget = { binId: string } | { categoryId: string } | { productIds: string[]; label: string }
 
 /**
  * Products a count starts with: those assigned to the bin, or (before the bin
  * sheet is uploaded) those in the category with no pick bin yet. Active and
  * inactive alike are left to the caller; this only picks by location.
  */
-export function productsForCount<P extends { pick_bin_id: string | null; category_id: string | null }>(products: P[], target: CountTarget): P[] {
+export function productsForCount<P extends { id: string; pick_bin_id: string | null; category_id: string | null }>(products: P[], target: CountTarget): P[] {
   if ('binId' in target) return products.filter((p) => p.pick_bin_id === target.binId)
+  if ('productIds' in target) {
+    const ids = new Set(target.productIds)
+    return products.filter((p) => ids.has(p.id))
+  }
   return products.filter((p) => !p.pick_bin_id && String(p.category_id ?? '') === String(target.categoryId))
 }
 

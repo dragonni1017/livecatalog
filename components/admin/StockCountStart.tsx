@@ -1,21 +1,24 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { readApiError } from '@/lib/admin-fetch'
+import type { CountTarget } from '@/lib/stock-count'
 
 export interface CountTargetOption { id: string; label: string; products: number }
-export interface CountSuggestion { kind: 'bin' | 'category'; id: string; label: string; uncounted: number }
+/** A bin or category (progress), or a planned session (lib/count-plan.ts) with its product list and a line of detail. */
+export interface CountSuggestion { kind: 'bin' | 'category' | 'session'; id: string; label: string; uncounted: number; productIds?: string[]; detail?: string }
 
 // Start a count: scan a bin label (the scanner types the code + Enter), pick a
 // bin, or pick a category (its products with no bin yet).
-export default function StockCountStart({ bins, categories, next = [] }: { bins: CountTargetOption[]; categories: CountTargetOption[]; next?: CountSuggestion[] }) {
+export default function StockCountStart({ bins, categories, next = [], planned = false }: { bins: CountTargetOption[]; categories: CountTargetOption[]; next?: CountSuggestion[]; planned?: boolean }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [binCode, setBinCode] = useState('')
 
-  async function start(target: { binId: string } | { categoryId: string }) {
+  async function start(target: CountTarget) {
     setBusy(true)
     setError(null)
     try {
@@ -46,16 +49,20 @@ export default function StockCountStart({ bins, categories, next = [] }: { bins:
       {next.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Count next</h2>
-          <p className="mt-0.5 text-xs text-gray-500">Most uncounted or out-of-date products, best sellers first.</p>
+          <p className="mt-0.5 text-xs text-gray-500">
+            {planned
+              ? <>Sessions that put the most sales on known stock. <Link href="/admin/count/plan" className="font-medium text-red-700 underline">See the full plan</Link></>
+              : 'Most uncounted or out-of-date products, best sellers first.'}
+          </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {next.map((n) => (
               <button
                 key={`${n.kind}:${n.id}`} type="button" disabled={busy}
-                onClick={() => void start(n.kind === 'bin' ? { binId: n.id } : { categoryId: n.id })}
+                onClick={() => void start(n.kind === 'session' ? { productIds: n.productIds ?? [], label: n.label } : n.kind === 'bin' ? { binId: n.id } : { categoryId: n.id })}
                 className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-left text-sm hover:bg-gray-50 disabled:opacity-50"
               >
                 <span className={`font-semibold text-gray-900 ${n.kind === 'bin' ? 'font-mono' : ''}`}>{n.label}</span>
-                <span className="block text-xs text-gray-500">{n.uncounted} to count{n.kind === 'category' ? ' (no bin)' : ''}</span>
+                <span className="block text-xs text-gray-500">{n.detail ?? `${n.uncounted} to count${n.kind === 'category' ? ' (no bin)' : ''}`}</span>
               </button>
             ))}
           </div>

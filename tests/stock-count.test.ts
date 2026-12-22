@@ -40,6 +40,9 @@ describe('productsForCount', () => {
   it('a category: its products with no bin yet (binned ones are counted with their bin)', () => {
     expect(productsForCount(ps, { categoryId: 'cat-1' }).map((p) => p.id)).toEqual(['b'])
   })
+  it('a planned session: exactly its products, binned or not', () => {
+    expect(productsForCount(ps, { productIds: ['a', 'd', 'zz'], label: 'Shelf check 1' }).map((p) => p.id)).toEqual(['a', 'd'])
+  })
 })
 
 describe('planApply', () => {

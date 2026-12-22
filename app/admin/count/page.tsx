@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getAdminClient } from '@/lib/supabase'
-import StockCountStart, { type CountTargetOption } from '@/components/admin/StockCountStart'
+import StockCountStart, { type CountSuggestion, type CountTargetOption } from '@/components/admin/StockCountStart'
+import { loadCountPlan, type LoadedPlan } from '@/lib/count-plan-load'
+import { sessionSuggestion } from '@/lib/count-plan'
 import { loadProgress, STALE_DAYS, type CountProgress } from '@/lib/stock-count-progress'
 
 export const metadata: Metadata = { title: 'Stock count' }
@@ -39,7 +41,15 @@ export default async function StockCountPage() {
     .filter((c) => perCat.get(String(c.id)))
     .map((c) => ({ id: String(c.id), label: c.name, products: perCat.get(String(c.id)) ?? 0 }))
   const open = (counts ?? []) as { id: string; label: string; status: string; started_by: string; started_at: string }[]
-  const progress: CountProgress | null = countsErr ? null : await loadProgress(db).catch(() => null)
+  const [progress, plan]: [CountProgress | null, LoadedPlan | null] = countsErr ? [null, null] : await Promise.all([
+    loadProgress(db).catch(() => null),
+    // The planner's top sessions (docs/COUNT-PLANNER-PLAN.md); the old
+    // bin/category list if it can't load.
+    loadCountPlan(db).catch((err) => { console.error('[admin/count] plan', err instanceof Error ? err.message : err); return null }),
+  ])
+  const next: CountSuggestion[] = plan
+    ? plan.sessions.slice(0, 5).map((x) => sessionSuggestion(x, plan.totalValue))
+    : (progress?.next ?? []).map((l) => ({ kind: l.kind, id: l.id, label: l.label, uncounted: l.neverCounted + l.stale }))
   const pct = progress && progress.products ? Math.round((progress.counted / progress.products) * 100) : 0
 
   return (
@@ -114,7 +124,7 @@ export default async function StockCountPage() {
                 </ul>
               </section>
             )}
-            <StockCountStart bins={binOptions} categories={catOptions} next={(progress?.next ?? []).map((l) => ({ kind: l.kind, id: l.id, label: l.label, uncounted: l.neverCounted + l.stale }))} />
+            <StockCountStart bins={binOptions} categories={catOptions} next={next} planned={!!plan} />
           </>
         )}
       </div>

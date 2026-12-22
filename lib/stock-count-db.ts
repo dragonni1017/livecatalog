@@ -34,7 +34,10 @@ async function snapshot(skus: string[]) {
   return getErplyStockByCodes(skus)
 }
 
-/** Opens a count for a bin or a category: its active products, each with Erply's stock now. */
+/**
+ * Opens a count for a bin, a category, or a planned session's products
+ * (/admin/count/plan): its active products, each with Erply's stock now.
+ */
 export async function startCount(db: Db, target: CountTarget, actor: string): Promise<{ id: string } | { error: string }> {
   let label: string
   let query = db.from('products').select(PRODUCT_COLS).eq('is_active', true)
@@ -43,6 +46,18 @@ export async function startCount(db: Db, target: CountTarget, actor: string): Pr
     if (!bin) return { error: 'Bin not found.' }
     label = (bin as { code: string }).code
     query = query.eq('pick_bin_id', target.binId)
+  } else if ('productIds' in target) {
+    label = target.label.trim().slice(0, 80) || 'Planned count'
+    if (target.productIds.length === 0) return { error: 'No products in this session.' }
+    // Already being counted (an open or submitted count): don't open a second one.
+    const { data: open } = await db.from('stock_counts').select('id, label').in('status', ['open', 'submitted'])
+    const openIds = ((open ?? []) as { id: string; label: string }[])
+    if (openIds.length) {
+      const { data: busy } = await db.from('stock_count_lines').select('count_id').in('count_id', openIds.map((c) => c.id)).in('product_id', target.productIds).limit(1)
+      const hit = (busy ?? [])[0] as { count_id: string } | undefined
+      if (hit) return { error: `Some of these products are already on the open count "${openIds.find((c) => c.id === hit.count_id)?.label ?? ''}". Finish or cancel it first, then reload the plan.` }
+    }
+    query = query.in('id', target.productIds)
   } else {
     const { data: cat } = await db.from('categories').select('id, name').eq('id', target.categoryId).maybeSingle()
     if (!cat) return { error: 'Category not found.' }
