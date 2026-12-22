@@ -674,6 +674,12 @@ try {
       const actRow = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
       check('Rep activity: 1 customer, bought, 30-day sales, not quiet, none due, 1 call this week (will order)', /\t1\t1\t\$[\d,]+\t0\t0\t(0|—)\t1\t1 ?\(1 will order\)\ttoday\t/.test(actRow), JSON.stringify(actRow))
       await scan(ap, '/admin/rep-activity')
+      // Reorder report (read-only): the three groups and the download.
+      await ap.goto(HOST + '/admin/reorder', { waitUntil: 'load' }); await settle(ap)
+      check('/admin/reorder shows Reorder now / Watch / Count first', (await ap.getByRole('heading', { level: 2 }).allInnerTexts()).map((t) => t.replace(/\s*\(.*$/, '')).join('|') === 'Reorder now|Watch|Count first')
+      const xlsx = await ap.request.get(HOST + '/admin/api/reorder/export')
+      check('reorder download is an .xlsx', xlsx.ok() && /spreadsheetml/.test(xlsx.headers()['content-type'] ?? ''), String(xlsx.status()))
+      await scan(ap, '/admin/reorder')
       await adminCtx.close()
     }
     check('no page errors (rep codes and calls)', errors.length === 0, errors.join(' | '))

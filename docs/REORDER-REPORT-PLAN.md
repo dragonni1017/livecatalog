@@ -43,7 +43,7 @@ it suggests, a person orders.
 | # | What | Size |
 |---|---|---|
 | 1 | `lib/reorder.ts` (pure: rate, days left, reorder point, suggestion in whole cases, flags) + tests (**done 2026-12-22**) | S |
-| 2 | `/admin/reorder` page + .xlsx download + dashboard link; settings as constants (lead time, safety, cover) | M |
+| 2 | `/admin/reorder` page + .xlsx download + dashboard link; settings as constants (lead time, safety, cover) (**done 2026-12-22**: `lib/reorder-load.ts`, `app/admin/api/reorder/export`) | M |
 | 3 (later) | In-store sales from Erply sales documents added to the rate (after the bookkeeper answers, shares the same Erply sales pull) | M |
 
 No migration for phases 1–2.
@@ -57,6 +57,16 @@ mostly noise. So a product that was **never counted and sits on 1000, 999 or
 `lib/reorder.ts`. The report starts small and grows as categories are counted.
 (Follow-up: the stock-count progress page's "still on the fake 1000" counts
 only 1000; 999 and 0 belong there too.)
+
+## First run (2026-12-22, phase 2)
+
+30 reorder now, 26 watch, 3,491 count first, 122 fine. The top of the list
+showed two things the math alone hides, so each product carries **notes**
+(`reorderNotes`) instead of changed math: one order making up most of the
+90 days' sales (one Halloween squishy: a single 2,400-case order was 77% of
+it), a holiday closer than the 60-day lead time (Christmas items on Dec 22),
+and a holiday inside the 90-day window. Page load ~6 s (12 months of invoice
+lines read each time); fine for an occasional report.
 
 ## Decisions (owner, 2026-12-22)
 

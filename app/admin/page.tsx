@@ -309,6 +309,7 @@ export default async function AdminDashboard() {
         { href: '/admin/show-review', title: 'Show these?' },
         { href: '/admin/duplicates', title: 'Possible duplicates' },
         { href: '/admin/photo-shot-list', title: 'Photo shot list' },
+        { href: '/admin/reorder', title: 'Reorder' },
         { href: '/admin/slow-movers', title: 'Slow-moving stock' },
         { href: '/admin/sku-match', title: 'SKU match' },
         { href: '/admin/collections', title: 'Collections' },
