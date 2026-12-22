@@ -5,6 +5,9 @@ import { GuideUnavailableError, loadGuide, normEmail } from '@/lib/order-guide-d
 import { isRepOf } from '@/lib/order-guide-staff'
 import type { GuideItemView } from '@/lib/order-guide'
 import OrderGuideEditor from '@/components/catalog/OrderGuideEditor'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Order guides' }
 
 export const dynamic = 'force-dynamic'
 

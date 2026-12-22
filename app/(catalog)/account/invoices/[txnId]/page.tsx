@@ -26,7 +26,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   if (!user) redirect('/login?from=/account/invoices')
   const db = getAdminClient()
   const access = await invoiceAccess(db, user)
-  if (!access.ok) return <div className="mx-auto max-w-3xl"><InvoiceAccessMessage reason={access.reason} /></div>
+  if (!access.ok) return <div className="mx-auto max-w-3xl"><h1 className="text-2xl font-bold text-gray-900">Invoice</h1><InvoiceAccessMessage reason={access.reason} /></div>
   const found = await loadCustomerInvoice(db, access.listId, decodeURIComponent(txnId).slice(0, 80))
   if (!found) notFound()
   const { invoice: inv, lines } = found

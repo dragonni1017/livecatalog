@@ -5,6 +5,9 @@ import { filterCustomers, loadCustomerReps, REP_SOURCE_LABEL, type CustomerWithR
 import { daysSince, loadActivity, matchesQuiet, money, parseQuiet, QUIET_FILTERS, shortDate, type CustomerActivity } from '@/lib/customer-activity'
 import { ago, loadLatestFollowups, OUTCOME_LABEL, type Followup } from '@/lib/followups'
 import { missingInfo } from '@/lib/customer-reps'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'My customers' }
 
 export const dynamic = 'force-dynamic'
 

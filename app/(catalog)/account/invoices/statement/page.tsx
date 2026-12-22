@@ -21,7 +21,7 @@ export default async function StatementPage() {
   if (!user) redirect('/login?from=/account/invoices/statement')
   const db = getAdminClient()
   const access = await invoiceAccess(db, user)
-  if (!access.ok) return <div className="mx-auto max-w-3xl"><InvoiceAccessMessage reason={access.reason} /></div>
+  if (!access.ok) return <div className="mx-auto max-w-3xl"><h1 className="text-2xl font-bold text-gray-900">Statement</h1><InvoiceAccessMessage reason={access.reason} /></div>
   const { rows, asOf } = await loadCustomerInvoices(db, access.listId)
   const today = todayPacific()
   const s = summarizeInvoices(rows, today)

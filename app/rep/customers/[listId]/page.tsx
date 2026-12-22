@@ -18,6 +18,9 @@ import { ago, loadFollowupHistory, OUTCOME_LABEL } from '@/lib/followups'
 import LogCall from '@/components/LogCall'
 import CustomerBalance from '@/components/rep/CustomerBalance'
 import { INVOICES_ENABLED, loadCustomerInvoices, summarizeInvoices, todayPacific } from '@/lib/customer-invoices'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Customer' }
 
 export const dynamic = 'force-dynamic'
 

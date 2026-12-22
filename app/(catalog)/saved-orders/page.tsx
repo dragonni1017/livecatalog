@@ -7,6 +7,9 @@ import { listSaved, SavedOrdersUnavailableError } from '@/lib/saved-orders-db'
 import SavedOrdersList from '@/components/catalog/SavedOrdersList'
 import { loadShareStates } from '@/lib/quotes'
 import type { ShareState } from '@/lib/quotes-shared'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Saved orders' }
 
 export const dynamic = 'force-dynamic'
 

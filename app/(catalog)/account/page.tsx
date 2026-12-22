@@ -17,6 +17,9 @@ import { ADDRESS_FIELDS, type CustomerAddress } from '@/lib/customer-addresses'
 import { guidesAvailable } from '@/lib/order-guide-db'
 import { INVOICES_ENABLED } from '@/lib/customer-invoices'
 import { savedOrdersAvailable } from '@/lib/saved-orders-db'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'My account' }
 
 function statusBadge(status: OrderStatus) {
   switch (status) {

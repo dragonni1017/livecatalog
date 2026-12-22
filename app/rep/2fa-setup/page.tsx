@@ -1,3 +1,7 @@
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Two-factor setup' }
+
 export default function RepTwoFASetupPage() {
   const secret = process.env.REP_TOTP_SECRET
 
