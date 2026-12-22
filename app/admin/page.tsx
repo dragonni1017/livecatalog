@@ -1,15 +1,11 @@
 import Link from 'next/link'
 import BulkVisibilityActions from '@/components/admin/BulkVisibilityActions'
-import { countWaitingAccounts } from '@/lib/account-approvals-load'
 import { getAdminClient } from '@/lib/supabase'
-import { loadDbUsage, mb, type DbUsage } from '@/lib/db-usage'
-import { summarizeWaiting, type WaitingSummary } from '@/lib/order-age'
-import { loadHiddenSearchDemand } from '@/lib/hidden-search-demand-load'
-import { lastSeen, queueAge, type QueueAge } from '@/lib/queue-age'
-import { jobHealth, loadJobHealthInputs, type JobHealth } from '@/lib/job-health'
-import { loadSetupInputs, setupSteps, type SetupStep } from '@/lib/setup-steps'
-import { countRecentUnresolved } from '@/lib/error-log-db'
-import { waitingIds } from '@/lib/manager-approval'
+import { mb } from '@/lib/db-usage'
+import type { QueueAge } from '@/lib/queue-age'
+import type { JobHealth } from '@/lib/job-health'
+import type { SetupStep } from '@/lib/setup-steps'
+import { EMPTY_DASHBOARD, loadDashboard, type DashboardData } from '@/lib/admin-dashboard-load'
 import type { Metadata } from 'next'
 
 // The layout's "%s · Admin" template only applies to pages below it, not this one.
@@ -29,197 +25,20 @@ function AgeNote({ age }: { age: QueueAge | null }) {
 }
 
 export default async function AdminDashboard() {
-  let qbPending = 0
-  let creditPending = 0
-  let stagedShipments = 0
-  // Stock counting (docs/STOCK-COUNT-PLAN.md): counts waiting to apply, products on placeholder stock.
-  let countsToApply = 0
-  let fakeStock: number | null = null
-  let certPending = 0
-  let returnsWaiting = 0
-  let accountsWaiting = 0
-  let returnsNeedCredit = 0
-  let serverErrors = 0
-  let waiting: WaitingSummary | null = null
-  let pricesToReview = 0
-  let namesToReview = 0
-  let pricesForErply = 0
-  let hiddenSearched = { products: 0, searches: 0, last: null as string | null }
-  let namesAge: QueueAge | null = null
-  let descriptionsToReview = 0
-  let descriptionsAge: QueueAge | null = null
-  let caseCountsToReview = 0
-  let caseCountsAge: QueueAge | null = null
-  let pricesAge: QueueAge | null = null
-  let qbChangesToReview = 0
-  let qbChangesAge: QueueAge | null = null
-  let jobs: JobHealth[] = []
-  let steps: SetupStep[] = []
-  let emailFailed = 0
-  let emailFallback = 0
-  let dbUsage: DbUsage | null = null
-  let repCodeClaims = 0
-  let managerWaiting = 0
-  const nowIso = new Date().toISOString()
+  // All counts load at once, each with its own fallback (lib/admin-dashboard-load.ts).
+  let d: DashboardData
   try {
-    const db = getAdminClient()
-    // Database size vs the Supabase plan (migration 0106); null before it's applied.
-    dbUsage = await loadDbUsage(db)
-
-    // Held prices (0068) still waiting to be typed into Erply; each clears itself once Erply matches.
-    const { data: heldRows, error: heldError } = await db
-      .from('products')
-      .select('id')
-      .not('held_price_cents', 'is', null)
-    if (!heldError) pricesForErply = heldRows?.length ?? 0
-
-    // Name review queue (migration 0071). Errors (e.g. table not there yet) just hide the card.
-    const { data: nameRows, error: nameError } = await db
-      .from('name_review_items')
-      .select('id, created_at')
-      .eq('status', 'pending')
-    if (!nameError) {
-      namesToReview = nameRows?.length ?? 0
-      namesAge = queueAge((nameRows ?? []).map((r) => r.created_at), nowIso)
-    }
-
-    // Description review queue (migration 0082). Errors (e.g. table not there yet) just hide the card.
-    const { data: descRows, error: descError } = await db
-      .from('description_review_items')
-      .select('id, created_at')
-      .eq('status', 'pending')
-    if (!descError) {
-      descriptionsToReview = descRows?.length ?? 0
-      descriptionsAge = queueAge((descRows ?? []).map((r) => r.created_at), nowIso)
-    }
-
-    // Case-count review queue (migration 0072). Errors (e.g. table not there yet) just hide the card.
-    const { data: caseRows, error: caseError } = await db
-      .from('case_count_review_items')
-      .select('id, created_at')
-      .eq('status', 'pending')
-    if (!caseError) {
-      caseCountsToReview = caseRows?.length ?? 0
-      caseCountsAge = queueAge((caseRows ?? []).map((r) => r.created_at), nowIso)
-    }
-
-    // Hidden products customers searched for by exact SKU/barcode (null on error hides the card).
-    const demand = await loadHiddenSearchDemand(db)
-    if (demand) {
-      hiddenSearched = {
-        products: demand.length,
-        searches: demand.reduce((n, r) => n + r.times, 0),
-        last: lastSeen(demand.map((r) => r.lastSearched), nowIso),
-      }
-    }
-
-    // Price review queue (migration 0070). Errors (e.g. table not there yet) just hide the card.
-    const { data: reviewRows, error: reviewError } = await db
-      .from('price_review_items')
-      .select('id, created_at')
-      .eq('status', 'pending')
-    if (!reviewError) {
-      pricesToReview = reviewRows?.length ?? 0
-      pricesAge = queueAge((reviewRows ?? []).map((r) => r.created_at), nowIso)
-    }
-
-    // QuickBooks changes queue (migration 0085). Errors just hide the card.
-    const { data: qbRows, error: qbError } = await db
-      .from('qb_change_review_items')
-      .select('id, detected_at')
-      .eq('status', 'pending')
-    if (!qbError) {
-      qbChangesToReview = qbRows?.length ?? 0
-      qbChangesAge = queueAge((qbRows ?? []).map((r) => r.detected_at), nowIso)
-    }
-
-
-    // Quote requests still waiting for a first response (order follow-up part 3).
-    const { data: waitingRows, error: waitingError } = await db
-      .from('order_requests')
-      .select('status, dismissed_at, created_at, subtotal_cents')
-      .eq('status', 'new')
-      .is('dismissed_at', null)
-    if (!waitingError) waiting = summarizeWaiting(waitingRows ?? [], new Date().toISOString())
-
-    const { count } = await db
-      .from('order_requests')
-      .select('id', { count: 'exact', head: true })
-      .eq('entered_in_qb', false)
-      .neq('status', 'lost')
-      // Dismissed test/duplicate/spam requests (migration 0069) never go to QB.
-      .is('dismissed_at', null)
-    qbPending = count ?? 0
-
-    // Not head:true — a HEAD response has no body for supabase-js to read an
-    // error out of, so a failure would come back as a silent null count.
-    const { data: creditRows } = await db
-      .from('credit_applications')
-      .select('id')
-      .eq('status', 'pending')
-    creditPending = creditRows?.length ?? 0
-
-    const { data: certRows } = await db
-      .from('resale_certificates')
-      .select('id')
-      .eq('status', 'pending')
-      .is('replaced_at', null)
-    certPending = certRows?.length ?? 0
-
-    // Return requests (migration 0091). Missing table = 0, no error.
-    const { data: returnRows } = await db
-      .from('return_requests')
-      .select('status, credit_issued_at')
-      .in('status', ['requested', 'approved'])
-      .is('credit_issued_at', null)
-    returnsWaiting = (returnRows ?? []).filter((r) => r.status === 'requested').length
-    returnsNeedCredit = (returnRows ?? []).filter((r) => r.status === 'approved').length
-
-    // Sign-ups with no customer profile: they see no prices while
-    // "prices only for approved customers" is on (lib/account-approvals.ts).
-    accountsWaiting = await countWaitingAccounts(db).catch(() => 0)
-
-    // Reps saying a QuickBooks Rep code is theirs, waiting on the office (migration 0109). Missing table = 0.
-    const { data: claimRows } = await db.from('rep_code_answers').select('code').eq('answer', 'yes').is('decision', null).limit(500)
-    repCodeClaims = new Set((claimRows ?? []).map((r: { code: string }) => r.code)).size
-
-    // Rep custom prices waiting for approval (migration 0112). Before 0112: 0.
-    managerWaiting = (await waitingIds(db)).length
-
-    // Background jobs: when each last ran and whether it worked (lib/job-health.ts).
-    jobs = jobHealth(await loadJobHealthInputs(db))
-
-    // Server errors (migration 0096, lib/error-log.ts). Missing table = 0.
-    serverErrors = await countRecentUnresolved(db)
-    // One-off steps only a person can do; each clears itself (lib/setup-steps.ts).
-    steps = setupSteps(await loadSetupInputs(db))
-
-    // Email sends that failed or needed the From fallback in the last 7 days (0087, lib/email.ts).
-    const { data: emailRows } = await db
-      .from('email_log')
-      .select('status')
-      .in('status', ['failed', 'sent_fallback'])
-      .gte('sent_at', new Date(Date.now() - 7 * 86_400_000).toISOString())
-    emailFailed = (emailRows ?? []).filter((r) => r.status === 'failed').length
-    emailFallback = (emailRows ?? []).length - emailFailed
-
-    const { data: stagedRows } = await db
-      .from('shipments')
-      .select('id')
-      .eq('status', 'staged')
-    stagedShipments = stagedRows?.length ?? 0
-
-    const { data: submittedCounts } = await db.from('stock_counts').select('id').eq('status', 'submitted')
-    countsToApply = submittedCounts?.length ?? 0
-    // Not a HEAD count: that hides errors (CLAUDE.md). Products never counted
-    // still on Erply's fake test stock.
-    // Placeholder stock: 1000, 999, 0 or blank (lib/reorder.ts PLACEHOLDER_STOCK). A product counted at
-    // a real 0 is included here; /admin/count has the exact never-counted number.
-    const { count: fake, error: fakeErr } = await db.from('products').select('id', { count: 'exact' }).eq('is_active', true).or('stock_qty.in.(1000,999,0),stock_qty.is.null').limit(1)
-    fakeStock = fakeErr ? null : fake
-  } catch {
-    // non-fatal — dashboard still renders without the count
+    d = await loadDashboard(getAdminClient())
+  } catch (err) {
+    console.error('[admin dashboard] load failed:', err instanceof Error ? err.message : err)
+    d = EMPTY_DASHBOARD
   }
+  const {
+    qbPending, creditPending, stagedShipments, countsToApply, fakeStock, certPending, returnsWaiting, accountsWaiting,
+    returnsNeedCredit, serverErrors, waiting, pricesToReview, namesToReview, pricesForErply, hiddenSearched, namesAge,
+    descriptionsToReview, descriptionsAge, caseCountsToReview, caseCountsAge, pricesAge, qbChangesToReview, qbChangesAge,
+    jobs, steps, emailFailed, emailFallback, dbUsage, repCodeClaims, managerWaiting,
+  } = d
 
 
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
