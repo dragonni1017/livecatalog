@@ -26,12 +26,12 @@ export default function CreateDraftOrderButton({ formId }: { formId: string }) {
     try {
       const res = await fetch('/admin/api/purchase-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) })
       const err = await readApiError(res, 'Could not create the order.')
-      if (err) return setError(err)
+      if (err) { setBusy(false); return setError(err) }
       const { id } = (await res.json()) as { id: string }
       router.push(`/admin/purchase-orders/${id}`)
+      // Success: stay busy while the next page opens.
     } catch {
       setError('Network error. Try again.')
-    } finally {
       setBusy(false)
     }
   }

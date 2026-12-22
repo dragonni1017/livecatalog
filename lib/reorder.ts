@@ -5,8 +5,9 @@
 // one order covers 90 days of sales, 14 days of safety.
 //   - "reorder": stock lasts LEAD + SAFETY days or less (74)
 //   - "watch":   within a month after that (up to 104)
-//   - "count_first": never counted and on a placeholder value (1000 from the
-//     August test, 999 from an older one, or 0): no suggestion. On 2026-12-22
+//   - "count_first": sells, but never counted and on a placeholder value
+//     (1000 from the August test, 999 from an older one, 0 or blank) or below
+//     0 (Erply sold more than it was told it had): no suggestion. On 2026-12-22
 //     95% of active products sat on one of these (1000: 1,806, 0: 866, 999: 819).
 //   - "no_sales": nothing sold in 12 months (the slow-movers report's job)
 // Suggested order = enough for LEAD + COVER days of sales, minus stock and
@@ -61,8 +62,9 @@ export function reorderFor(input: ReorderInput): ReorderResult {
   const rate = salesRate(input.sold90, input.sold365, input.casePieces)
   const stock = Math.max(0, input.stock ?? 0)
   const none = { suggestCases: null, suggestPieces: null }
-  if (!input.counted && PLACEHOLDER_STOCK.has(input.stock ?? 0)) return { status: 'count_first', ratePerDay: rate, daysLeft: null, ...none }
+  // No sales first: an unsold product isn't this report's, counted or not.
   if (rate <= 0) return { status: 'no_sales', ratePerDay: 0, daysLeft: null, ...none }
+  if (!input.counted && (PLACEHOLDER_STOCK.has(input.stock ?? 0) || (input.stock ?? 0) < 0)) return { status: 'count_first', ratePerDay: rate, daysLeft: null, ...none }
   const daysLeft = (stock + Math.max(0, input.onOrder ?? 0)) / rate
   if (daysLeft > LEAD_DAYS + SAFETY_DAYS + WATCH_EXTRA_DAYS) return { status: 'ok', ratePerDay: rate, daysLeft, ...none }
   if (daysLeft > LEAD_DAYS + SAFETY_DAYS) return { status: 'watch', ratePerDay: rate, daysLeft, ...none }

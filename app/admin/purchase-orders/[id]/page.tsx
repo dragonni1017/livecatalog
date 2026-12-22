@@ -20,7 +20,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   const db = getAdminClient()
   const found = await loadOrder(db, id)
   if (!found) notFound()
-  const receipts = Object.fromEntries(await receiptsFor(db, found.lines.map((l) => l.id)))
+  // Receipts are extra detail: the order still opens if they can't be read.
+  const receipts = Object.fromEntries(await receiptsFor(db, found.lines.map((l) => l.id)).catch((e) => { console.error('[admin/purchase-orders/id] receipts', e instanceof Error ? e.message : e); return new Map() }))
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="mx-auto max-w-5xl px-4 py-8">

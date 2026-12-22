@@ -101,3 +101,20 @@ change what gets registered; flag it in the PR anyway.
 - Supplier name to default to (can be left blank until known).
 - ~~Is `invoice_unit_price_cents` per piece or per case?~~ Moot: it is never
   filled (see Price above).
+
+## Review fixes (2026-12-22)
+
+- Matching a container checks every read: a failed read used to be taken as
+  "no receipts" and could write `received_pieces = 0`.
+- All list reads page past 1,000 rows (order lines, receipts, containers,
+  prices); id lists for `.in()` go in batches of 100 (`lib/read-all.ts`).
+- Every line closed short with nothing received = **cancelled**, not received.
+- Cancel and close short only apply if the order didn't change meanwhile;
+  typed quantities and prices are range-checked before anything is saved.
+- Lines with no case size are priced **per piece** and labelled so on the
+  page and the order sheet ("Price per" column).
+- Adding a product by SKU tries the exact SKU first and never treats `* % _`
+  as wildcards.
+- Known limit: two matches of the same container at the same moment (Apply
+  while someone presses "Match received containers") aren't locked against
+  each other. Unlikely; a database lock would need a migration.

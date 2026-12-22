@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { getAdminClient } from '@/lib/supabase'
 import { casesToPieces, nextPoRef, orderStatus, remainingPieces, type PoStatus } from '@/lib/purchase-orders'
+import { chunks, readAll } from '@/lib/read-all'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -66,11 +67,7 @@ export async function listOrders(db: Db): Promise<PoSummary[]> {
   if (error) throw new Error(error.message)
   const ids = (orders ?? []).map((o) => o.id)
   const lines: LineRow[] = []
-  for (let i = 0; i < ids.length; i += 100) {
-    const { data, error: e } = await db.from('purchase_order_lines').select(LINE_COLS).in('po_id', ids.slice(i, i + 100))
-    if (e) throw new Error(e.message)
-    lines.push(...((data ?? []) as LineRow[]))
-  }
+  for (const part of chunks(ids)) lines.push(...await readAll<LineRow>((a, b) => db.from('purchase_order_lines').select(LINE_COLS).in('po_id', part).order('id').range(a, b)))
   return ((orders ?? []) as PoOrder[]).map((o) => {
     const mine = lines.filter((l) => l.po_id === o.id)
     return {
@@ -87,9 +84,7 @@ export async function loadOrder(db: Db, id: string): Promise<{ order: PoOrder; l
   const { data: order, error } = await db.from('purchase_orders').select(ORDER_COLS).eq('id', id).maybeSingle()
   if (error) throw new Error(error.message)
   if (!order) return null
-  const { data: rows, error: e } = await db.from('purchase_order_lines').select(LINE_COLS).eq('po_id', id).order('created_at').order('sku')
-  if (e) throw new Error(e.message)
-  const lines = (rows ?? []) as LineRow[]
+  const lines = await readAll<LineRow>((a, b) => db.from('purchase_order_lines').select(LINE_COLS).eq('po_id', id).order('created_at').order('sku').order('id').range(a, b))
   const info = new Map<string, Record<string, unknown>>()
   const pids = lines.map((l) => l.product_id)
   for (let i = 0; i < pids.length; i += 300) {
@@ -112,10 +107,10 @@ export async function loadOrder(db: Db, id: string): Promise<{ order: PoOrder; l
 /** Last price typed on an earlier order (cancelled ones too: still the latest quote), per product. */
 async function lastPrices(db: Db, productIds: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>()
-  for (let i = 0; i < productIds.length; i += 200) {
-    const { data } = await db.from('purchase_order_lines').select('product_id, unit_price_cents, created_at')
-      .in('product_id', productIds.slice(i, i + 200)).not('unit_price_cents', 'is', null).order('created_at', { ascending: false })
-    for (const r of data ?? []) if (!out.has(r.product_id)) out.set(r.product_id, r.unit_price_cents as number)
+  for (const part of chunks(productIds)) {
+    const rows = await readAll<{ id: string; product_id: string; unit_price_cents: number }>((a, b) => db.from('purchase_order_lines').select('id, product_id, unit_price_cents, created_at')
+      .in('product_id', part).not('unit_price_cents', 'is', null).order('created_at', { ascending: false }).order('id').range(a, b))
+    for (const r of rows) if (!out.has(r.product_id)) out.set(r.product_id, r.unit_price_cents)
   }
   return out
 }
@@ -181,6 +176,9 @@ export type PoAction =
   | { action: 'close_short'; lineId: string }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+/** Limits for typed numbers (an integer column takes up to ~2.1 billion). */
+const MAX_QTY = 10_000_000
+const MAX_PRICE_CENTS = 10_000_000
 
 /** One change to an order; returns an error a person can act on, or ok. */
 export async function updateOrder(db: Db, id: string, a: PoAction): Promise<{ ok: true; deleted?: boolean } | { error: string }> {
@@ -195,6 +193,12 @@ export async function updateOrder(db: Db, id: string, a: PoAction): Promise<{ ok
     if (order.status === 'cancelled') return { error: 'This order is cancelled.' }
     if (a.expectedAt != null && a.expectedAt !== '' && !DATE_RE.test(a.expectedAt)) return { error: 'Expected date must be YYYY-MM-DD.' }
     if (!draft && ((a.lines?.length ?? 0) > 0 || (a.remove?.length ?? 0) > 0)) return { error: 'Lines can only change while the order is a draft.' }
+    // Checked before anything is written, so a bad number saves nothing.
+    const okNum = (x: unknown, max: number) => x == null || (Number.isFinite(Number(x)) && Number(x) >= 0 && Number(x) <= max)
+    for (const e of a.lines ?? []) {
+      if (!okNum(e.cases, MAX_QTY) || !okNum(e.pieces, MAX_QTY)) return { error: `Quantities must be whole numbers from 0 to ${MAX_QTY.toLocaleString('en-US')}.` }
+      if (!okNum(e.unitPriceCents, MAX_PRICE_CENTS)) return { error: 'Prices must be from 0 to $100,000.' }
+    }
     const head: Record<string, unknown> = { updated_at: now }
     if (a.supplier !== undefined) head.supplier = String(a.supplier).trim().slice(0, 120)
     if (a.expectedAt !== undefined) head.expected_at = a.expectedAt || null
@@ -230,8 +234,14 @@ export async function updateOrder(db: Db, id: string, a: PoAction): Promise<{ ok
     if (!draft) return { error: 'Products can only be added to a draft.' }
     const sku = a.sku.trim()
     if (!sku) return { error: 'Type a SKU.' }
-    // Case-insensitive exact match: escape ilike's wildcards.
-    const { data: p } = await db.from('products').select('id, sku').ilike('sku', sku.replace(/[%_\\]/g, (c) => '\\' + c)).limit(1).maybeSingle()
+    // Exact SKU first; then case-insensitive, unless the SKU has characters
+    // PostgREST would read as wildcards (* % _), which could pick another product.
+    let { data: p } = await db.from('products').select('id, sku').eq('sku', sku).limit(1).maybeSingle()
+    if (!p && !/[*%_\\]/.test(sku)) {
+      const { data: hits } = await db.from('products').select('id, sku').ilike('sku', sku).limit(2)
+      if ((hits ?? []).length > 1) return { error: `${sku} matches more than one product: type it exactly.` }
+      p = (hits ?? [])[0] ?? null
+    }
     if (!p) return { error: `No product with SKU ${sku}.` }
     if (lines.some((l) => l.product_id === p.id)) return { error: `${p.sku} is already on this order.` }
     const { rows } = await lineRowsFor(db, [{ productId: p.id, cases: 1 }])
@@ -255,9 +265,9 @@ export async function updateOrder(db: Db, id: string, a: PoAction): Promise<{ ok
   if (a.action === 'cancel') {
     if (order.status === 'cancelled' || order.status === 'received') return { error: `This order is already ${STATUS_LABEL[order.status].toLowerCase()}.` }
     if (lines.some((l) => l.received_pieces > 0)) return { error: 'Part of this order arrived: close the rest short line by line instead.' }
-    const { error } = await db.from('purchase_orders').update({ status: 'cancelled', cancelled_at: now, updated_at: now }).eq('id', id)
+    const { data: done, error } = await db.from('purchase_orders').update({ status: 'cancelled', cancelled_at: now, updated_at: now }).eq('id', id).eq('status', order.status).select('id')
     if (error) throw new Error(error.message)
-    return { ok: true }
+    return done?.length ? { ok: true } : { error: 'Someone else changed this order. Reload.' }
   }
 
   if (a.action === 'delete') {
@@ -275,7 +285,8 @@ export async function updateOrder(db: Db, id: string, a: PoAction): Promise<{ ok
     const { error } = await db.from('purchase_order_lines').update({ closed_short_at: now }).eq('id', l.id).eq('po_id', id)
     if (error) throw new Error(error.message)
     const next = orderStatus(order.status, lines.map((x) => lineState(x.id === l.id ? { ...x, closed_short_at: now } : x)))
-    await db.from('purchase_orders').update({ status: next, updated_at: now }).eq('id', id)
+    const { error: se } = await db.from('purchase_orders').update({ status: next, updated_at: now, ...(next === 'cancelled' ? { cancelled_at: now } : {}) }).eq('id', id).eq('status', order.status)
+    if (se) throw new Error(se.message)
     return { ok: true }
   }
 
@@ -294,10 +305,11 @@ export function orderSheetXlsx(order: PoOrder, lines: PoLine[]): Buffer {
     ...(order.notes ? [['Notes', order.notes]] : []),
     [],
   ]
-  const cols = ['SKU', 'Name', 'Cases', 'Pieces', 'Pieces per case', 'Price per case (USD)', 'Carton L x W x H (in)', 'Carton weight (lb)', 'Photo']
+  // A product with no case size is ordered (and priced) by the piece.
+  const cols = ['SKU', 'Name', 'Cases', 'Pieces', 'Pieces per case', 'Price (USD)', 'Price per', 'Carton L x W x H (in)', 'Carton weight (lb)', 'Photo']
   const body = lines.filter((l) => l.pieces > 0).map((l) => [
     l.sku, l.name, l.cases ?? '', l.pieces, l.case_pieces ?? '',
-    l.unit_price_cents == null ? '' : l.unit_price_cents / 100,
+    l.unit_price_cents == null ? '' : l.unit_price_cents / 100, l.unit_price_cents == null ? '' : l.case_pieces ? 'case' : 'piece',
     dims(l), l.case_weight_lb ?? '', l.image_url ? 'Photo' : '',
   ])
   const total = ['', 'Total', body.reduce((n, r) => n + (Number(r[2]) || 0), 0), body.reduce((n, r) => n + (Number(r[3]) || 0), 0)]
@@ -305,10 +317,10 @@ export function orderSheetXlsx(order: PoOrder, lines: PoLine[]): Buffer {
   const first = head.length + 1 // first data row (0-based)
   lines.filter((l) => l.pieces > 0).forEach((l, i) => {
     if (!l.image_url) return
-    const cell = ws[XLSX.utils.encode_cell({ r: first + i, c: 8 })] as { l?: { Target: string } } | undefined
+    const cell = ws[XLSX.utils.encode_cell({ r: first + i, c: 9 })] as { l?: { Target: string } } | undefined
     if (cell) cell.l = { Target: l.image_url }
   })
-  ws['!cols'] = [16, 48, 8, 9, 14, 18, 22, 18, 8].map((wch) => ({ wch }))
+  ws['!cols'] = [16, 48, 8, 9, 14, 12, 9, 22, 18, 8].map((wch) => ({ wch }))
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, order.ref)
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer

@@ -27,7 +27,12 @@ export default async function CountPlanPage() {
   const td = 'px-3 py-2 text-sm text-gray-800'
   const next5 = plan?.sessions.slice(0, 5) ?? []
   const after5 = next5.length ? next5[next5.length - 1].coverageAfter : plan?.coverage ?? 0
-  const reach = (goal: number) => (plan ? plan.sessions.findIndex((s) => s.coverageAfter >= goal) + 1 : 0)
+  // Sessions until known stock reaches the goal: 0 = already there, -1 = never.
+  const reach = (goal: number) => (!plan ? -1 : plan.coverage >= goal ? 0 : plan.sessions.findIndex((s) => s.coverageAfter >= goal) + 1 || -1)
+  const reachText = (goal: number, label: string) => {
+    const r = reach(goal)
+    return r === 0 ? `Already past ${label}. ` : r > 0 ? `${label} after ${r} session${r === 1 ? '' : 's'}. ` : ''
+  }
   const rest = plan?.sessions.slice(SHOWN) ?? []
   const pace = plan?.paceSeconds ?? null
   const hours80 = plan ? hoursToCoverage(plan.sessions, pace, 0.8, plan.coverage) : null
@@ -63,8 +68,8 @@ export default async function CountPlanPage() {
               </div>
             </div>
             <p className="mt-3 text-sm text-gray-700">
-              {reach(0.8) > 0 && <>80% after {reach(0.8)} session{reach(0.8) === 1 ? '' : 's'}. </>}
-              {reach(0.95) > 0 && <>95% after {reach(0.95)}. </>}
+              {reachText(0.8, '80%')}
+              {reachText(0.95, '95%')}
               {pace != null
                 ? <>Measured pace: about {Math.round(pace)} seconds a product{hours80 != null && hours80 > 0 ? <>, so about <strong>{hours80} hours</strong> of counting to reach 80%</> : null}.</>
                 : <>Time per session shows once a few counts are done.</>}

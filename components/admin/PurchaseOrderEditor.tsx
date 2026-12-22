@@ -162,7 +162,7 @@ export default function PurchaseOrderEditor({ order, lines, receipts = {} }: { o
               <th scope="col" className={th}>Product</th>
               <th scope="col" className={`${th} text-right`}>Order</th>
               <th scope="col" className={`${th} text-right`}>Pieces</th>
-              <th scope="col" className={`${th} text-right`}>Price per case ($)</th>
+              <th scope="col" className={`${th} text-right`}>Price ($)</th>
               {!draft && <th scope="col" className={`${th} text-right`}>Received</th>}
               {!draft && <th scope="col" className={`${th} text-right`}>To come</th>}
               <th scope="col" className={th}><span className="sr-only">Actions</span></th>
@@ -197,8 +197,9 @@ export default function PurchaseOrderEditor({ order, lines, receipts = {} }: { o
                 <td className={`${td} text-right`}>
                   {draft ? (
                     <input type="number" min={0} step={0.01} inputMode="decimal" value={price[l.id]} onChange={(e) => setPrice({ ...price, [l.id]: e.target.value })}
-                      aria-label={`Price per case of ${l.sku}`} className={`${input} w-24 text-right`} />
+                      aria-label={`Price per ${l.case_pieces ? 'case' : 'piece'} of ${l.sku}`} className={`${input} w-24 text-right`} />
                   ) : dollars(l.unit_price_cents) || '—'}
+                  <span className="ml-1 text-xs text-gray-600">/{l.case_pieces ? 'cs' : 'pc'}</span>
                 </td>
                 {!draft && <td className={`${td} text-right`}>{n(l.received_pieces)}</td>}
                 {!draft && <td className={`${td} text-right`}>{n(l.remaining)}</td>}

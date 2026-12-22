@@ -19,12 +19,12 @@ export default function StartSessionButton({ label, productIds }: { label: strin
     try {
       const res = await fetch('/admin/api/stock-count', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productIds, label }) })
       const err = await readApiError(res, 'Could not start the count.')
-      if (err) return setError(err)
+      if (err) { setBusy(false); return setError(err) }
       const { id } = (await res.json()) as { id: string }
       router.push(`/admin/count/${id}`)
+      // Success: stay busy while the next page opens.
     } catch {
       setError('Network error. Please try again.')
-    } finally {
       setBusy(false)
     }
   }

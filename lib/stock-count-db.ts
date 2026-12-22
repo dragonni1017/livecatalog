@@ -35,6 +35,28 @@ async function snapshot(skus: string[]) {
 }
 
 /**
+ * The open or submitted count (other than `exceptCountId`) already holding
+ * any of these products, or null. A product on two unapplied counts would
+ * have its correction sent to Erply twice (each applies counted - snapshot),
+ * so every way onto a count checks this. Throws when it can't tell: callers
+ * refuse rather than risk it.
+ */
+export async function openCountHolding(db: Db, productIds: string[], exceptCountId: string | null = null): Promise<{ id: string; label: string } | null> {
+  if (productIds.length === 0) return null
+  const { data: open, error } = await db.from('stock_counts').select('id, label').in('status', ['open', 'submitted'])
+  if (error) throw new Error(`Could not check open counts: ${error.message}`)
+  const others = ((open ?? []) as { id: string; label: string }[]).filter((c) => c.id !== exceptCountId)
+  if (!others.length) return null
+  for (let i = 0; i < productIds.length; i += 200) {
+    const { data: busy, error: be } = await db.from('stock_count_lines').select('count_id').in('count_id', others.map((c) => c.id)).in('product_id', productIds.slice(i, i + 200)).limit(1)
+    if (be) throw new Error(`Could not check open counts: ${be.message}`)
+    const hit = (busy ?? [])[0] as { count_id: string } | undefined
+    if (hit) return others.find((c) => c.id === hit.count_id) ?? { id: hit.count_id, label: '' }
+  }
+  return null
+}
+
+/**
  * Opens a count for a bin, a category, or a planned session's products
  * (/admin/count/plan): its active products, each with Erply's stock now.
  */
@@ -49,14 +71,6 @@ export async function startCount(db: Db, target: CountTarget, actor: string): Pr
   } else if ('productIds' in target) {
     label = target.label.trim().slice(0, 80) || 'Planned count'
     if (target.productIds.length === 0) return { error: 'No products in this session.' }
-    // Already being counted (an open or submitted count): don't open a second one.
-    const { data: open } = await db.from('stock_counts').select('id, label').in('status', ['open', 'submitted'])
-    const openIds = ((open ?? []) as { id: string; label: string }[])
-    if (openIds.length) {
-      const { data: busy } = await db.from('stock_count_lines').select('count_id').in('count_id', openIds.map((c) => c.id)).in('product_id', target.productIds).limit(1)
-      const hit = (busy ?? [])[0] as { count_id: string } | undefined
-      if (hit) return { error: `Some of these products are already on the open count "${openIds.find((c) => c.id === hit.count_id)?.label ?? ''}". Finish or cancel it first, then reload the plan.` }
-    }
     query = query.in('id', target.productIds)
   } else {
     const { data: cat } = await db.from('categories').select('id, name').eq('id', target.categoryId).maybeSingle()
@@ -67,6 +81,10 @@ export async function startCount(db: Db, target: CountTarget, actor: string): Pr
   const { data: rows, error } = await query.order('sku').limit(1000)
   if (error) return { error: error.message }
   const products = productsForCount((rows ?? []) as CountProduct[], target)
+  // Already being counted (any open or submitted count, any kind): don't open a second one.
+  const holding = await openCountHolding(db, products.map((p) => p.id)).catch((e: Error) => ({ id: '', label: '', failed: e.message }))
+  if (holding && 'failed' in holding) return { error: holding.failed }
+  if (holding) return { error: `Some of these products are already on the open count "${holding.label}". Finish or cancel it first, then try again.` }
 
   const { data: count, error: cErr } = await db.from('stock_counts').insert({
     bin_id: 'binId' in target ? target.binId : null,
@@ -153,6 +171,10 @@ export async function findOrAddLine(db: Db, countId: string, code: string): Prom
   const p = hits[0] as { id: string; sku: string }
   const { data: existing } = await db.from('stock_count_lines').select('id').eq('count_id', countId).eq('product_id', p.id).maybeSingle()
   if (existing) return { lineId: (existing as { id: string }).id, added: false }
+  // On another open count: counting it here too would send its correction twice.
+  const holding = await openCountHolding(db, [p.id], countId).catch((e: Error) => ({ id: '', label: '', failed: e.message }))
+  if (holding && 'failed' in holding) return { error: holding.failed }
+  if (holding) return { error: `${p.sku} is on the open count "${holding.label}": count it there.` }
   const e = (await snapshot([p.sku])).get(p.sku.trim().toUpperCase())
   const { data: line, error } = await db.from('stock_count_lines').insert({
     count_id: countId, product_id: p.id, sku: p.sku,

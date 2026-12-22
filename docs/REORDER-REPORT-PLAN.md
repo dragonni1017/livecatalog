@@ -78,3 +78,14 @@ lines read each time); fine for an occasional report.
 4. **Uncounted products** (still the fake 1000): shown with their sales,
    **no suggestion**, in a separate "count first" list.
 5. One rule for every product to start; per-category rules later if needed.
+
+## Review fixes (2026-12-22)
+
+- "Count first" now means **sells** and stock unknown: an unsold product is
+  `no_sales` even on a placeholder (it used to land in "count first", 3,491
+  instead of 2,149, which also didn't match the count plan). A never-counted
+  product below 0 counts as unknown too.
+- A failed read of past counts now shows the page's error instead of quietly
+  treating every counted product as uncounted.
+- Not changed, worth revisiting: a product that arrived recently and sold under
+  a case in 90 days uses the 12-month rate, which understates new items.
