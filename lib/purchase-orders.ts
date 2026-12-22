@@ -28,11 +28,12 @@ export function casesToPieces(cases: number, casePieces: number | null): number 
 /**
  * Status after a change to its lines. Draft and cancelled are set by a person
  * and stay; a sent order is received once nothing is left to come, partly
- * received once anything arrived.
+ * received once anything arrived. Every line closed short with nothing ever
+ * received is a cancelled order, not a received one.
  */
 export function orderStatus(current: PoStatus, lines: PoLineState[]): PoStatus {
   if (current === 'draft' || current === 'cancelled') return current
-  if (lines.length > 0 && lines.every((l) => remainingPieces(l) === 0)) return 'received'
+  if (lines.length > 0 && lines.every((l) => remainingPieces(l) === 0)) return lines.some((l) => l.receivedPieces > 0) ? 'received' : 'cancelled'
   return lines.some((l) => l.receivedPieces > 0) ? 'partly_received' : 'sent'
 }
 

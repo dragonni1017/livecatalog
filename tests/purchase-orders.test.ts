@@ -30,6 +30,8 @@ describe('orderStatus', () => {
     expect(orderStatus('sent', [line()])).toBe('sent')
     expect(orderStatus('sent', [line({ receivedPieces: 600 }), line()])).toBe('partly_received')
     expect(orderStatus('partly_received', [line({ receivedPieces: 1200 }), line({ receivedPieces: 300, closedShort: true })])).toBe('received')
+    // Nothing ever arrived and every line closed short: cancelled, not received.
+    expect(orderStatus('sent', [line({ closedShort: true }), line({ closedShort: true })])).toBe('cancelled')
   })
 })
 

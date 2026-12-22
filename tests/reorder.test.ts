@@ -40,8 +40,14 @@ describe('reorderFor', () => {
     // Never counted but real stock from receiving (not 1000): used as is.
     expect(reorderFor({ ...base, counted: false, stock: 300 }).status).toBe('reorder')
   })
-  it('no sales in 12 months: not this report', () => {
+  it('no sales in 12 months: not this report, counted or not (never "count first")', () => {
     expect(reorderFor({ ...base, sold90: 0, sold365: 0, stock: 5 }).status).toBe('no_sales')
+    for (const stock of [1000, 999, 0, null]) expect(reorderFor({ ...base, counted: false, sold90: 0, sold365: 0, stock }).status).toBe('no_sales')
+  })
+  it('never counted and below 0 (Erply sold more than it had): stock unknown, count first', () => {
+    expect(reorderFor({ ...base, counted: false, stock: -12 })).toMatchObject({ status: 'count_first', suggestCases: null })
+    // Counted, then sold below 0: real, reorder now.
+    expect(reorderFor({ ...base, counted: true, stock: -12 }).status).toBe('reorder')
   })
   it('out of stock or negative stock: reorder now, the full 150 days', () => {
     const r = reorderFor({ ...base, counted: true, stock: -20 })

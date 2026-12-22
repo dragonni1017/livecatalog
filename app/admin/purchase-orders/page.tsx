@@ -20,7 +20,7 @@ export default async function PurchaseOrdersPage() {
   let lead: { medianDays: number | null; lines: number } = { medianDays: null, lines: 0 }
   try {
     const db = getAdminClient()
-    ;[orders, lead] = await Promise.all([listOrders(db), measuredLeadTime(db)])
+    ;[orders, lead] = await Promise.all([listOrders(db), measuredLeadTime(db).catch((e) => { console.error('[admin/purchase-orders] lead time', e instanceof Error ? e.message : e); return { medianDays: null, lines: 0 } })])
   } catch (err) {
     console.error('[admin/purchase-orders]', err instanceof Error ? err.message : err)
   }

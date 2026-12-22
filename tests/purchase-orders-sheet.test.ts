@@ -27,12 +27,12 @@ describe('orderSheetXlsx', () => {
   })
   it('one row per product with a quantity; price in dollars, carton size, photo link; total', () => {
     const header = rows[5] as string[]
-    expect(header).toEqual(['SKU', 'Name', 'Cases', 'Pieces', 'Pieces per case', 'Price per case (USD)', 'Carton L x W x H (in)', 'Carton weight (lb)', 'Photo'])
-    expect(rows[6]).toEqual(['ABC', 'Thing', 9, 1080, 120, 45.5, '20 x 15 x 10', 22.5, 'Photo'])
+    expect(header).toEqual(['SKU', 'Name', 'Cases', 'Pieces', 'Pieces per case', 'Price (USD)', 'Price per', 'Carton L x W x H (in)', 'Carton weight (lb)', 'Photo'])
+    expect(rows[6]).toEqual(['ABC', 'Thing', 9, 1080, 120, 45.5, 'case', '20 x 15 x 10', 22.5, 'Photo'])
     expect((rows[7] as unknown[]).slice(0, 4)).toEqual(['NOCASE', 'Thing', '', 50])
     expect(rows.some((r) => (r as unknown[])[0] === 'ZERO')).toBe(false)
     expect(rows[rows.length - 1]).toEqual(['', 'Total', 9, 1130])
-    expect((ws['I8'] as { l?: { Target: string } } | undefined)?.l?.Target).toBe('https://img.example/abc.jpg')
+    expect((ws['J8'] as { l?: { Target: string } } | undefined)?.l?.Target).toBe('https://img.example/abc.jpg')
   })
 })
 

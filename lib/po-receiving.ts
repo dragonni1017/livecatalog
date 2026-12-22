@@ -1,5 +1,6 @@
 import type { getAdminClient } from '@/lib/supabase'
 import { allocateReceipt, leadTimeDays, medianDays, OPEN_STATUSES, orderStatus, type OpenLine, type PoStatus } from '@/lib/purchase-orders'
+import { chunks, readAll } from '@/lib/read-all'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -10,6 +11,11 @@ type Db = ReturnType<typeof getAdminClient>
 // apply route's Erply write, best-effort; "Match received containers" on
 // /admin/purchase-orders re-runs it, and a receipt is unique per (order line,
 // shipment line) so running it twice adds nothing.
+//
+// Every read is checked: a failed read must never be taken as "no receipts"
+// (that would write received_pieces = 0). Known limit: two matches of the
+// same container at the very same moment (Apply while someone presses
+// "Match received containers") aren't locked against each other.
 
 export interface MatchResult {
   shipments: number
@@ -27,11 +33,10 @@ async function openLines(db: Db): Promise<{ lines: OpenLine[]; orders: Map<strin
   const byId = new Map(((orders ?? []) as OrderRow[]).map((o) => [o.id, o]))
   const lines: OpenLine[] = []
   const lineOrder = new Map<string, string>()
-  const ids = [...byId.keys()]
-  for (let i = 0; i < ids.length; i += 100) {
-    const { data, error: e } = await db.from('purchase_order_lines').select('id, po_id, sku, pieces, received_pieces, closed_short_at').in('po_id', ids.slice(i, i + 100))
-    if (e) throw new Error(e.message)
-    for (const l of data ?? []) {
+  for (const ids of chunks([...byId.keys()])) {
+    const data = await readAll<{ id: string; po_id: string; sku: string; pieces: number; received_pieces: number; closed_short_at: string | null }>((a, b) =>
+      db.from('purchase_order_lines').select('id, po_id, sku, pieces, received_pieces, closed_short_at').in('po_id', ids).order('id').range(a, b))
+    for (const l of data) {
       const o = byId.get(l.po_id)!
       lineOrder.set(l.id, l.po_id)
       lines.push({ lineId: l.id, sku: l.sku, status: o.status, sentAt: o.sent_at, expectedAt: o.expected_at, pieces: l.pieces, receivedPieces: l.received_pieces, closedShort: !!l.closed_short_at })
@@ -85,9 +90,13 @@ export async function matchShipments(db: Db, shipmentIds: string[]): Promise<Mat
     }
   }
   // received_pieces = the sum of the line's receipts (recomputed, not added).
-  for (const lineId of touchedLines) {
-    const { data: rs } = await db.from('purchase_order_receipts').select('pieces').eq('po_line_id', lineId)
-    const sum = (rs ?? []).reduce((n, r) => n + r.pieces, 0)
+  const sums = new Map<string, number>([...touchedLines].map((id) => [id, 0]))
+  for (const ids of chunks([...touchedLines])) {
+    const rs = await readAll<{ id: string; po_line_id: string; pieces: number }>((a, b) =>
+      db.from('purchase_order_receipts').select('id, po_line_id, pieces').in('po_line_id', ids).order('id').range(a, b))
+    for (const r of rs) sums.set(r.po_line_id, (sums.get(r.po_line_id) ?? 0) + r.pieces)
+  }
+  for (const [lineId, sum] of sums) {
     const { error: ue } = await db.from('purchase_order_lines').update({ received_pieces: sum }).eq('id', lineId)
     if (ue) throw new Error(ue.message)
     touchedOrders.add(lineOrder.get(lineId)!)
@@ -95,9 +104,11 @@ export async function matchShipments(db: Db, shipmentIds: string[]): Promise<Mat
   const now = new Date().toISOString()
   for (const poId of touchedOrders) {
     const o = orders.get(poId)!
-    const { data: ls } = await db.from('purchase_order_lines').select('pieces, received_pieces, closed_short_at').eq('po_id', poId)
-    const next = orderStatus(o.status, (ls ?? []).map((l) => ({ pieces: l.pieces, receivedPieces: l.received_pieces, closedShort: !!l.closed_short_at })))
-    await db.from('purchase_orders').update({ status: next, updated_at: now }).eq('id', poId).in('status', [...OPEN_STATUSES])
+    const ls = await readAll<{ id: string; pieces: number; received_pieces: number; closed_short_at: string | null }>((a, b) =>
+      db.from('purchase_order_lines').select('id, pieces, received_pieces, closed_short_at').eq('po_id', poId).order('id').range(a, b))
+    const next = orderStatus(o.status, ls.map((l) => ({ pieces: l.pieces, receivedPieces: l.received_pieces, closedShort: !!l.closed_short_at })))
+    const { error: se } = await db.from('purchase_orders').update({ status: next, updated_at: now }).eq('id', poId).in('status', [...OPEN_STATUSES])
+    if (se) throw new Error(se.message)
     out.orders.push(o.ref)
   }
   return out
@@ -111,9 +122,8 @@ export async function matchShipments(db: Db, shipmentIds: string[]): Promise<Mat
 export async function matchRecentShipments(db: Db): Promise<MatchResult> {
   const { data: oldest } = await db.from('purchase_orders').select('sent_at').in('status', [...OPEN_STATUSES]).not('sent_at', 'is', null).order('sent_at').limit(1).maybeSingle()
   if (!oldest?.sent_at) return { shipments: 0, receipts: 0, pieces: 0, orders: [] }
-  const { data: ships, error } = await db.from('shipments').select('id').eq('status', 'applied').gte('applied_at', oldest.sent_at).limit(200)
-  if (error) throw new Error(error.message)
-  return matchShipments(db, (ships ?? []).map((s) => s.id))
+  const ships = await readAll<{ id: string }>((a, b) => db.from('shipments').select('id').eq('status', 'applied').gte('applied_at', oldest.sent_at).order('applied_at').order('id').range(a, b))
+  return matchShipments(db, ships.map((s) => s.id))
 }
 
 export interface ReceiptView {
@@ -127,15 +137,19 @@ export interface ReceiptView {
 export async function receiptsFor(db: Db, lineIds: string[]): Promise<Map<string, ReceiptView[]>> {
   const out = new Map<string, ReceiptView[]>()
   if (lineIds.length === 0) return out
-  const { data, error } = await db.from('purchase_order_receipts').select('po_line_id, shipment_id, pieces, received_at').in('po_line_id', lineIds).order('received_at')
-  if (error) return out
-  const shipIds = [...new Set((data ?? []).map((r) => r.shipment_id))]
+  const data: { id: string; po_line_id: string; shipment_id: string; pieces: number; received_at: string }[] = []
+  for (const ids of chunks(lineIds)) {
+    data.push(...await readAll<(typeof data)[number]>((a, b) =>
+      db.from('purchase_order_receipts').select('id, po_line_id, shipment_id, pieces, received_at').in('po_line_id', ids).order('received_at').order('id').range(a, b)))
+  }
+  const shipIds = [...new Set(data.map((r) => r.shipment_id))]
   const names = new Map<string, string>()
-  if (shipIds.length) {
-    const { data: ships } = await db.from('shipments').select('id, container_ref, file_name').in('id', shipIds)
+  for (const ids of chunks(shipIds)) {
+    const { data: ships, error } = await db.from('shipments').select('id, container_ref, file_name').in('id', ids)
+    if (error) throw new Error(error.message)
     for (const s of ships ?? []) names.set(s.id, s.container_ref || s.file_name)
   }
-  for (const r of data ?? []) {
+  for (const r of data) {
     out.set(r.po_line_id, [...(out.get(r.po_line_id) ?? []), { shipment_id: r.shipment_id, container: names.get(r.shipment_id) ?? 'container', pieces: r.pieces, received_at: r.received_at }])
   }
   return out
@@ -143,16 +157,19 @@ export async function receiptsFor(db: Db, lineIds: string[]): Promise<Map<string
 
 /** Measured lead time: sent -> first receipt, per order line. */
 export async function measuredLeadTime(db: Db): Promise<{ medianDays: number | null; lines: number }> {
-  const { data: rs, error } = await db.from('purchase_order_receipts').select('po_line_id, received_at').order('received_at').limit(5000)
-  if (error || !rs?.length) return { medianDays: null, lines: 0 }
+  const rs = await readAll<{ id: string; po_line_id: string; received_at: string }>((a, b) =>
+    db.from('purchase_order_receipts').select('id, po_line_id, received_at').order('received_at').order('id').range(a, b))
+  if (!rs.length) return { medianDays: null, lines: 0 }
   const first = new Map<string, string>()
   for (const r of rs) if (!first.has(r.po_line_id)) first.set(r.po_line_id, r.received_at)
   const lineIds = [...first.keys()]
   const sent = new Map<string, string | null>()
-  for (let i = 0; i < lineIds.length; i += 200) {
-    const { data: ls } = await db.from('purchase_order_lines').select('id, po_id').in('id', lineIds.slice(i, i + 200))
+  for (const ids of chunks(lineIds)) {
+    const { data: ls, error: le } = await db.from('purchase_order_lines').select('id, po_id').in('id', ids)
+    if (le) throw new Error(le.message)
     const poIds = [...new Set((ls ?? []).map((l) => l.po_id))]
-    const { data: os } = poIds.length ? await db.from('purchase_orders').select('id, sent_at').in('id', poIds) : { data: [] }
+    const { data: os, error: oe } = poIds.length ? await db.from('purchase_orders').select('id, sent_at').in('id', poIds) : { data: [], error: null }
+    if (oe) throw new Error(oe.message)
     const poSent = new Map((os ?? []).map((o) => [o.id, o.sent_at as string | null]))
     for (const l of ls ?? []) sent.set(l.id, poSent.get(l.po_id) ?? null)
   }

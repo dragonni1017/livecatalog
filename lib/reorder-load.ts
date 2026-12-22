@@ -4,6 +4,7 @@ import { compareReorder, COVER_DAYS, LEAD_DAYS, reorderFor, SAFETY_DAYS, type Re
 import { seasonOf, type SeasonInfo } from '@/lib/seasons'
 import { onOrderBySku, OPEN_STATUSES, type OnOrder, type OpenLine } from '@/lib/purchase-orders'
 import { CACHE_TAGS, sharedCache } from '@/lib/shared-cache'
+import { chunks } from '@/lib/read-all'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -79,11 +80,10 @@ async function loadOnOrder(db: Db): Promise<Map<string, OnOrder>> {
   if (error || !orders?.length) return new Map()
   const byId = new Map(orders.map((o) => [o.id as string, o]))
   const lines: OpenLine[] = []
-  const ids = [...byId.keys()]
-  for (let i = 0; i < ids.length; i += 100) {
-    const { data, error: e } = await db.from('purchase_order_lines').select('id, po_id, sku, pieces, received_pieces, closed_short_at').in('po_id', ids.slice(i, i + 100))
-    if (e) throw new Error(e.message)
-    for (const l of data ?? []) {
+  for (const ids of chunks([...byId.keys()])) {
+    const data = await readAll<{ id: string; po_id: string; sku: string; pieces: number; received_pieces: number; closed_short_at: string | null }>((a, b) =>
+      db.from('purchase_order_lines').select('id, po_id, sku, pieces, received_pieces, closed_short_at').in('po_id', ids).order('id').range(a, b))
+    for (const l of data) {
       const o = byId.get(l.po_id)!
       lines.push({ lineId: l.id, sku: l.sku, status: o.status, sentAt: o.sent_at, expectedAt: o.expected_at, pieces: l.pieces, receivedPieces: l.received_pieces, closedShort: !!l.closed_short_at })
     }
@@ -137,7 +137,8 @@ export async function loadReorder(db: Db, now = new Date()): Promise<{ rows: Reo
       db.from('products').select('id, sku, name, category_id, stock_qty, case_pieces, arrived_at').eq('is_active', true).order('id').range(a, b)),
     // A failed shared read is never stored; fall back to reading directly.
     readSalesShared(d90, d365).catch(() => readSales(d90, d365)),
-    readAll<{ product_id: string }>((a, b) => db.from('stock_count_lines').select('product_id').not('applied_at', 'is', null).not('counted_qty', 'is', null).order('id').range(a, b)).catch(() => []),
+    // No fallback: an empty list would quietly show every counted product as "count first".
+    readAll<{ product_id: string }>((a, b) => db.from('stock_count_lines').select('product_id').not('applied_at', 'is', null).not('counted_qty', 'is', null).order('id').range(a, b)),
     db.from('categories').select('id, name'),
     loadOnOrder(db),
   ])

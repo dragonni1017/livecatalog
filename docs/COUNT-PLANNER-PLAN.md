@@ -98,3 +98,12 @@ as today; nothing reaches Erply before Apply).
 - Session size 50 is a guess; change it after the first real session.
 - Once the bin sheet is uploaded, sessions follow bins (walking order) instead
   of categories; revisit then.
+
+## Review fixes (2026-12-22)
+
+- **No product can be on two unapplied counts** (bin, category, planned
+  session, or added by scan): each count applies counted - snapshot, so the
+  same correction would reach Erply twice. `openCountHolding` in
+  `lib/stock-count-db.ts`; refuses if the check itself fails.
+- "80% after N sessions" says "Already past 80%" when it is.
+- Start buttons stay disabled while the count opens (no double start).

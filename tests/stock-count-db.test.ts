@@ -80,6 +80,21 @@ describe('startCount', () => {
     expect(T.stock_count_lines.map((l) => l.sku)).toEqual(['C3'])
     expect(T.stock_counts[0].label).toBe('Tumblers')
   })
+  it('no product on two unapplied counts (its correction would reach Erply twice): any kind of start is refused', async () => {
+    const { id } = (await startCount(db, { categoryId: 'cat-1' }, 'a')) as { id: string }
+    expect(await startCount(db, { categoryId: 'cat-1' }, 'a')).toEqual({ error: 'Some of these products are already on the open count "Tumblers". Finish or cancel it first, then try again.' })
+    expect(await startCount(db, { productIds: ['pC'], label: 'Shelf check 1' }, 'a')).toMatchObject({ error: expect.stringContaining('"Tumblers"') })
+    expect(T.stock_counts).toHaveLength(1)
+    // A different product is fine; once cancelled, the product is free again.
+    expect(await startCount(db, { productIds: ['pA'], label: 'Plush 1' }, 'a')).toHaveProperty('id')
+    await setCountStatus(db, id, 'cancelled')
+    expect(await startCount(db, { productIds: ['pC'], label: 'Shelf check 1' }, 'a')).toHaveProperty('id')
+  })
+  it('a scan can\'t add a product that is on another open count', async () => {
+    await startCount(db, { categoryId: 'cat-1' }, 'a') // holds C3
+    const { id } = (await startCount(db, { binId: 'bin-1' }, 'a')) as { id: string }
+    expect(await findOrAddLine(db, id, 'C3')).toEqual({ error: 'C3 is on the open count "Tumblers": count it there.' })
+  })
   it('unknown bin: error, nothing created', async () => {
     expect(await startCount(db, { binId: 'nope' }, 'a')).toEqual({ error: 'Bin not found.' })
     expect(T.stock_counts).toHaveLength(0)

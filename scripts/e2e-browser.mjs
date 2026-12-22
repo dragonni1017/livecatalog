@@ -697,7 +697,7 @@ try {
         const poSku = (await ap.locator('tbody tr td span.font-mono').first().innerText().catch(() => '')).trim()
         await ap.getByLabel('Supplier').fill('E2E supplier')
         await ap.getByLabel('Expected on the shelf').fill('2099-03-01')
-        await ap.getByLabel(/^Price per case of /).first().fill('12.34')
+        await ap.getByLabel(/^Price per (case|piece) of /).first().fill('12.34')
         await ap.getByRole('button', { name: 'Save', exact: true }).click()
         await ap.getByText('Saved.').waitFor({ timeout: 15000 }).catch(() => {})
         check('draft saves', await ap.getByText('Saved.').count() === 1)
@@ -707,7 +707,7 @@ try {
         ap.once('dialog', (d) => d.accept())
         await ap.getByRole('button', { name: 'Mark sent' }).click()
         await ap.getByText('Sent', { exact: true }).waitFor({ timeout: 15000 }).catch(() => {})
-        check('Mark sent: status Sent, price kept, lines locked', await ap.getByText('Sent', { exact: true }).count() > 0 && await ap.getByText('12.34').count() === 1 && await ap.getByLabel(/^Price per case of /).count() === 0)
+        check('Mark sent: status Sent, price kept, lines locked', await ap.getByText('Sent', { exact: true }).count() > 0 && await ap.getByText('12.34').count() === 1 && await ap.getByLabel(/^Price per (case|piece) of /).count() === 0)
         // Now on order: the reorder report counts it (shown with its due
         // date), or the product had enough with it to leave the list.
         const poUrl = ap.url()
