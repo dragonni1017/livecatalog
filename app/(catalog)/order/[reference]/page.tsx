@@ -23,6 +23,10 @@ import { getPriceAudience } from '@/lib/price-access'
 import { orderTaxLine, TAX_ESTIMATE_NOTE } from '@/lib/sales-tax'
 import { unitLabel } from '@/lib/order-units'
 import { paidPrice } from '@/lib/order-line-price'
+import type { Metadata } from 'next'
+
+// A private link: titled, never indexed.
+export const metadata: Metadata = { title: 'Order status', robots: { index: false } }
 
 interface PageProps {
   params: Promise<{ reference: string }>

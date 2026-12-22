@@ -8,6 +8,10 @@ import RepCodeQuestions from '@/components/rep/RepCodeQuestions'
 import { loadRepSummary, type RepSummary } from '@/lib/rep-summary'
 import { money, shortDate } from '@/lib/customer-activity'
 import YourSales from '@/components/rep/YourSales'
+import type { Metadata } from 'next'
+
+// A layout's title template only applies below it, not to this page.
+export const metadata: Metadata = { title: { absolute: 'Rep home · L & Y USA' } }
 
 export const dynamic = 'force-dynamic'
 

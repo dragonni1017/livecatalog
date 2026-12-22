@@ -8,6 +8,9 @@ import type { GuideItemView } from '@/lib/order-guide'
 import OrderGuideEditor from '@/components/catalog/OrderGuideEditor'
 import { getDisplaySettings } from '@/lib/display-settings'
 import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'My order guide' }
 
 export const dynamic = 'force-dynamic'
 

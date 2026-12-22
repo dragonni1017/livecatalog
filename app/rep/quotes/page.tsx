@@ -4,6 +4,9 @@ import { getAdminClient } from '@/lib/supabase'
 import { ilikeExact } from '@/lib/order-access'
 import { attributeOrder, summarize, type AttributableOrder } from '@/lib/rep-attribution'
 import { loadRepAccounts } from '@/lib/rep-accounts'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Quotes' }
 
 export const dynamic = 'force-dynamic'
 

@@ -13,6 +13,9 @@ import { loadBuyAgain, type BuyAgainItem } from '@/lib/buy-again'
 import { getDisplaySettings } from '@/lib/display-settings'
 import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
 import { INVOICES_ENABLED } from '@/lib/customer-invoices'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'My orders' }
 
 
 function statusBadge(status: OrderStatus) {
