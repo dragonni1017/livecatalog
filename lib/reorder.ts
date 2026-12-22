@@ -36,6 +36,8 @@ export interface ReorderInput {
   casePieces: number | null
   /** Pieces still to come on sent purchase orders (lib/purchase-orders.ts). */
   onOrder?: number
+  /** Days on sale for a new product (newProductDays); null/absent = a year or more. */
+  daysOnSale?: number | null
 }
 
 export interface ReorderResult {
@@ -49,17 +51,38 @@ export interface ReorderResult {
   suggestPieces: number | null
 }
 
+/** A new product's rate is over at least this many days, so a launch week doesn't decide. */
+export const MIN_DAYS_ON_SALE = 30
+
 /**
  * Pieces per day: the last 90 days, unless it sold less than a case in them
  * (a slow seller), then the last 12 months, so one lucky week doesn't decide.
+ * A new product (`daysOnSale` under a year) divides by the days it has been on
+ * sale instead (at least MIN_DAYS_ON_SALE): 200 sold in its first 30 days is
+ * ~6.7 a day, not 200 / 365.
  */
-export function salesRate(sold90: number, sold365: number, casePieces: number | null): number {
+export function salesRate(sold90: number, sold365: number, casePieces: number | null, daysOnSale: number | null = null): number {
   const slow = sold90 < Math.max(1, casePieces ?? 1)
-  return slow ? Math.max(0, sold365) / 365 : Math.max(0, sold90) / 90
+  const onSale = daysOnSale != null && daysOnSale < 365 ? Math.max(MIN_DAYS_ON_SALE, daysOnSale) : 365
+  return slow ? Math.max(0, sold365) / onSale : Math.max(0, sold90) / Math.min(90, onSale)
+}
+
+/**
+ * Days a product has been on sale, when it's new: its first recorded arrival
+ * (a received container) came before any sale in the 12 months. Null when it
+ * sold before that arrival (an older product restocked; products.arrived_at
+ * is the LATEST arrival, so it can't tell), never arrived, or arrived over a
+ * year ago. Dates as YYYY-MM-DD or ISO.
+ */
+export function newProductDays(firstArrival: string | null, firstSold: string | null, now: Date): number | null {
+  if (!firstArrival || !firstSold) return null
+  if (firstSold.slice(0, 10) < firstArrival.slice(0, 10)) return null
+  const days = Math.floor((now.getTime() - Date.parse(firstArrival)) / 864e5)
+  return days >= 0 && days < 365 ? days : null
 }
 
 export function reorderFor(input: ReorderInput): ReorderResult {
-  const rate = salesRate(input.sold90, input.sold365, input.casePieces)
+  const rate = salesRate(input.sold90, input.sold365, input.casePieces, input.daysOnSale ?? null)
   const stock = Math.max(0, input.stock ?? 0)
   const none = { suggestCases: null, suggestPieces: null }
   // No sales first: an unsold product isn't this report's, counted or not.

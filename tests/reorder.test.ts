@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareReorder, COVER_DAYS, LEAD_DAYS, reorderFor, SAFETY_DAYS, salesRate } from '../lib/reorder'
+import { compareReorder, COVER_DAYS, LEAD_DAYS, newProductDays, reorderFor, SAFETY_DAYS, salesRate } from '../lib/reorder'
 
 describe('settings (owner, 2026-12-22)', () => {
   it('60 days lead, 90 days cover, 14 days safety', () => {
@@ -84,5 +84,36 @@ describe('stock on order (sent purchase orders)', () => {
   })
   it('count first stays count first (stock unknown)', () => {
     expect(reorderFor({ ...base, counted: false, stock: 1000, onOrder: 5000 }).status).toBe('count_first')
+  })
+})
+
+describe('new products: rate over their days on sale', () => {
+  it('a slow-looking new product: pieces over its days on sale, not over a year', () => {
+    // Arrived 30 days ago, sold 200, case of 288 (under a case in 90 days).
+    expect(salesRate(200, 200, 288)).toBeCloseTo(200 / 365)
+    expect(salesRate(200, 200, 288, 30)).toBeCloseTo(200 / 30)
+  })
+  it('at least 30 days, so a launch week does not decide; a year or more = as before', () => {
+    expect(salesRate(70, 70, 288, 7)).toBeCloseTo(70 / 30)
+    expect(salesRate(900, 3000, 120, 400)).toBe(10)
+    expect(salesRate(900, 900, 120, 60)).toBe(15) // sold a case or more: 900 over its 60 days
+  })
+  it('it shows: a new product that would look fine is due to reorder', () => {
+    const base = { counted: true, sold90: 200, sold365: 200, casePieces: 288, stock: 300 }
+    expect(reorderFor(base).status).toBe('ok')                       // 300 / 0.55 a day = 548 days
+    expect(reorderFor({ ...base, daysOnSale: 30 }).status).toBe('reorder') // 300 / 6.7 a day = 45 days
+  })
+})
+
+describe('newProductDays', () => {
+  const now = new Date('2026-12-22T12:00:00Z')
+  it('new: first arrival before its first sale', () => {
+    expect(newProductDays('2026-09-23T18:00:00Z', '2026-09-28', now)).toBe(89)
+  })
+  it('not new: sold before its first recorded arrival (an older product restocked), never arrived, or over a year', () => {
+    expect(newProductDays('2026-09-23T18:00:00Z', '2026-03-01', now)).toBeNull()
+    expect(newProductDays(null, '2026-09-28', now)).toBeNull()
+    expect(newProductDays('2025-10-01T00:00:00Z', '2025-11-01', now)).toBeNull()
+    expect(newProductDays('2026-09-23T18:00:00Z', null, now)).toBeNull()
   })
 })

@@ -8,7 +8,7 @@ const row = (sku: string, stock: number, counted: boolean): ReorderRow => {
   const input = { stock, counted, sold90: 900, sold365: 3000, casePieces: 120 }
   return {
     ...reorderFor(input), id: `p-${sku}`, sku, name: `Item ${sku}`, category: 'Cups', stock,
-    casePieces: 120, sold90: 900, sold365: 3000, counted, arrivedAt: '2026-10-01T00:00:00Z', season: null, onOrder: sku === 'B' ? 240 : 0, onOrderDue: sku === 'B' ? '2027-02-01' : null, notes: sku === 'A' ? ['one order was 80% of 90-day sales'] : [],
+    casePieces: 120, sold90: 900, sold365: 3000, counted, arrivedAt: '2026-10-01T00:00:00Z', season: null, onOrder: sku === 'B' ? 240 : 0, onOrderDue: sku === 'B' ? '2027-02-01' : null, daysOnSale: null, notes: sku === 'A' ? ['one order was 80% of 90-day sales'] : [],
   }
 }
 
@@ -70,6 +70,6 @@ describe('sumSales (what the reorder report caches)', () => {
       { sku: 'ABC', qty: -5, txn_date: '2026-12-10' },
       { sku: null, qty: 9, txn_date: '2026-12-20' },
     ], '2026-09-23')
-    expect(s).toEqual({ rows: [['ABC', 40, 540, 30]], salesThrough: '2026-12-01' })
+    expect(s).toEqual({ rows: [['ABC', 40, 540, 30, '2026-03-01']], salesThrough: '2026-12-01' })
   })
 })
