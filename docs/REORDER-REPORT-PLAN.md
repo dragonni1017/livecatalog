@@ -87,5 +87,9 @@ lines read each time); fine for an occasional report.
   product below 0 counts as unknown too.
 - A failed read of past counts now shows the page's error instead of quietly
   treating every counted product as uncounted.
-- Not changed, worth revisiting: a product that arrived recently and sold under
-  a case in 90 days uses the 12-month rate, which understates new items.
+- **New products** (2026-12-22, follow-up): a product whose first recorded
+  arrival (a received container) came before any sale in the 12 months uses
+  only its days on sale (at least 30) instead of a year (`newProductDays`,
+  `salesRate`). Not `products.arrived_at`: that is the LATEST arrival, so a
+  restocked old product would look a day old. 69 products qualify today; 14
+  got a different rate; none changed status yet (all still count first).
