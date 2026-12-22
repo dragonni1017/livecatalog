@@ -1,0 +1,68 @@
+# Reorder report plan (2026-12-22)
+
+Goal: one admin page that says **what to reorder, how much, and how soon**,
+from real sales and real stock, so purchasing isn't guesswork. Builds on the
+QuickBooks invoice lines (0111), sales summaries (0115), stock counting
+(0121, `/admin/count`) and case sizes on every product.
+
+## What exists (checked 2026-12-22)
+
+- **Sales**: `qb_invoice_lines`, 12 months, quantity in **pieces** (sampled:
+  24 / 36 of a 300-piece case), by SKU. Enough for a daily sales rate.
+- **Stock**: Erply's, copied nightly. Real only for products counted since
+  stock counting went live; the rest still read the fake 1000 from the August
+  test (1,805 active products on 2026-12-17).
+- **Case size**: `products.case_pieces` (and the pack spec in the name).
+- **Not recorded**: lead time (container records hold received dates, not
+  ordered dates), supplier, minimum order. **In-store register sales** are not
+  in QuickBooks invoices (see `docs/ERPLY-SALES-TO-QUICKBOOKS-PLAN.md`), so
+  sales rates undercount products that sell well at the register.
+
+## How it works (per active product)
+
+1. **Sales rate** = pieces sold per day over the last 90 days (12 months for
+   slow sellers, so one lucky week doesn't dominate).
+2. **Days of stock left** = stock / sales rate.
+3. **Reorder now** when days left ≤ lead time + safety days.
+4. **Suggested order** = sales rate × (lead time + days of cover) − stock,
+   rounded **up to whole cases**.
+5. **Flags**: stock not counted yet (still the fake 1000: no suggestion, listed
+   separately); seasonal (`lib/seasons.ts`: compare with the same weeks last
+   year); no sales in 12 months (that's the slow-movers report, not here).
+
+## Page and export
+
+`/admin/reorder`: sorted by days left (soonest first), with category filter,
+"reorder now" / "watch" / "fine" groups, and per product: stock, sold in 90
+days, rate, days left, suggested cases + pieces, last received. **Download
+(.xlsx)** for purchasing (same SheetJS path as the pricing download). Read-only:
+it suggests, a person orders.
+
+## Phases (each its own PR)
+
+| # | What | Size |
+|---|---|---|
+| 1 | `lib/reorder.ts` (pure: rate, days left, reorder point, suggestion in whole cases, flags) + tests (**done 2026-12-22**) | S |
+| 2 | `/admin/reorder` page + .xlsx download + dashboard link; settings as constants (lead time, safety, cover) | M |
+| 3 (later) | In-store sales from Erply sales documents added to the rate (after the bookkeeper answers, shares the same Erply sales pull) | M |
+
+No migration for phases 1–2.
+
+## Finding (2026-12-22): most stock is still a placeholder
+
+Active products by stock value: **1000: 1,806, 0: 866, 999: 819**, everything
+else ~185. A dry run treating those as real said "reorder 816 products now",
+mostly noise. So a product that was **never counted and sits on 1000, 999 or
+0** is "count first" (sales shown, no suggestion): `PLACEHOLDER_STOCK` in
+`lib/reorder.ts`. The report starts small and grows as categories are counted.
+(Follow-up: the stock-count progress page's "still on the fake 1000" counts
+only 1000; 999 and 0 belong there too.)
+
+## Decisions (owner, 2026-12-22)
+
+1. **Lead time: 60 days** (order to stock on the shelf).
+2. **Cover: 90 days** of sales per reorder.
+3. **Safety: 14 days.** So "reorder now" when stock lasts 74 days or less.
+4. **Uncounted products** (still the fake 1000): shown with their sales,
+   **no suggestion**, in a separate "count first" list.
+5. One rule for every product to start; per-category rules later if needed.

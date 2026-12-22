@@ -1,0 +1,76 @@
+// Reorder report math (docs/REORDER-REPORT-PLAN.md phase 1). Pure: the page
+// and the download both use these, so they can't disagree.
+//
+// Owner's settings (2026-12-22): 60 days from ordering to stock on the shelf,
+// one order covers 90 days of sales, 14 days of safety.
+//   - "reorder": stock lasts LEAD + SAFETY days or less (74)
+//   - "watch":   within a month after that (up to 104)
+//   - "count_first": never counted and on a placeholder value (1000 from the
+//     August test, 999 from an older one, or 0): no suggestion. On 2026-12-22
+//     95% of active products sat on one of these (1000: 1,806, 0: 866, 999: 819).
+//   - "no_sales": nothing sold in 12 months (the slow-movers report's job)
+// Suggested order = enough for LEAD + COVER days of sales, minus stock,
+// rounded UP to whole cases.
+
+export const LEAD_DAYS = 60
+export const COVER_DAYS = 90
+export const SAFETY_DAYS = 14
+export const WATCH_EXTRA_DAYS = 30
+/** Stock values that mean "not known yet" until a product is counted. */
+export const PLACEHOLDER_STOCK: ReadonlySet<number> = new Set([1000, 999, 0])
+
+export type ReorderStatus = 'reorder' | 'watch' | 'ok' | 'count_first' | 'no_sales'
+
+export interface ReorderInput {
+  /** Pieces on hand (Erply, copied nightly); negative counts as 0. */
+  stock: number | null
+  /** An applied stock count exists for it (stock_count_lines). */
+  counted: boolean
+  /** Pieces sold in the last 90 days / 12 months (QuickBooks invoice lines). */
+  sold90: number
+  sold365: number
+  /** Pieces per case; null when unknown (suggestion is then in pieces). */
+  casePieces: number | null
+}
+
+export interface ReorderResult {
+  status: ReorderStatus
+  /** Pieces per day. */
+  ratePerDay: number
+  /** Days the stock lasts at that rate; null when it doesn't sell. */
+  daysLeft: number | null
+  /** Suggested order, only for "reorder": whole cases (when the case size is known) and pieces. */
+  suggestCases: number | null
+  suggestPieces: number | null
+}
+
+/**
+ * Pieces per day: the last 90 days, unless it sold less than a case in them
+ * (a slow seller), then the last 12 months, so one lucky week doesn't decide.
+ */
+export function salesRate(sold90: number, sold365: number, casePieces: number | null): number {
+  const slow = sold90 < Math.max(1, casePieces ?? 1)
+  return slow ? Math.max(0, sold365) / 365 : Math.max(0, sold90) / 90
+}
+
+export function reorderFor(input: ReorderInput): ReorderResult {
+  const rate = salesRate(input.sold90, input.sold365, input.casePieces)
+  const stock = Math.max(0, input.stock ?? 0)
+  const none = { suggestCases: null, suggestPieces: null }
+  if (!input.counted && PLACEHOLDER_STOCK.has(input.stock ?? 0)) return { status: 'count_first', ratePerDay: rate, daysLeft: null, ...none }
+  if (rate <= 0) return { status: 'no_sales', ratePerDay: 0, daysLeft: null, ...none }
+  const daysLeft = stock / rate
+  if (daysLeft > LEAD_DAYS + SAFETY_DAYS + WATCH_EXTRA_DAYS) return { status: 'ok', ratePerDay: rate, daysLeft, ...none }
+  if (daysLeft > LEAD_DAYS + SAFETY_DAYS) return { status: 'watch', ratePerDay: rate, daysLeft, ...none }
+  const need = Math.max(0, rate * (LEAD_DAYS + COVER_DAYS) - stock)
+  const cs = input.casePieces && input.casePieces > 0 ? input.casePieces : null
+  const suggestCases = cs ? Math.ceil(need / cs) : null
+  const suggestPieces = cs ? suggestCases! * cs : Math.ceil(need)
+  return { status: 'reorder', ratePerDay: rate, daysLeft, suggestCases, suggestPieces }
+}
+
+/** Order for the report: reorder (soonest first), then watch, then count first, then fine. */
+export function compareReorder(a: ReorderResult, b: ReorderResult): number {
+  const rank: Record<ReorderStatus, number> = { reorder: 0, watch: 1, count_first: 2, ok: 3, no_sales: 4 }
+  return rank[a.status] - rank[b.status] || (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || b.ratePerDay - a.ratePerDay
+}
