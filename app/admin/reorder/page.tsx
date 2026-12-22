@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
-import { COVER_DAYS, LEAD_DAYS, SAFETY_DAYS, WATCH_EXTRA_DAYS } from '@/lib/reorder'
+import { COVER_DAYS, LEAD_DAYS, orderFor, SAFETY_DAYS, WATCH_EXTRA_DAYS } from '@/lib/reorder'
 import { loadReorder, type ReorderRow } from '@/lib/reorder-load'
 import type { Metadata } from 'next'
+import CreateDraftOrderButton from '@/components/admin/CreateDraftOrderButton'
 
 export const metadata: Metadata = { title: 'Reorder' }
 
@@ -74,9 +75,17 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
               <span className="text-gray-600"> · sales through {day(data.salesThrough)}</span>
             </p>
 
-            <Section title="Reorder now" rows={groups.reorder} suggest empty="Nothing needs reordering." />
-            <Section title="Watch" rows={groups.watch} empty="Nothing to watch." />
-            <Section title="Count first" rows={groups.count_first} empty="Every product that sells has a known stock." />
+            <form id="po-pick">
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <CreateDraftOrderButton formId="po-pick" />
+                <span className="text-sm text-gray-600">
+                  Tick products under Reorder now or Watch; the draft starts with the suggested cases. See <Link href="/admin/purchase-orders" className="underline">Purchase orders</Link>.
+                </span>
+              </div>
+              <Section title="Reorder now" rows={groups.reorder} suggest pick empty="Nothing needs reordering." />
+              <Section title="Watch" rows={groups.watch} pick empty="Nothing to watch." />
+              <Section title="Count first" rows={groups.count_first} empty="Every product that sells has a known stock." />
+            </form>
           </>
         )}
       </div>
@@ -84,7 +93,7 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
   )
 }
 
-function Section({ title, rows, suggest = false, empty }: { title: string; rows: ReorderRow[]; suggest?: boolean; empty: string }) {
+function Section({ title, rows, suggest = false, pick = false, empty }: { title: string; rows: ReorderRow[]; suggest?: boolean; pick?: boolean; empty: string }) {
   const th = 'px-3 py-2 text-left text-xs font-semibold text-gray-600'
   const td = 'px-3 py-2 text-sm text-gray-800'
   const count = title === 'Count first'
@@ -97,6 +106,7 @@ function Section({ title, rows, suggest = false, empty }: { title: string; rows:
           <caption className="sr-only">{title}</caption>
           <thead className="bg-gray-50">
             <tr>
+              {pick && <th scope="col" className={th}><span className="sr-only">Add to a draft order</span></th>}
               <th scope="col" className={th}>Product</th>
               <th scope="col" className={th}>Category</th>
               {suggest && <th scope="col" className={`${th} text-right`}>Order</th>}
@@ -110,6 +120,12 @@ function Section({ title, rows, suggest = false, empty }: { title: string; rows:
           <tbody className="divide-y divide-gray-100">
             {rows.slice(0, SHOWN).map((r) => (
               <tr key={r.id}>
+                {pick && (
+                  <td className={`${td} w-8`}>
+                    <input type="checkbox" name="pick" value={`${r.id}:${pickQty(r)}`} aria-label={`Add ${r.sku} to a draft order`}
+                      className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500" />
+                  </td>
+                )}
                 <td className={td}>
                   <Link href={`/admin/products?q=${encodeURIComponent(r.sku || r.name)}`} className="text-gray-900 hover:text-red-700 hover:underline">{r.name}</Link>
                   <span className="ml-2 font-mono text-xs text-gray-500">{r.sku}</span>
@@ -131,11 +147,19 @@ function Section({ title, rows, suggest = false, empty }: { title: string; rows:
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={8} className="px-3 py-6 text-center text-sm text-gray-600">{empty}</td></tr>
+              <tr><td colSpan={9} className="px-3 py-6 text-center text-sm text-gray-600">{empty}</td></tr>
             )}
           </tbody>
         </table>
       </div>
     </section>
   )
+}
+
+/** Cases to start a draft with (pieces without a case size): the suggestion,
+ *  worked out for "watch" rows too. */
+function pickQty(r: ReorderRow): number {
+  if (r.status === 'reorder') return r.suggestCases ?? r.suggestPieces ?? 0
+  const o = orderFor(r.ratePerDay, r.stock, r.casePieces)
+  return o.suggestCases ?? o.suggestPieces
 }

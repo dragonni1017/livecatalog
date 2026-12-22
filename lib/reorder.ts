@@ -62,11 +62,19 @@ export function reorderFor(input: ReorderInput): ReorderResult {
   const daysLeft = stock / rate
   if (daysLeft > LEAD_DAYS + SAFETY_DAYS + WATCH_EXTRA_DAYS) return { status: 'ok', ratePerDay: rate, daysLeft, ...none }
   if (daysLeft > LEAD_DAYS + SAFETY_DAYS) return { status: 'watch', ratePerDay: rate, daysLeft, ...none }
-  const need = Math.max(0, rate * (LEAD_DAYS + COVER_DAYS) - stock)
-  const cs = input.casePieces && input.casePieces > 0 ? input.casePieces : null
+  return { status: 'reorder', ratePerDay: rate, daysLeft, ...orderFor(rate, stock, input.casePieces) }
+}
+
+/**
+ * How much to order now: LEAD + COVER days of sales minus stock, rounded up
+ * to whole cases (in pieces without a case size). Also used to prefill a
+ * draft order for a "watch" product.
+ */
+export function orderFor(ratePerDay: number, stock: number | null, casePieces: number | null): { suggestCases: number | null; suggestPieces: number } {
+  const need = Math.max(0, ratePerDay * (LEAD_DAYS + COVER_DAYS) - Math.max(0, stock ?? 0))
+  const cs = casePieces && casePieces > 0 ? casePieces : null
   const suggestCases = cs ? Math.ceil(need / cs) : null
-  const suggestPieces = cs ? suggestCases! * cs : Math.ceil(need)
-  return { status: 'reorder', ratePerDay: rate, daysLeft, suggestCases, suggestPieces }
+  return { suggestCases, suggestPieces: cs ? suggestCases! * cs : Math.ceil(need) }
 }
 
 /** Order for the report: reorder (soonest first), then watch, then count first, then fine. */

@@ -64,6 +64,7 @@ const check = (name, ok, extra = '') => {
 }
 
 async function cleanupUser(id, email) {
+  await admin.from('purchase_orders').delete().eq('created_by', email) // lines cascade
   await admin.from('customer_addresses').delete().eq('user_id', id)
   await admin.from('saved_orders').delete().eq('owner_user_id', id) // items cascade
   if (email) {
@@ -680,6 +681,39 @@ try {
       const xlsx = await ap.request.get(HOST + '/admin/api/reorder/export')
       check('reorder download is an .xlsx', xlsx.ok() && /spreadsheetml/.test(xlsx.headers()['content-type'] ?? ''), String(xlsx.status()))
       await scan(ap, '/admin/reorder')
+      // Purchase order: tick one product -> draft -> edit, save, sheet ->
+      // Mark sent -> Cancel. Nothing leaves the app; cleanupUser deletes it.
+      const pickBox = ap.locator('input[name="pick"]').first()
+      if (await pickBox.count()) {
+        await pickBox.check()
+        await ap.getByRole('button', { name: 'Create draft order from ticked' }).click()
+        await ap.waitForURL(/\/admin\/purchase-orders\/[0-9a-f-]{36}$/, { timeout: 30000 }).catch(() => {})
+        await settle(ap)
+        const poRef = (await ap.getByRole('heading', { level: 1 }).innerText().catch(() => '')).trim()
+        check('draft order created from the reorder report', /^PO-\d{4}-\d{3,}$/.test(poRef) && await ap.getByText('Draft', { exact: true }).count() > 0, poRef)
+        check('draft has the ticked product', await ap.locator('tbody tr').count() === 1)
+        await ap.getByLabel('Supplier').fill('E2E supplier')
+        await ap.getByLabel(/^Price per case of /).first().fill('12.34')
+        await ap.getByRole('button', { name: 'Save', exact: true }).click()
+        await ap.getByText('Saved.').waitFor({ timeout: 15000 }).catch(() => {})
+        check('draft saves', await ap.getByText('Saved.').count() === 1)
+        await scan(ap, '/admin/purchase-orders/[id]: draft')
+        const sheetRes = await ap.request.get(ap.url().replace('/admin/purchase-orders/', '/admin/api/purchase-orders/') + '/sheet')
+        check('order sheet is an .xlsx named after the order', sheetRes.ok() && /spreadsheetml/.test(sheetRes.headers()['content-type'] ?? '') && (sheetRes.headers()['content-disposition'] ?? '').includes(`${poRef}.xlsx`), String(sheetRes.status()))
+        ap.once('dialog', (d) => d.accept())
+        await ap.getByRole('button', { name: 'Mark sent' }).click()
+        await ap.getByText('Sent', { exact: true }).waitFor({ timeout: 15000 }).catch(() => {})
+        check('Mark sent: status Sent, price kept, lines locked', await ap.getByText('Sent', { exact: true }).count() > 0 && await ap.getByText('12.34').count() === 1 && await ap.getByLabel(/^Price per case of /).count() === 0)
+        ap.once('dialog', (d) => d.accept())
+        await ap.getByRole('button', { name: 'Cancel order' }).click()
+        await ap.getByText('Cancelled', { exact: true }).waitFor({ timeout: 15000 }).catch(() => {})
+        check('Cancel order: status Cancelled', await ap.getByText('Cancelled', { exact: true }).count() > 0)
+        await ap.goto(HOST + '/admin/purchase-orders', { waitUntil: 'load' }); await settle(ap)
+        check('/admin/purchase-orders lists it under Done', await ap.locator('section', { has: ap.getByRole('heading', { name: /^Done/ }) }).getByText(poRef).count() === 1)
+        await scan(ap, '/admin/purchase-orders')
+      } else {
+        console.log('  SKIP  purchase order flow: nothing to tick on /admin/reorder')
+      }
       await adminCtx.close()
     }
     check('no page errors (rep codes and calls)', errors.length === 0, errors.join(' | '))
