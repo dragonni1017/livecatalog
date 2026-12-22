@@ -32,7 +32,7 @@ export default async function AdminDashboard() {
   let qbPending = 0
   let creditPending = 0
   let stagedShipments = 0
-  // Stock counting (docs/STOCK-COUNT-PLAN.md): counts waiting to apply, products on the fake 1000.
+  // Stock counting (docs/STOCK-COUNT-PLAN.md): counts waiting to apply, products on placeholder stock.
   let countsToApply = 0
   let fakeStock: number | null = null
   let certPending = 0
@@ -213,7 +213,9 @@ export default async function AdminDashboard() {
     countsToApply = submittedCounts?.length ?? 0
     // Not a HEAD count: that hides errors (CLAUDE.md). Products never counted
     // still on Erply's fake test stock.
-    const { count: fake, error: fakeErr } = await db.from('products').select('id', { count: 'exact' }).eq('is_active', true).eq('stock_qty', 1000).limit(1)
+    // Placeholder stock: 1000, 999, 0 or blank (lib/reorder.ts PLACEHOLDER_STOCK). A product counted at
+    // a real 0 is included here; /admin/count has the exact never-counted number.
+    const { count: fake, error: fakeErr } = await db.from('products').select('id', { count: 'exact' }).eq('is_active', true).or('stock_qty.in.(1000,999,0),stock_qty.is.null').limit(1)
     fakeStock = fakeErr ? null : fake
   } catch {
     // non-fatal — dashboard still renders without the count
@@ -271,7 +273,7 @@ export default async function AdminDashboard() {
     { href: '/admin/products', title: 'Products & stock', note: 'Show/hide, edit details, adjust stock' },
     { href: '/admin/new-products', title: 'New products', note: 'Add products by SKU, priced from QuickBooks' },
     { href: '/admin/receiving', title: 'Receiving', note: 'Register an arriving container as stock' },
-    { href: '/admin/count', title: 'Stock count', note: fakeStock ? `${fakeStock.toLocaleString()} products still on the fake 1000: count a bin or category` : 'Count a bin or category with the scanner' },
+    { href: '/admin/count', title: 'Stock count', note: fakeStock ? `${fakeStock.toLocaleString()} products on placeholder stock (1000, 999 or 0): count a bin or category` : 'Count a bin or category with the scanner' },
     { href: '/admin/price-review', title: 'Price review', note: 'Decide suggested prices' },
     { href: '/admin/quickbooks', title: 'QuickBooks setup', note: 'Web Connector, item list, order sync' },
     { href: '/admin/sync', title: 'Erply sync', note: 'Sync runs and WordPress show/hide runs' },

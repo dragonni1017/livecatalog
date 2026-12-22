@@ -10,7 +10,7 @@ import type { CountReview } from '@/lib/stock-count-apply'
 // the count. Big swings are flagged and applied with a warning (owner,
 // 2026-12-17). After Apply, each line shows its result.
 
-const FLAG_TEXT = { fake_stock: 'was the fake 1000', big_swing: 'big swing' } as const
+const FLAG_TEXT = { fake_stock: 'was placeholder stock', big_swing: 'big swing' } as const
 
 export default function StockCountReview({ review }: { review: CountReview }) {
   const router = useRouter()

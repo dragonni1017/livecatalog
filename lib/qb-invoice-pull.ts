@@ -7,6 +7,7 @@
 import { buildInvoicePullRq, type QbInvoiceHeader } from '@/lib/qbxml'
 import { shouldAutoRequestItemPull } from '@/lib/qb-changes'
 import { skuFromFullName } from '@/lib/usually-buys'
+import { CACHE_TAGS, expireTag } from '@/lib/shared-cache'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { from: (t: string) => any }
@@ -223,4 +224,6 @@ export async function dropInvoiceLinesNotSeen(db: Db, requestedAt: string | null
   if (!requestedAt) return
   const { error } = await db.from('qb_invoice_lines').delete().lt('pulled_at', requestedAt)
   if (error && !isMissing(error)) console.error('[qbwc] dropping old invoice lines failed:', error.message)
+  // The reorder report caches sales sums for an hour: new lines show now.
+  expireTag(CACHE_TAGS.reorderSales)
 }

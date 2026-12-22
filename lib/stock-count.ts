@@ -36,7 +36,8 @@ export type SwingFlag = 'fake_stock' | 'big_swing' | null
 export function swingFlag(snapshot: number | null | undefined, counted: number | null | undefined): SwingFlag {
   const change = countChange(snapshot, counted)
   if (change === null || change === 0) return null
-  if (snapshot === FAKE_TEST_STOCK) return 'fake_stock'
+  // 1000 (August test) and 999 (an older one) are placeholders, not stock.
+  if (snapshot === FAKE_TEST_STOCK || snapshot === 999) return 'fake_stock'
   if (Math.abs(change) >= 20 && Math.abs(change) > Math.abs(snapshot as number) / 2) return 'big_swing'
   return null
 }

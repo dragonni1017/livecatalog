@@ -3,6 +3,7 @@ import type { getAdminClient } from '@/lib/supabase'
 import { compareReorder, COVER_DAYS, LEAD_DAYS, reorderFor, SAFETY_DAYS, type ReorderResult } from '@/lib/reorder'
 import { seasonOf, type SeasonInfo } from '@/lib/seasons'
 import { onOrderBySku, OPEN_STATUSES, type OnOrder, type OpenLine } from '@/lib/purchase-orders'
+import { CACHE_TAGS, sharedCache } from '@/lib/shared-cache'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -90,31 +91,60 @@ async function loadOnOrder(db: Db): Promise<Map<string, OnOrder>> {
   return onOrderBySku(lines)
 }
 
-export async function loadReorder(db: Db, now = new Date()): Promise<{ rows: ReorderRow[]; salesThrough: string | null }> {
-  const d90 = new Date(now.getTime() - 90 * 864e5).toISOString().slice(0, 10)
-  const d365 = new Date(now.getTime() - 365 * 864e5).toISOString().slice(0, 10)
-  const [products, lines, countedRows, { data: cats }, onOrder] = await Promise.all([
-    readAll<{ id: string; sku: string; name: string; category_id: string | null; stock_qty: number | null; case_pieces: number | null; arrived_at: string | null }>((a, b) =>
-      db.from('products').select('id, sku, name, category_id, stock_qty, case_pieces, arrived_at').eq('is_active', true).order('id').range(a, b)),
-    readAll<{ sku: string | null; qty: number | string | null; txn_date: string }>((a, b) =>
-      db.from('qb_invoice_lines').select('sku, qty, txn_date').gte('txn_date', d365).order('txn_id').order('line_no').range(a, b)),
-    readAll<{ product_id: string }>((a, b) => db.from('stock_count_lines').select('product_id').not('applied_at', 'is', null).not('counted_qty', 'is', null).order('id').range(a, b)).catch(() => []),
-    db.from('categories').select('id, name'),
-    loadOnOrder(db),
-  ])
-  const s90 = new Map<string, number>(), s365 = new Map<string, number>(), big90 = new Map<string, number>()
+/** Pieces sold per SKU (upper-cased): [sku, last 90 days, 12 months, biggest single line in 90 days]. */
+export interface SalesSums {
+  rows: [string, number, number, number][]
+  salesThrough: string | null
+}
+
+/** Pure: QuickBooks invoice lines (12 months) to sums per SKU. */
+export function sumSales(lines: { sku: string | null; qty: number | string | null; txn_date: string }[], d90: string): SalesSums {
+  const m = new Map<string, [string, number, number, number]>()
   let salesThrough: string | null = null
   for (const l of lines) {
     const k = (l.sku ?? '').trim().toUpperCase()
     const q = Number(l.qty) || 0
     if (!k || q <= 0) continue
-    s365.set(k, (s365.get(k) ?? 0) + q)
+    const r = m.get(k) ?? [k, 0, 0, 0]
+    r[2] += q
     if (l.txn_date >= d90) {
-      s90.set(k, (s90.get(k) ?? 0) + q)
-      big90.set(k, Math.max(big90.get(k) ?? 0, q))
+      r[1] += q
+      r[3] = Math.max(r[3], q)
     }
+    m.set(k, r)
     if (!salesThrough || l.txn_date > salesThrough) salesThrough = l.txn_date
   }
+  return { rows: [...m.values()], salesThrough }
+}
+
+// The slow part (~40,000 invoice lines, ~5 s): shared for an hour per day
+// window, dropped when a QuickBooks invoice pull finishes
+// (dropInvoiceLinesNotSeen). Stock, counts and purchase orders stay fresh.
+async function readSales(d90: string, d365: string): Promise<SalesSums> {
+  const { getAdminClient } = await import('@/lib/supabase')
+  const db = getAdminClient()
+  const lines = await readAll<{ sku: string | null; qty: number | string | null; txn_date: string }>((a, b) =>
+    db.from('qb_invoice_lines').select('sku, qty, txn_date').gte('txn_date', d365).order('txn_id').order('line_no').range(a, b))
+  return sumSales(lines, d90)
+}
+const readSalesShared = sharedCache(readSales, ['reorder-sales-v1'], { tags: [CACHE_TAGS.reorderSales], revalidate: 3600 })
+
+export async function loadReorder(db: Db, now = new Date()): Promise<{ rows: ReorderRow[]; salesThrough: string | null }> {
+  const d90 = new Date(now.getTime() - 90 * 864e5).toISOString().slice(0, 10)
+  const d365 = new Date(now.getTime() - 365 * 864e5).toISOString().slice(0, 10)
+  const [products, sales, countedRows, { data: cats }, onOrder] = await Promise.all([
+    readAll<{ id: string; sku: string; name: string; category_id: string | null; stock_qty: number | null; case_pieces: number | null; arrived_at: string | null }>((a, b) =>
+      db.from('products').select('id, sku, name, category_id, stock_qty, case_pieces, arrived_at').eq('is_active', true).order('id').range(a, b)),
+    // A failed shared read is never stored; fall back to reading directly.
+    readSalesShared(d90, d365).catch(() => readSales(d90, d365)),
+    readAll<{ product_id: string }>((a, b) => db.from('stock_count_lines').select('product_id').not('applied_at', 'is', null).not('counted_qty', 'is', null).order('id').range(a, b)).catch(() => []),
+    db.from('categories').select('id, name'),
+    loadOnOrder(db),
+  ])
+  const s90 = new Map(sales.rows.map((r) => [r[0], r[1]]))
+  const s365 = new Map(sales.rows.map((r) => [r[0], r[2]]))
+  const big90 = new Map(sales.rows.map((r) => [r[0], r[3]]))
+  const salesThrough = sales.salesThrough
   const counted = new Set(countedRows.map((r) => r.product_id))
   const catName = new Map(((cats ?? []) as { id: string; name: string }[]).map((c) => [String(c.id), c.name]))
   const rows: ReorderRow[] = []
