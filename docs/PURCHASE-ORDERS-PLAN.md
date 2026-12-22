@@ -92,7 +92,7 @@ sheet, and real lead times get measured instead of guessed.
 | 3 | Reorder math counts stock on order (`reorderFor` gains `onOrder`), "On order" column on the page and in the download (**done 2026-12-22**, plus a note when the shelf runs out before the order is due: `onOrderNote`) | S |
 | 4 | Receiving allocates to open orders (best-effort after apply, "Match again"), lead time measured and shown | M |
 
-Phase 4 touches the receiving apply route (an Erply stock write). The
+**Phase 4 done 2026-12-22** (`lib/po-receiving.ts`; the button is "Match received containers" on /admin/purchase-orders; a container only fills orders sent before it arrived). Phase 4 touches the receiving apply route (an Erply stock write). The
 allocation only writes the new tables, runs after the Erply step and can't
 change what gets registered; flag it in the PR anyway.
 

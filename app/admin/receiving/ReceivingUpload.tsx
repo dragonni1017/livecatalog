@@ -503,7 +503,11 @@ export default function ReceivingUpload({
         setError(`${json.warning}${json.confirmFailures?.length ? ` First: ${json.confirmFailures[0]}` : ''}`)
         setFlash(null)
       } else {
-        setFlash(`Registered ${json.piecesRegistered} pieces across ${json.applied} SKUs.${skipped} ${json.note}`)
+        // Purchase orders filled by this container (phase 4), or why not.
+        const po = json.purchaseOrders
+        const poText = po && 'error' in po ? ` ${po.error}`
+          : po?.orders?.length ? ` Credited ${po.pieces} pieces to purchase order${po.orders.length === 1 ? '' : 's'} ${po.orders.join(', ')}.` : ''
+        setFlash(`Registered ${json.piecesRegistered} pieces across ${json.applied} SKUs.${skipped}${poText} ${json.note}`)
       }
     } catch {
       setError(TRANSPORT_ERROR)

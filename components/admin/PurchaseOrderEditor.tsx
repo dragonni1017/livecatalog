@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { readApiError } from '@/lib/admin-fetch'
 import type { PoLine, PoOrder } from '@/lib/purchase-orders-db'
+import type { ReceiptView } from '@/lib/po-receiving'
 
 // One purchase order (docs/PURCHASE-ORDERS-PLAN.md phase 2): edit while a
 // draft, Mark sent (then it counts as stock on order), close lines short,
@@ -21,7 +22,7 @@ const STATUS_STYLE: Record<PoOrder['status'], string> = {
 const dollars = (cents: number | null) => (cents == null ? '' : (cents / 100).toFixed(2))
 const n = (x: number) => x.toLocaleString('en-US')
 
-export default function PurchaseOrderEditor({ order, lines }: { order: PoOrder; lines: PoLine[] }) {
+export default function PurchaseOrderEditor({ order, lines, receipts = {} }: { order: PoOrder; lines: PoLine[]; receipts?: Record<string, ReceiptView[]> }) {
   const router = useRouter()
   const draft = order.status === 'draft'
   const open = order.status === 'sent' || order.status === 'partly_received'
@@ -174,6 +175,11 @@ export default function PurchaseOrderEditor({ order, lines }: { order: PoOrder; 
                   <span className="text-gray-900">{l.name}</span>
                   <span className="ml-2 font-mono text-xs text-gray-600">{l.sku}</span>
                   {l.closed_short_at && <span className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-700">closed short</span>}
+                  {(receipts[l.id] ?? []).map((r) => (
+                    <span key={`${r.shipment_id}-${r.received_at}`} className="mt-0.5 block text-xs text-green-800">
+                      Received {n(r.pieces)} from {r.container} on {new Date(r.received_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </span>
+                  ))}
                 </td>
                 <td className={`${td} whitespace-nowrap text-right`}>
                   {draft ? (

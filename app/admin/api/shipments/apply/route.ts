@@ -315,6 +315,21 @@ export async function POST(request: NextRequest) {
       performed_by: actor,
     })
 
+    // Purchase orders (docs/PURCHASE-ORDERS-PLAN.md phase 4): credit what
+    // arrived to open orders. Writes only the purchase-order tables, after
+    // everything above is recorded; a failure is logged and never changes
+    // this response's outcome. "Match received containers" on
+    // /admin/purchase-orders re-runs it (idempotent).
+    let purchaseOrders: { receipts: number; pieces: number; orders: string[] } | { error: string } | undefined
+    try {
+      const { matchShipments } = await import('@/lib/po-receiving')
+      const m = await matchShipments(db, [shipmentId])
+      purchaseOrders = { receipts: m.receipts, pieces: m.pieces, orders: m.orders }
+    } catch (err) {
+      console.error('[admin/shipments/apply] purchase order matching failed (non-fatal):', err)
+      purchaseOrders = { error: 'Could not match to purchase orders; use "Match received containers" on Purchase orders.' }
+    }
+
     const { data: freshLines } = await db
       .from('shipment_lines')
       .select('*')
@@ -334,6 +349,7 @@ export async function POST(request: NextRequest) {
       // why the catalog still shows the old number.
       note: 'Stock was registered in Erply. The catalog\'s own stock figures update on the next Erply stock sync.',
       confirmed,
+      purchaseOrders,
       // Present only when something went wrong, so the screen can shout about
       // it. The stock landed regardless -- what is at risk is the record that
       // says so, which is what stops a second apply.

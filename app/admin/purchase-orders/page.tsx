@@ -2,6 +2,9 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getAdminClient } from '@/lib/supabase'
 import { listOrders, STATUS_LABEL, type PoSummary } from '@/lib/purchase-orders-db'
+import { measuredLeadTime } from '@/lib/po-receiving'
+import { LEAD_DAYS } from '@/lib/reorder'
+import MatchContainersButton from '@/components/admin/MatchContainersButton'
 
 export const metadata: Metadata = { title: 'Purchase orders' }
 
@@ -14,8 +17,10 @@ const day = (d: string) => new Date(d.length === 10 ? `${d}T00:00:00Z` : d).toLo
 // and done ones. Start one from the reorder report. In the app only.
 export default async function PurchaseOrdersPage() {
   let orders: PoSummary[] | null = null
+  let lead: { medianDays: number | null; lines: number } = { medianDays: null, lines: 0 }
   try {
-    orders = await listOrders(getAdminClient())
+    const db = getAdminClient()
+    ;[orders, lead] = await Promise.all([listOrders(db), measuredLeadTime(db)])
   } catch (err) {
     console.error('[admin/purchase-orders]', err instanceof Error ? err.message : err)
   }
@@ -35,8 +40,17 @@ export default async function PurchaseOrdersPage() {
         <h1 className="mt-1 text-2xl font-bold text-gray-900">Purchase orders</h1>
         <p className="mt-1 max-w-3xl text-sm text-gray-600">
           Orders to the supplier. Start one on the <Link href="/admin/reorder" className="underline">Reorder</Link> report (tick products, Create draft
-          order). Once marked sent, what&apos;s still to come counts as stock on order. Kept in this app only: QuickBooks and Erply are not changed.
+          order). Once marked sent, what&apos;s still to come counts as stock on order. Receiving a container credits it to open orders, oldest
+          first. Kept in this app only: QuickBooks and Erply are not changed.
         </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <MatchContainersButton />
+          <span className="text-sm text-gray-700">
+            Lead time: {lead.medianDays != null
+              ? <><span className="font-semibold">{lead.medianDays} days</span> measured (median of {n(lead.lines)} product{lead.lines === 1 ? '' : 's'}, sent to first received)</>
+              : 'not measured yet'}{' '}· the reorder report uses {LEAD_DAYS} days
+          </span>
+        </div>
         {!orders ? (
           <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Couldn&apos;t load orders. Please reload.</p>
         ) : groups.map((g) => (
