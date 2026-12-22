@@ -67,6 +67,13 @@ describe('allocateReceipt', () => {
     expect(allocateReceipt([{ shipmentLineId: 's1', sku: 'ABC', pieces: 100 }], [line({ status: 'draft' }), line({ lineId: 'x', closedShort: true })])).toEqual([])
     expect(allocateReceipt([{ shipmentLineId: 's1', sku: 'OTHER', pieces: 100 }], [older])).toEqual([])
   })
+  it('a container never fills an order sent after it arrived', () => {
+    const sentLater = line({ lineId: 'later', sentAt: '2026-11-15T00:00:00Z', pieces: 500 })
+    const r = [{ shipmentLineId: 's1', sku: 'ABC', pieces: 400 }]
+    expect(allocateReceipt(r, [sentLater], new Set(), '2026-11-01T00:00:00Z')).toEqual([])
+    expect(allocateReceipt(r, [sentLater, older], new Set(), '2026-11-01T00:00:00Z')).toEqual([{ lineId: 'old', shipmentLineId: 's1', pieces: 400 }])
+    expect(allocateReceipt(r, [sentLater], new Set(), '2026-11-20T00:00:00Z')).toEqual([{ lineId: 'later', shipmentLineId: 's1', pieces: 400 }])
+  })
   it('two lines of one shipment share a line in turn', () => {
     expect(allocateReceipt([{ shipmentLineId: 's1', sku: 'ABC', pieces: 400 }, { shipmentLineId: 's2', sku: 'ABC', pieces: 400 }], [older])).toEqual([
       { lineId: 'old', shipmentLineId: 's1', pieces: 400 },

@@ -109,7 +109,7 @@ export async function loadOrder(db: Db, id: string): Promise<{ order: PoOrder; l
   }
 }
 
-/** Last price typed on an earlier (not cancelled) order, per product. */
+/** Last price typed on an earlier order (cancelled ones too: still the latest quote), per product. */
 async function lastPrices(db: Db, productIds: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>()
   for (let i = 0; i < productIds.length; i += 200) {

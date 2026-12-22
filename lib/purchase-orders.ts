@@ -84,12 +84,13 @@ export interface Allocation {
  * oldest sent order first, never past what a line still expects. Pieces left
  * over are stock nobody ordered through the app (fine: no allocation).
  * `alreadyMatched` = shipment line ids with receipts: matching the same
- * shipment again allocates nothing new.
+ * shipment again allocates nothing new. `receivedAt` = when the container
+ * arrived: an order sent after that can't have been filled by it.
  */
-export function allocateReceipt(received: ReceivedLine[], open: OpenLine[], alreadyMatched: ReadonlySet<string> = new Set()): Allocation[] {
+export function allocateReceipt(received: ReceivedLine[], open: OpenLine[], alreadyMatched: ReadonlySet<string> = new Set(), receivedAt: string | null = null): Allocation[] {
   const queue = new Map<string, { line: OpenLine; left: number }[]>()
   const sorted = open
-    .filter((l) => OPEN_STATUSES.includes(l.status) && remainingPieces(l) > 0)
+    .filter((l) => OPEN_STATUSES.includes(l.status) && remainingPieces(l) > 0 && !(receivedAt && l.sentAt && Date.parse(l.sentAt) > Date.parse(receivedAt)))
     .sort((a, b) => (a.sentAt ?? '').localeCompare(b.sentAt ?? '') || a.lineId.localeCompare(b.lineId))
   for (const l of sorted) {
     const k = l.sku.trim().toUpperCase()

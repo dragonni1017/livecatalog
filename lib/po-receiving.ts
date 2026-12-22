@@ -49,16 +49,25 @@ export async function matchShipments(db: Db, shipmentIds: string[]): Promise<Mat
   const touchedOrders = new Set<string>()
   const touchedLines = new Set<string>()
   // Oldest container first, so lines fill in arrival order.
-  const { data: ships, error } = await db.from('shipments').select('id, applied_at').in('id', shipmentIds).eq('status', 'applied').order('applied_at')
-  if (error) throw new Error(error.message)
-  for (const s of ships ?? []) {
+  const ships: { id: string; applied_at: string | null }[] = []
+  for (let i = 0; i < shipmentIds.length; i += 100) {
+    const { data, error } = await db.from('shipments').select('id, applied_at').in('id', shipmentIds.slice(i, i + 100)).eq('status', 'applied')
+    if (error) throw new Error(error.message)
+    ships.push(...(data ?? []))
+  }
+  ships.sort((a, b) => (a.applied_at ?? '').localeCompare(b.applied_at ?? ''))
+  for (const s of ships) {
     const { data: sl, error: le } = await db.from('shipment_lines').select('id, sku, qty_received').eq('shipment_id', s.id).not('applied_at', 'is', null).gt('qty_received', 0)
     if (le) throw new Error(le.message)
-    const { data: done } = await db.from('purchase_order_receipts').select('shipment_line_id').eq('shipment_id', s.id)
+    // Must succeed: without it, pieces already credited could be credited
+    // again to a different (newer) order line.
+    const { data: done, error: de } = await db.from('purchase_order_receipts').select('shipment_line_id').eq('shipment_id', s.id)
+    if (de) throw new Error(de.message)
     const allocations = allocateReceipt(
       (sl ?? []).map((l) => ({ shipmentLineId: l.id, sku: l.sku, pieces: l.qty_received })),
       lines,
       new Set((done ?? []).map((d) => d.shipment_line_id)),
+      s.applied_at,
     )
     out.shipments++
     if (allocations.length === 0) continue
