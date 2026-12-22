@@ -41,6 +41,17 @@ login-to-QuickBooks-customer matching already used by Buy again.
 - Amounts are QuickBooks' own; the page says "as of <last pull>".
 - No online payment (out of scope): payment instructions are text.
 
+## ⚠️ Switched off (2026-12-22)
+
+The first daily open-invoice pull: **2,393 "unpaid" invoices, $4.4M across
+1,310 customers, back to 2018; 2,202 with nothing applied; 2,267 overdue;
+one customer at $700K.** QuickBooks evidently records payments without
+applying them to invoices (sales receipts / deposits / COD), so its open
+balances aren't what customers owe. `INVOICES_ENABLED = false`
+(`lib/customer-invoices.ts`): no invoice pages for customers (a "call the
+office" note), no rep balance, no links. The pulls keep running. Turn on
+only once the office confirms (or cleans up) QuickBooks' open invoices.
+
 ## Decisions (owner, 2026-12-17)
 
 1. **Show the amount owed**: total owed, overdue, and "still owed" per invoice.

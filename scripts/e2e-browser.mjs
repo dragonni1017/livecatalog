@@ -125,6 +125,13 @@ async function signIn(label, appMeta = {}) {
 }
 
 const settle = (page, ms = 2000) => page.waitForTimeout(ms)
+// Invoice pages are switched off (INVOICES_ENABLED) until the office confirms
+// QuickBooks' open balances: any signed-in visitor then gets this note.
+const INVOICES_PAUSED_TEXT = 'For your invoices and balance, call the office'
+async function invoicesPaused(page) {
+  await page.goto(HOST + '/account/invoices', { waitUntil: 'load' }); await settle(page, 1000)
+  return (await page.locator('main').innerText()).includes(INVOICES_PAUSED_TEXT)
+}
 const headerLink = (page, name) => page.locator('header').getByRole('link', { name, exact: true })
 const desktop = { viewport: { width: 1280, height: 900 } }
 const mobile = { ...devices['iPhone 13'], defaultBrowserType: undefined }
@@ -621,9 +628,11 @@ try {
     const old = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10)
     const bal = await admin.from('qb_invoices').insert({ txn_id: `E2E-TXN-BAL-${stamp}`, customer_list_id: listId, customer_name: company, txn_date: old(400), subtotal_cents: 2500, pulled_at: now, ref_number: 'B-77', due_date: old(370), balance_cents: 2500, is_paid: false, terms: null, po_number: null })
     check('balance test invoice seeded', !bal.error, bal.error?.message)
+    const paused = await invoicesPaused(page)
     await page.goto(HOST + `/rep/customers/${encodeURIComponent(listId)}`, { waitUntil: 'load' }); await settle(page)
-    const balText = await page.getByRole('region', { name: /Balance/ }).or(page.locator('section[aria-labelledby="balance-h"]')).innerText().catch(() => '')
-    check('rep customer page: what they owe and overdue', /Owes\s*\$25\.00/.test(balText) && balText.includes('overdue') && balText.includes('B-77') && /\d+ days late/.test(balText), JSON.stringify(balText.slice(0, 200)))
+    const balText = await page.locator('section[aria-labelledby="balance-h"]').innerText().catch(() => '')
+    if (paused) check('rep customer page: no balance while invoices are switched off', balText === '', JSON.stringify(balText.slice(0, 120)))
+    else check('rep customer page: what they owe and overdue', /Owes\s*\$25\.00/.test(balText) && balText.includes('overdue') && balText.includes('B-77') && /\d+ days late/.test(balText), JSON.stringify(balText.slice(0, 200)))
     await page.getByRole('button', { name: `Log a call to ${company}` }).click()
     await page.getByLabel('How did it go?').selectOption('will_order')
     await page.getByLabel('Note (optional)').fill('e2e: call back Friday')
@@ -834,6 +843,15 @@ try {
     const page = await ctx.newPage()
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
+    if (await invoicesPaused(page)) {
+      // Switched off: a matched customer with real open invoices still sees no data.
+      const off = await page.locator('main').innerText()
+      check('invoices switched off: a "call the office" note, no totals or invoice numbers', off.includes(INVOICES_PAUSED_TEXT) && !off.includes('Total owed') && !off.includes('9001'), off.slice(0, 200))
+      const detailOff = await page.goto(`${HOST}/account/invoices/E2E-TXN-9001-${stamp}`, { waitUntil: 'load' })
+      check('invoices switched off: an invoice by URL shows no data', !(await page.locator('body').innerText()).includes('PO-77'), `status ${detailOff.status()}`)
+      console.log('  SKIP  the rest of Customer invoices: switched off (INVOICES_ENABLED)')
+      await ctx.close()
+    } else {
     await page.goto(HOST + '/account/invoices', { waitUntil: 'load' }); await settle(page)
     const text = await page.locator('main').innerText()
     check('totals: $100.00 owed, $40.00 overdue (1), 2 open', /\$100\.00\s*\nTotal owed/.test(text) && /\$40\.00\s*\nOverdue \(1\)/.test(text) && /2\s*\nOpen invoices/.test(text), text.slice(0, 300))
@@ -860,6 +878,7 @@ try {
     const stext = await sp.locator('main').innerText()
     check("unmatched login: \"couldn't match\" message, no totals", stext.includes("couldn't match your login") && !stext.includes('Total owed'), stext.slice(0, 200))
     await sctx.close()
+    }
   }
 
   section('Case break')

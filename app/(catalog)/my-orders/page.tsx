@@ -12,6 +12,7 @@ import BuyAgain from '@/components/catalog/BuyAgain'
 import { loadBuyAgain, type BuyAgainItem } from '@/lib/buy-again'
 import { getDisplaySettings } from '@/lib/display-settings'
 import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
+import { INVOICES_ENABLED } from '@/lib/customer-invoices'
 
 
 function statusBadge(status: OrderStatus) {
@@ -128,7 +129,7 @@ export default async function MyOrdersPage() {
 
       {/* Heading */}
       <h1 className="mb-1 text-2xl font-bold text-gray-900">Your Orders</h1>
-      {isLoggedIn && (
+      {isLoggedIn && INVOICES_ENABLED && (
         <p className="mb-3 text-sm">
           <Link href="/account/invoices" className="font-medium text-red-700 underline hover:text-red-800">Invoices and what you owe →</Link>
         </p>

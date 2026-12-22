@@ -15,6 +15,7 @@ import ResaleCertificateCard, { type CustomerCertificate } from './ResaleCertifi
 import AddressBookCard from './AddressBookCard'
 import { ADDRESS_FIELDS, type CustomerAddress } from '@/lib/customer-addresses'
 import { guidesAvailable } from '@/lib/order-guide-db'
+import { INVOICES_ENABLED } from '@/lib/customer-invoices'
 import { savedOrdersAvailable } from '@/lib/saved-orders-db'
 
 function statusBadge(status: OrderStatus) {
@@ -147,8 +148,8 @@ export default async function AccountPage() {
         </Link>
       )}
 
-      {/* QuickBooks invoices and balance (docs/CUSTOMER-INVOICES-PLAN.md). */}
-      <Link
+      {/* QuickBooks invoices and balance (docs/CUSTOMER-INVOICES-PLAN.md); off while INVOICES_ENABLED is. */}
+      {INVOICES_ENABLED && <Link
         href="/account/invoices"
         className="mb-6 flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:border-red-300"
       >
@@ -157,7 +158,7 @@ export default async function AccountPage() {
           <span className="block text-sm text-gray-600">What you owe, open and paid invoices, and a printable statement.</span>
         </span>
         <span aria-hidden="true" className="text-gray-500">→</span>
-      </Link>
+      </Link>}
 
       {/* Profile card */}
       <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">

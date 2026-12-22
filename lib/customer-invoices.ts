@@ -16,12 +16,25 @@ type Db = { from: (t: string) => any }
 
 export const OFFICE_PHONE = '626-552-4120'
 
+/**
+ * OFF (2026-12-22): the first daily open-invoice pull found 2,393 "unpaid"
+ * invoices, $4.4M across 1,310 customers, back to 2018, 2,202 with nothing
+ * applied: payments in QuickBooks evidently aren't applied to invoices (paid
+ * by sales receipt / deposit / COD), so QuickBooks' open balances aren't what
+ * customers really owe. Customers would see huge false overdue balances.
+ * Off = no invoice pages for customers (a "call the office" note), no
+ * balance on rep customer pages, no links to them. Turn on only once the
+ * office confirms QuickBooks' open invoices are right.
+ */
+export const INVOICES_ENABLED = false
+
 export type InvoiceAccess =
   | { ok: true; listId: string; customerName: string | null }
-  | { ok: false; reason: 'signin' | 'unconfirmed' | 'unmatched' }
+  | { ok: false; reason: 'signin' | 'unconfirmed' | 'unmatched' | 'paused' }
 
 /** Who may see which QuickBooks customer's invoices. */
-export async function invoiceAccess(db: Db, user: User | null): Promise<InvoiceAccess> {
+export async function invoiceAccess(db: Db, user: User | null, enabled = INVOICES_ENABLED): Promise<InvoiceAccess> {
+  if (!enabled) return { ok: false, reason: 'paused' }
   if (!user?.email) return { ok: false, reason: 'signin' }
   if (!user.email_confirmed_at) return { ok: false, reason: 'unconfirmed' }
   const listId = await qbCustomerForEmail(db, user.email)
