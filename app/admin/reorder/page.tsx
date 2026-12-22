@@ -43,7 +43,7 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
         <p className="mt-1 max-w-3xl text-sm text-gray-600">
           From QuickBooks invoice sales and Erply stock. <strong>Reorder now</strong> when stock lasts {LEAD_DAYS + SAFETY_DAYS} days or less
           ({LEAD_DAYS} days to get it on the shelf + {SAFETY_DAYS} days safety); the order covers {LEAD_DAYS + COVER_DAYS} days of sales minus
-          stock, rounded up to whole cases. <strong>Watch</strong>: lasts up to {WATCH_EXTRA_DAYS} days longer. <strong>Count first</strong>:
+          stock, rounded up to whole cases. <strong>Watch</strong>: lasts up to {WATCH_EXTRA_DAYS} days longer. Days left and the order count stock already <Link href="/admin/purchase-orders" className="underline">on order</Link> (sent orders, not drafts). <strong>Count first</strong>:
           stock not known yet (never counted, 1000, 999 or 0 in Erply); <Link href="/admin/count" className="underline">count it</Link> to get a
           suggestion. In-store register sales aren&apos;t included yet.
         </p>
@@ -111,6 +111,7 @@ function Section({ title, rows, suggest = false, pick = false, empty }: { title:
               <th scope="col" className={th}>Category</th>
               {suggest && <th scope="col" className={`${th} text-right`}>Order</th>}
               <th scope="col" className={`${th} text-right`}>Stock</th>
+              <th scope="col" className={`${th} text-right`}>On order</th>
               {!count && <th scope="col" className={`${th} text-right`}>Days left</th>}
               <th scope="col" className={`${th} text-right`}>Sold, 90 days</th>
               <th scope="col" className={`${th} text-right`}>Per day</th>
@@ -140,6 +141,7 @@ function Section({ title, rows, suggest = false, pick = false, empty }: { title:
                   </td>
                 )}
                 <td className={`${td} text-right`}>{r.stock == null ? '—' : n(r.stock)}</td>
+                <td className={`${td} whitespace-nowrap text-right`}>{r.onOrder > 0 ? <>{onOrderText(r)}{r.onOrderDue && <span className="block text-xs text-gray-600">due {day(r.onOrderDue)}</span>}</> : '—'}</td>
                 {!count && <td className={`${td} text-right`}>{r.daysLeft == null ? '—' : n(Math.round(r.daysLeft))}</td>}
                 <td className={`${td} text-right`}>{n(r.sold90)}</td>
                 <td className={`${td} text-right`}>{rate(r.ratePerDay)}</td>
@@ -147,7 +149,7 @@ function Section({ title, rows, suggest = false, pick = false, empty }: { title:
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={9} className="px-3 py-6 text-center text-sm text-gray-600">{empty}</td></tr>
+              <tr><td colSpan={10} className="px-3 py-6 text-center text-sm text-gray-600">{empty}</td></tr>
             )}
           </tbody>
         </table>
@@ -160,6 +162,10 @@ function Section({ title, rows, suggest = false, pick = false, empty }: { title:
  *  worked out for "watch" rows too. */
 function pickQty(r: ReorderRow): number {
   if (r.status === 'reorder') return r.suggestCases ?? r.suggestPieces ?? 0
-  const o = orderFor(r.ratePerDay, r.stock, r.casePieces)
+  const o = orderFor(r.ratePerDay, Math.max(0, r.stock ?? 0) + r.onOrder, r.casePieces)
   return o.suggestCases ?? o.suggestPieces
+}
+
+function onOrderText(r: ReorderRow): string {
+  return r.casePieces ? `${n(Math.round((r.onOrder / r.casePieces) * 10) / 10)} cs` : `${n(r.onOrder)} pcs`
 }

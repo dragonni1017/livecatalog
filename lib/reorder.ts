@@ -9,8 +9,10 @@
 //     August test, 999 from an older one, or 0): no suggestion. On 2026-12-22
 //     95% of active products sat on one of these (1000: 1,806, 0: 866, 999: 819).
 //   - "no_sales": nothing sold in 12 months (the slow-movers report's job)
-// Suggested order = enough for LEAD + COVER days of sales, minus stock,
-// rounded UP to whole cases.
+// Suggested order = enough for LEAD + COVER days of sales, minus stock and
+// minus what's already on order (sent purchase orders, phase 3 of
+// docs/PURCHASE-ORDERS-PLAN.md), rounded UP to whole cases. Days left count
+// stock on order too, so an ordered product stops showing as "reorder".
 
 export const LEAD_DAYS = 60
 export const COVER_DAYS = 90
@@ -31,13 +33,15 @@ export interface ReorderInput {
   sold365: number
   /** Pieces per case; null when unknown (suggestion is then in pieces). */
   casePieces: number | null
+  /** Pieces still to come on sent purchase orders (lib/purchase-orders.ts). */
+  onOrder?: number
 }
 
 export interface ReorderResult {
   status: ReorderStatus
   /** Pieces per day. */
   ratePerDay: number
-  /** Days the stock lasts at that rate; null when it doesn't sell. */
+  /** Days stock plus stock on order last at that rate; null when it doesn't sell. */
   daysLeft: number | null
   /** Suggested order, only for "reorder": whole cases (when the case size is known) and pieces. */
   suggestCases: number | null
@@ -59,14 +63,15 @@ export function reorderFor(input: ReorderInput): ReorderResult {
   const none = { suggestCases: null, suggestPieces: null }
   if (!input.counted && PLACEHOLDER_STOCK.has(input.stock ?? 0)) return { status: 'count_first', ratePerDay: rate, daysLeft: null, ...none }
   if (rate <= 0) return { status: 'no_sales', ratePerDay: 0, daysLeft: null, ...none }
-  const daysLeft = stock / rate
+  const daysLeft = (stock + Math.max(0, input.onOrder ?? 0)) / rate
   if (daysLeft > LEAD_DAYS + SAFETY_DAYS + WATCH_EXTRA_DAYS) return { status: 'ok', ratePerDay: rate, daysLeft, ...none }
   if (daysLeft > LEAD_DAYS + SAFETY_DAYS) return { status: 'watch', ratePerDay: rate, daysLeft, ...none }
-  return { status: 'reorder', ratePerDay: rate, daysLeft, ...orderFor(rate, stock, input.casePieces) }
+  return { status: 'reorder', ratePerDay: rate, daysLeft, ...orderFor(rate, stock + Math.max(0, input.onOrder ?? 0), input.casePieces) }
 }
 
 /**
- * How much to order now: LEAD + COVER days of sales minus stock, rounded up
+ * How much to order now: LEAD + COVER days of sales minus stock (pass stock
+ * plus stock on order), rounded up
  * to whole cases (in pieces without a case size). Also used to prefill a
  * draft order for a "watch" product.
  */

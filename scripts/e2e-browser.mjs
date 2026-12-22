@@ -692,7 +692,9 @@ try {
         const poRef = (await ap.getByRole('heading', { level: 1 }).innerText().catch(() => '')).trim()
         check('draft order created from the reorder report', /^PO-\d{4}-\d{3,}$/.test(poRef) && await ap.getByText('Draft', { exact: true }).count() > 0, poRef)
         check('draft has the ticked product', await ap.locator('tbody tr').count() === 1)
+        const poSku = (await ap.locator('tbody tr td span.font-mono').first().innerText().catch(() => '')).trim()
         await ap.getByLabel('Supplier').fill('E2E supplier')
+        await ap.getByLabel('Expected on the shelf').fill('2099-03-01')
         await ap.getByLabel(/^Price per case of /).first().fill('12.34')
         await ap.getByRole('button', { name: 'Save', exact: true }).click()
         await ap.getByText('Saved.').waitFor({ timeout: 15000 }).catch(() => {})
@@ -704,6 +706,14 @@ try {
         await ap.getByRole('button', { name: 'Mark sent' }).click()
         await ap.getByText('Sent', { exact: true }).waitFor({ timeout: 15000 }).catch(() => {})
         check('Mark sent: status Sent, price kept, lines locked', await ap.getByText('Sent', { exact: true }).count() > 0 && await ap.getByText('12.34').count() === 1 && await ap.getByLabel(/^Price per case of /).count() === 0)
+        // Now on order: the reorder report counts it (shown with its due
+        // date), or the product had enough with it to leave the list.
+        const poUrl = ap.url()
+        await ap.goto(HOST + '/admin/reorder', { waitUntil: 'load' }); await settle(ap)
+        const skuRows = ap.locator('tbody tr', { has: ap.locator('span.font-mono', { hasText: new RegExp(`^${poSku.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) })
+        const skuText = (await skuRows.count()) ? await skuRows.first().innerText() : ''
+        check('reorder report counts the sent order (due date shown, or off the list)', poSku !== '' && (skuText === '' || skuText.includes('due Mar 1, 2099')), `${poSku}: ${JSON.stringify(skuText.slice(0, 200))}`)
+        await ap.goto(poUrl, { waitUntil: 'load' }); await settle(ap)
         ap.once('dialog', (d) => d.accept())
         await ap.getByRole('button', { name: 'Cancel order' }).click()
         await ap.getByText('Cancelled', { exact: true }).waitFor({ timeout: 15000 }).catch(() => {})
