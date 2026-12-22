@@ -81,6 +81,10 @@ export const BACKUP_TABLES: BackupTable[] = [
   // Stock counts (0121): the record of real counts, what was sent to Erply.
   { table: 'stock_counts', key: ['id'] },
   { table: 'stock_count_lines', key: ['id'] },
+  // Purchase orders (0124): typed in by a person, exist nowhere else.
+  { table: 'purchase_orders', key: ['id'] },
+  { table: 'purchase_order_lines', key: ['id'] },
+  { table: 'purchase_order_receipts', key: ['id'] },
   // History: the last 30 days is enough to see what a bad change did
   { table: 'audit_log', key: ['id'], days: 30 },
 ]
