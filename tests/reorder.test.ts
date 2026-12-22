@@ -64,3 +64,19 @@ describe('compareReorder', () => {
     expect([...rows].sort(compareReorder).map((r) => `${r.status}:${r.daysLeft ?? '-'}`)).toEqual(['reorder:10', 'reorder:60', 'watch:90', 'count_first:-', 'ok:200'])
   })
 })
+
+describe('stock on order (sent purchase orders)', () => {
+  const base = { counted: true, sold90: 900, sold365: 3000, casePieces: 120 } // 10 pieces a day
+  it('counts toward days left: an ordered product stops showing as reorder', () => {
+    expect(reorderFor({ ...base, stock: 500 }).status).toBe('reorder')
+    expect(reorderFor({ ...base, stock: 500, onOrder: 600 })).toMatchObject({ status: 'ok', daysLeft: 110 })
+    expect(reorderFor({ ...base, stock: 500, onOrder: 300 })).toMatchObject({ status: 'watch', daysLeft: 80 })
+  })
+  it('comes off the suggestion', () => {
+    // 1500 - (200 + 300) = 1000 -> 9 cases
+    expect(reorderFor({ ...base, stock: 200, onOrder: 300 })).toMatchObject({ status: 'reorder', daysLeft: 50, suggestCases: 9, suggestPieces: 1080 })
+  })
+  it('count first stays count first (stock unknown)', () => {
+    expect(reorderFor({ ...base, counted: false, stock: 1000, onOrder: 5000 }).status).toBe('count_first')
+  })
+})

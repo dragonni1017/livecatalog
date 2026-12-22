@@ -89,7 +89,7 @@ sheet, and real lead times get measured instead of guessed.
 |---|---|---|
 | 1 | Migration 0124 + `lib/purchase-orders.ts` (pure: on-order sums, status, FIFO receiving allocation, lead time) + tests (**built 2026-12-22**) | S |
 | 2 | Orders pages (list, detail, edit, mark sent, cancel, close short) + order sheet .xlsx + "Create draft order" from the reorder report (**done 2026-12-22**: `lib/purchase-orders-db.ts`, `components/admin/PurchaseOrderEditor.tsx`; the "On order" column moves to phase 3) | M |
-| 3 | Reorder math counts stock on order (`reorderFor` gains `onOrder`), "On order" column on the page and in the download | S |
+| 3 | Reorder math counts stock on order (`reorderFor` gains `onOrder`), "On order" column on the page and in the download (**done 2026-12-22**, plus a note when the shelf runs out before the order is due: `onOrderNote`) | S |
 | 4 | Receiving allocates to open orders (best-effort after apply, "Match again"), lead time measured and shown | M |
 
 Phase 4 touches the receiving apply route (an Erply stock write). The
