@@ -98,6 +98,7 @@ async function sweepLeftovers() {
   const stale = (data?.users ?? []).filter((u) => u.email?.startsWith(PREFIX) && u.email.endsWith('@example.com'))
   for (const u of stale) await cleanupUser(u.id, u.email)
   await cleanupQuickBooksRows()
+  await admin.from('shipments').delete().like('file_hash', 'e2e-po-%') // fake containers from an interrupted run
   return stale.length
 }
 
@@ -711,6 +712,63 @@ try {
         await ap.goto(HOST + '/admin/purchase-orders', { waitUntil: 'load' }); await settle(ap)
         check('/admin/purchase-orders lists it under Done', await ap.locator('section', { has: ap.getByRole('heading', { name: /^Done/ }) }).getByText(poRef).count() === 1)
         await scan(ap, '/admin/purchase-orders')
+
+        // Containers fill orders (phase 4). A test order for a product on no
+        // real open order, then two fake containers inserted as already
+        // received (no Erply call; inserted applied, so the arrived_at
+        // trigger, which fires on UPDATE, never runs). Deleted at the end.
+        const { data: openPo } = await admin.from('purchase_orders').select('id').in('status', ['sent', 'partly_received'])
+        const { data: busyLines } = (openPo ?? []).length ? await admin.from('purchase_order_lines').select('product_id').in('po_id', openPo.map((o) => o.id)) : { data: [] }
+        const busy = new Set((busyLines ?? []).map((l) => l.product_id))
+        const { data: cands } = await admin.from('products').select('id, sku, case_pieces').eq('is_active', true).gt('case_pieces', 1).order('id').limit(50)
+        const prod = (cands ?? []).find((p) => !busy.has(p.id))
+        if (prod) {
+          const cp = prod.case_pieces
+          const made = await ap.request.post(HOST + '/admin/api/purchase-orders', { data: { items: [{ productId: prod.id, cases: 2 }] } })
+          const { id: poId, ref: ref2 } = made.ok() ? await made.json() : {}
+          const sent = poId ? await ap.request.post(`${HOST}/admin/api/purchase-orders/${poId}`, { data: { action: 'send' } }) : null
+          check('container test: order for 2 cases created and sent', !!sent?.ok(), `${made.status()} ${sent?.status()}`)
+          const fakeContainer = async (tag, pieces) => {
+            const now = new Date().toISOString()
+            const { data: s, error } = await admin.from('shipments').insert({
+              file_name: `E2E purchase order test ${tag}`, file_hash: `e2e-po-${stamp}-${tag}`, container_ref: `E2E-CONT-${tag}`,
+              line_count: 1, status: 'applied', staged_by: 'e2e', applied_by: 'e2e', applied_at: now,
+            }).select('id').single()
+            if (error) throw error
+            const { error: le } = await admin.from('shipment_lines').insert({ shipment_id: s.id, sku: prod.sku, qty_shipped: pieces, qty_received: pieces, match_status: 'matched', applied_at: now })
+            if (le) throw le
+          }
+          const match = async () => {
+            await ap.goto(HOST + '/admin/purchase-orders', { waitUntil: 'load' }); await settle(ap)
+            await ap.getByRole('button', { name: 'Match received containers' }).click()
+            const st = ap.getByRole('status').filter({ hasText: /Credited|Nothing new|Could not/ })
+            await st.waitFor({ timeout: 30000 }).catch(() => {})
+            return (await st.innerText().catch(() => '')).trim()
+          }
+          if (poId) {
+            // Container A: one case of the two.
+            await fakeContainer('A', cp)
+            let msg = await match()
+            check('container A credits one case to the order', msg === `Credited ${cp.toLocaleString('en-US')} pieces to ${ref2}.`, msg)
+            msg = await match()
+            check('matching again adds nothing', msg.startsWith('Nothing new'), msg)
+            await ap.goto(`${HOST}/admin/purchase-orders/${poId}`, { waitUntil: 'load' }); await settle(ap)
+            check('order is Partly received, line shows container A', await ap.locator('span.rounded-full', { hasText: /^Partly received$/ }).count() === 1 && await ap.getByText(new RegExp(`Received ${cp.toLocaleString('en-US')} from E2E-CONT-A on `)).count() === 1)
+            await scan(ap, '/admin/purchase-orders/[id]: partly received')
+            // Container B: more than the rest; only the rest is credited.
+            await fakeContainer('B', cp + 5)
+            msg = await match()
+            check('container B credits only what was left (not the 5 extra)', msg === `Credited ${cp.toLocaleString('en-US')} pieces to ${ref2}.`, msg)
+            check('lead time is measured once containers arrive', await ap.getByText(/days measured/).count() === 1)
+            await ap.goto(`${HOST}/admin/purchase-orders/${poId}`, { waitUntil: 'load' }); await settle(ap)
+            const { data: line } = await admin.from('purchase_order_lines').select('pieces, received_pieces').eq('po_id', poId).single()
+            check('order is Received, both containers listed, 2 cases in', await ap.locator('span.rounded-full', { hasText: /^Received$/ }).count() === 1 && await ap.getByText(/from E2E-CONT-[AB] on /).count() === 2 && line?.received_pieces === 2 * cp && line?.pieces === 2 * cp, JSON.stringify(line))
+            check('a received order can no longer be cancelled', await ap.getByRole('button', { name: 'Cancel order' }).count() === 0)
+          }
+          await admin.from('shipments').delete().like('file_hash', `e2e-po-${stamp}-%`) // lines and receipts cascade
+        } else {
+          console.log('  SKIP  container test: no product free of real open orders')
+        }
       } else {
         console.log('  SKIP  purchase order flow: nothing to tick on /admin/reorder')
       }
