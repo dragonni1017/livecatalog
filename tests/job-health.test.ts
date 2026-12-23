@@ -98,3 +98,22 @@ describe('jobHealth: backup completeness, clean-up, QuickBooks pulls', () => {
     expect(pullHealth(p({ completed_at: null, status: 'idle' }), 168, 'weekly', NOW).level).toBe('unknown')
   })
 })
+
+describe('jobHealth: register sales watch (reorder plan, phase 3 signal)', () => {
+  const run = (documents: number, o: Partial<NonNullable<JobHealthInputs['registerRun']>> = {}) => ({
+    started_at: hoursAgo(30), status: 'ok', message: documents ? `${documents} register sale(s), 40 pieces in 30 days (latest 2027-01-04).` : 'No register sales in 30 days.', details: { documents }, ...o,
+  })
+  it('no register sales: ok; any: a warning that says what to do', () => {
+    expect(level({ ...healthy, registerRun: run(0) }, 'register_sales').level).toBe('ok')
+    const w = level({ ...healthy, registerRun: run(3) }, 'register_sales')
+    expect(w.level).toBe('warning')
+    expect(w.message).toMatch(/^3 register sale\(s\).*time to add in-store sales/)
+  })
+  it('never ran: unknown; stale over 8 days or failed: warning; no Erply: off; not checked: no line', () => {
+    expect(level({ ...healthy, registerRun: null }, 'register_sales').level).toBe('unknown')
+    expect(level({ ...healthy, registerRun: run(0, { started_at: hoursAgo(9 * 24) }) }, 'register_sales').level).toBe('warning')
+    expect(level({ ...healthy, registerRun: run(0, { status: 'error', message: 'Check failed: Erply HTTP 500' }) }, 'register_sales').message).toBe('Check failed: Erply HTTP 500')
+    expect(level({ ...healthy, registerRun: run(0, { status: 'off', message: 'Erply is not configured.' }) }, 'register_sales').level).toBe('off')
+    expect(jobHealth(healthy, NOW).some((j) => j.key === 'register_sales')).toBe(false)
+  })
+})

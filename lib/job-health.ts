@@ -33,6 +33,8 @@ export interface JobHealthInputs {
   wooRun: { started_at: string; mode: string; status: string; message: string | null } | null
   customerRun: { started_at: string; status: string; message: string | null } | null
   readinessRun: { started_at: string; status: string; message: string | null } | null
+  /** Weekly register-sales watch (job_runs 'register_sales'); undefined = not checked. */
+  registerRun?: { started_at: string; status: string; message: string | null; details?: { documents?: number } | null } | null
   /** Nightly backup (job_runs 'backup', lib/backup-run.ts). Optional: older callers/tests omit it. */
   backupRun?: { started_at: string; status: string; message: string | null; details?: { tables?: number; skipped?: string[] } | null } | null
   /** How many tables the backup should hold (lib/backup.ts BACKUP_TABLES). */
@@ -106,6 +108,20 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
     else if (r.status !== 'ok') { level = 'warning'; message = r.message ?? 'The latest check found a problem.' }
     else { level = 'ok'; message = r.message ?? 'Checked this week.' }
     out.push({ key: 'erply_readiness', label: 'Erply readiness', href: '/admin/erply-readiness', level, message, lastRun: r?.started_at ?? null })
+  }
+
+  // Register sales watch, weekly with the readiness check (lib/register-sales-run.ts).
+  // A warning once the register sells: the reorder rate counts QuickBooks only.
+  if (i.registerRun !== undefined) {
+    const r = i.registerRun
+    let level: HealthLevel, message: string
+    if (!r) { level = 'unknown'; message = 'No check yet (Mondays, with the Erply readiness check).' }
+    else if (r.status === 'off') { level = 'off'; message = r.message ?? 'Erply is not configured.' }
+    else if ((now - Date.parse(r.started_at)) / HOUR > 8 * 24) { level = 'warning'; message = `No check for ${ago(r.started_at, now).replace(' ago', '')}; it should run weekly.` }
+    else if (r.status !== 'ok') { level = 'warning'; message = r.message ?? 'The latest check failed.' }
+    else if ((r.details?.documents ?? 0) > 0) { level = 'warning'; message = `${r.message ?? 'The register is selling.'} The reorder report doesn't count these yet: time to add in-store sales (reorder plan, phase 3).` }
+    else { level = 'ok'; message = r.message ?? 'No register sales.' }
+    out.push({ key: 'register_sales', label: 'Register sales (Erply)', href: '/admin/reorder', level, message, lastRun: r?.started_at ?? null })
   }
 
   // Nightly backup, daily 11:00 UTC (job_runs 'backup', lib/backup-run.ts).
@@ -219,11 +235,12 @@ export function pullHealth(p: PullState | null, everyHours: number, schedule: st
 export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>, now: number = Date.now()): Promise<JobHealthInputs> {
   const weekAgo = new Date(now - 7 * 24 * HOUR).toISOString()
   const pullSel = 'status, completed_at, requested_at, error_message'
-  const [sync, woo, cust, ready, qb, pull, mail, backup, cleanup, invPull, repPull, custPull, barcodeFill, openPull] = await Promise.all([
+  const [sync, woo, cust, ready, register, qb, pull, mail, backup, cleanup, invPull, repPull, custPull, barcodeFill, openPull] = await Promise.all([
     db.from('sync_runs').select('source, status, started_at').order('started_at', { ascending: false }).limit(10),
     db.from('woo_visibility_runs').select('started_at, mode, status, message').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('job_runs').select('started_at, status, message').eq('job', 'customer_sync').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('job_runs').select('started_at, status, message').eq('job', 'erply_readiness').order('started_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('job_runs').select('started_at, status, message, details').eq('job', 'register_sales').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('qb_sessions').select('opened_at').order('opened_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('qb_item_pull_state').select('status, completed_at, requested_at, error_message').eq('id', 1).maybeSingle(),
     db.from('email_log').select('status, sent_at').gte('sent_at', weekAgo).order('sent_at', { ascending: false }).limit(1000),
@@ -242,6 +259,7 @@ export async function loadJobHealthInputs(db: ReturnType<typeof getAdminClient>,
     wooRun: (woo.data as JobHealthInputs['wooRun']) ?? null,
     customerRun: (cust.data as JobHealthInputs['customerRun']) ?? null,
     readinessRun: (ready.data as JobHealthInputs['readinessRun']) ?? null,
+    registerRun: (register.data as JobHealthInputs['registerRun']) ?? null,
     backupRun: (backup.data as JobHealthInputs['backupRun']) ?? null,
     backupExpected: BACKUP_TABLES.length,
     cleanup: cleanupRow ? { at: cleanupRow.created_at, summary: cleanupRow.new_value } : null,

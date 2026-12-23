@@ -93,3 +93,16 @@ lines read each time); fine for an occasional report.
   `salesRate`). Not `products.arrived_at`: that is the LATEST arrival, so a
   restocked old product would look a day old. 69 products qualify today; 14
   got a different rate; none changed status yet (all still count first).
+
+## In-store sales measured (2026-12-23): not worth adding yet
+
+Erply had **13 confirmed sales documents in a year, none from the register**
+(10 invoices, 3 orders, latest 2026-10-16): 94 pieces in 90 days against
+2,060,289 on QuickBooks invoices (~0.005%). Phase 3 waits until the warehouse
+register rings up real sales. Some Erply invoices may also be in QuickBooks,
+so adding them blindly could count a sale twice.
+
+**Watch**: the Monday Erply readiness cron also counts register sales
+(CASHINVOICE) in the last 30 days (`lib/register-sales-run.ts`, job_runs
+`register_sales`). The dashboard's job list shows "Register sales (Erply)",
+a warning once there are any: that's the signal to build phase 3.

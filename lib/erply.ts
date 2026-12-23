@@ -1260,3 +1260,35 @@ const STUB_PRODUCTS: ErplySyncProduct[] = [
     isActive: true,
   },
 ]
+
+// ── Register sales watch ──────────────────────────────────────────────────────
+
+export interface RegisterSales { documents: number; pieces: number; lastDate: string | null }
+
+/**
+ * Confirmed register sales (CASHINVOICE) in the last `days`: how many, how
+ * many pieces, the latest date. Read-only; null in stub mode (no Erply
+ * credentials). The reorder report counts QuickBooks invoices only; once the
+ * warehouse register rings up real sales, they belong in its rate
+ * (docs/REORDER-REPORT-PLAN.md phase 3). Measured 2026-12-23: none in a year.
+ */
+export async function getRegisterSales(days = 30, maxPages = 50): Promise<RegisterSales | null> {
+  if (!isConfigured()) return null
+  const sessionKey = await getSessionKey()
+  const dateFrom = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10)
+  const out: RegisterSales = { documents: 0, pieces: 0, lastDate: null }
+  for (let page = 1; page <= maxPages; page++) {
+    const data = await erplyPost<{ date: string; rows?: { amount: number | string }[] }>({
+      request: 'getSalesDocuments', sessionKey, types: 'CASHINVOICE', confirmed: '1', dateFrom,
+      // Rows (lines) come back for a multi-document request only with this.
+      getRowsForAllInvoices: '1', recordsOnPage: '100', pageNo: String(page), orderBy: 'documentID',
+    })
+    for (const d of data.records) {
+      out.documents++
+      for (const r of d.rows ?? []) out.pieces += Math.max(0, Number(r.amount) || 0)
+      if (!out.lastDate || d.date > out.lastDate) out.lastDate = d.date
+    }
+    if (data.records.length < 100) break
+  }
+  return out
+}
