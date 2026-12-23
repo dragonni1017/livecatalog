@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { searchWords, wordOrFilter } from '@/lib/search-terms'
+import { SEARCH_FIELDS, searchWords, wordOrFilter } from '@/lib/search-terms'
 import { hiddenReason, showAllProducts } from '@/lib/admin-catalog-view'
 import { forgiveSearch, type ForgivenSearch } from '@/lib/search-forgive'
 
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
       .from('products')
       .select('id, sku, name, price_cents, image_url, is_active, manually_hidden, category:categories!products_category_id_fkey(name)')
     if (!showAll) query = query.eq('is_active', true).eq('manually_hidden', false)
-    for (const word of searchWords(text)) query = query.or(wordOrFilter(word, ['name', 'sku', 'barcode'], cats ?? [], extra))
+    for (const word of searchWords(text)) query = query.or(wordOrFilter(word, SEARCH_FIELDS, cats ?? [], extra))
     return query.limit(limit)
   }
   const first = await search(q, 6)
@@ -49,7 +49,14 @@ export async function GET(request: NextRequest) {
   if (!error && !data?.length) {
     const { loadSearchVocabulary } = await import('@/lib/search-vocab')
     const vocab = await loadSearchVocabulary()
-    const alt = await forgiveSearch(q, vocab, extra, async (text) => !!(await search(text, 1)).data?.length)
+    const count = async (text: string) => {
+      let c = db.from('products').select('id', { count: 'exact' })
+      if (!showAll) c = c.eq('is_active', true).eq('manually_hidden', false)
+      for (const word of searchWords(text)) c = c.or(wordOrFilter(word, SEARCH_FIELDS, cats ?? [], extra))
+      const { count: n } = await c.limit(1)
+      return n ?? 0
+    }
+    const alt = await forgiveSearch(q, vocab, extra, async (text) => !!(await search(text, 1)).data?.length, count)
     if (alt) {
       const r = await search(alt.q, 6)
       if (!r.error && r.data?.length) {

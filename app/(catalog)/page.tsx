@@ -17,7 +17,7 @@ import { Product } from '@/lib/types'
 import { parseCaseSize, parseSoldBy } from '@/lib/catalog-filters'
 import { resolveCategorySlug } from '@/lib/category-slugs'
 import { permanentRedirect } from 'next/navigation'
-import { appliedSynonyms, searchWords, wordOrFilter } from '@/lib/search-terms'
+import { appliedSynonyms, searchWords, wordOrFilter, SEARCH_FIELDS } from '@/lib/search-terms'
 import { forgiveSearch, type ForgivenSearch } from '@/lib/search-forgive'
 import { loadSearchSynonyms } from '@/lib/search-synonyms'
 import { loadSearchVocabulary } from '@/lib/search-vocab'
@@ -38,7 +38,6 @@ export async function generateMetadata({ searchParams }: CatalogPageProps): Prom
 
 const PER_PAGE_OPTIONS = [20, 50, 100]
 const DEFAULT_PER_PAGE = 20
-const SEARCH_FIELDS = ['name', 'description', 'sku', 'barcode'] as const
 
 interface CatalogPageProps {
   searchParams: Promise<{ q?: string; exact?: string; category?: string; dept?: string; page?: string; sort?: string; instock?: string; per?: string; minPrice?: string; maxPrice?: string; soldby?: string; case?: string }>
@@ -217,7 +216,15 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
       const { data: hit } = await check.limit(1)
       return !!hit?.length
     }
-    const alt = await forgiveSearch(q, vocab, extraSynonyms, finds)
+    // How many each option finds, so the narrowest one wins. Not a HEAD count (CLAUDE.md).
+    const counts = async (candidate: string) => {
+      let check = getAdminClient().from('products').select('id', { count: 'exact' })
+      if (!showAll) check = check.eq('is_active', true).eq('manually_hidden', false)
+      for (const word of searchWords(candidate)) check = check.or(wordOrFilter(word, SEARCH_FIELDS, categories, extraSynonyms))
+      const { count: n } = await check.limit(1)
+      return n ?? 0
+    }
+    const alt = await forgiveSearch(q, vocab, extraSynonyms, finds, counts)
     if (alt) {
       const r = await runSearch(alt.q)
       if (r.count) {

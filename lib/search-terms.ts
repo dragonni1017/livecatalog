@@ -249,6 +249,15 @@ export function categoryIdsFor(word: string, categories: readonly SearchCategory
  * the fields, or, when categories are given, a product in a category whose
  * name contains it.
  */
+/**
+ * Product fields a storefront search looks in: the catalog grid and the
+ * search dropdown use the same list, so the dropdown never says "nothing"
+ * when pressing Enter would show products. (Until 2026-12-23 the dropdown
+ * skipped descriptions: "christmas headband" was empty in the dropdown and 3
+ * products on the grid, and logged as a zero-result search.)
+ */
+export const SEARCH_FIELDS = ['name', 'description', 'sku', 'barcode'] as const
+
 export function wordOrFilter(word: string, fields: readonly string[], categories?: readonly SearchCategory[], extra?: ExtraSynonyms): string {
   // A size form like 11" carries a double quote: PostgREST reads that value
   // only inside double quotes, with the quote backslash-escaped.
