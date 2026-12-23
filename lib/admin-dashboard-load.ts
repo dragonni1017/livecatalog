@@ -86,11 +86,17 @@ export function dashboardParts(db: Db, now: Date = new Date()) {
       const { data, error } = await db.from('order_requests').select('status, dismissed_at, created_at, subtotal_cents').eq('status', 'new').is('dismissed_at', null)
       return error ? null : summarizeWaiting(data ?? [], nowIso)
     },
-    // Not keyed into QuickBooks yet. Dismissed test/duplicate/spam requests
-    // (0069) never go to QB. Not a HEAD count: a HEAD response has no body to
-    // read an error from, so a failure would read as 0 (CLAUDE.md).
+    // Approved (Converted) over an hour ago and still not keyed into
+    // QuickBooks: the Web Connector keys them every 15 minutes, so these are
+    // stuck. Unreviewed requests are not counted here: they're "Needs
+    // follow-up" (they were counted in both until 2026-12-23, 38 at the time).
+    // Not a HEAD count: a HEAD response has no body to read an error from, so
+    // a failure would read as 0 (CLAUDE.md).
     qbPending: async () => {
-      const { count, error } = await db.from('order_requests').select('id', { count: 'exact' }).eq('entered_in_qb', false).neq('status', 'lost').is('dismissed_at', null).limit(1)
+      const hourAgo = new Date(now.getTime() - 3_600_000).toISOString()
+      const { count, error } = await db.from('order_requests').select('id', { count: 'exact' })
+        .eq('status', 'converted').eq('entered_in_qb', false).is('dismissed_at', null)
+        .or(`status_changed_at.lt.${hourAgo},status_changed_at.is.null`).limit(1)
       return error ? 0 : count ?? 0
     },
     creditPending: async () => (await db.from('credit_applications').select('id').eq('status', 'pending')).data?.length ?? 0,

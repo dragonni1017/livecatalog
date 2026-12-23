@@ -51,7 +51,8 @@ export default async function AdminDashboard() {
       ? [{ href: '/admin/orders?view=followup', title: 'Needs follow-up', tone: 'red' as const, note: `${waiting.count} waiting · oldest ${plural(waiting.oldestCalendarDays, 'day')} · ${money(waiting.totalCents)}` }]
       : []),
     ...(managerWaiting > 0 ? [{ href: '/admin/orders?view=manager', title: 'Custom prices to approve', tone: 'amber' as const, note: `${plural(managerWaiting, 'rep order')} held until the prices are approved` }] : []),
-    ...(qbPending > 0 ? [{ href: '/admin/orders', title: 'Orders not in QuickBooks', tone: 'amber' as const, note: `${plural(qbPending, 'order')} not yet entered in QB` }] : []),
+    // Approved but not keyed after an hour: the Web Connector is stuck or an order failed (lib/admin-dashboard-load.ts).
+    ...(qbPending > 0 ? [{ href: '/admin/quickbooks', title: 'Approved orders not in QuickBooks', tone: 'red' as const, note: `${plural(qbPending, 'approved order')} not keyed after an hour: check the Web Connector` }] : []),
     ...(accountsWaiting > 0 ? [{ href: '/admin/approvals', title: 'New accounts waiting for approval', tone: 'amber' as const, note: `${plural(accountsWaiting, 'sign-up')} with no price tier yet` }] : []),
     ...(repCodeClaims > 0 ? [{ href: '/admin/customer-reps', title: 'Reps named their Rep codes', tone: 'amber' as const, note: `${plural(repCodeClaims, 'code')} to approve or decline; their customers follow` }] : []),
     ...(returnsWaiting > 0 ? [{ href: '/admin/returns', title: 'Return requests', tone: 'amber' as const, note: `${plural(returnsWaiting, 'return')} waiting for a decision` }] : []),

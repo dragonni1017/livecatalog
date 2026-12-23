@@ -30,3 +30,21 @@ describe('loadDashboard', () => {
     expect(Object.keys(EMPTY_DASHBOARD).length).toBe(30)
   })
 })
+
+describe('Approved orders not in QuickBooks (qbPending)', () => {
+  it('counts only Converted orders not keyed after an hour, not unreviewed requests', async () => {
+    const { dashboardParts } = await import('../lib/admin-dashboard-load')
+    const calls: string[] = []
+    const chain: Record<string, unknown> = {}
+    for (const m of ['select', 'eq', 'is', 'or', 'limit', 'neq']) chain[m] = (...a: unknown[]) => { calls.push(`${m}(${a.map((x) => JSON.stringify(x)).join(',')})`); return chain }
+    chain.then = (ok: (v: unknown) => void) => ok({ count: 2, error: null })
+    const db = { from: (t: string) => { calls.push(`from(${t})`); return chain } } as never
+    const now = new Date('2026-12-23T19:00:00Z')
+    expect(await dashboardParts(db, now).qbPending()).toBe(2)
+    expect(calls).toEqual(expect.arrayContaining([
+      'from(order_requests)', 'eq("status","converted")', 'eq("entered_in_qb",false)', 'is("dismissed_at",null)',
+      'or("status_changed_at.lt.2026-12-23T18:00:00.000Z,status_changed_at.is.null")',
+    ]))
+    expect(calls.some((c) => c.startsWith('neq('))).toBe(false)
+  })
+})
