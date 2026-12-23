@@ -91,3 +91,17 @@ export function summarizeWaiting(
   }
   return { count: waiting.length, oldestCalendarDays: oldest, totalCents: total }
 }
+
+/** Age choices for "close old requests" on Needs follow-up (components/admin/BulkCloseOld.tsx). */
+export const CLOSE_OLD_DAYS = [90, 60, 30] as const
+
+/**
+ * Waiting requests (new, not dismissed) more than `days` calendar days old
+ * (Pacific dates, like the wait badge), oldest first: the ones "close old
+ * requests" would mark Lost.
+ */
+export function waitingOlderThan<T extends Pick<WaitableOrder, 'status' | 'dismissed_at'> & { created_at: string }>(orders: T[], days: number, nowIso: string): T[] {
+  return orders
+    .filter((o) => isWaiting(o) && waitAge(o.created_at, nowIso).calendarDays > days)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+}

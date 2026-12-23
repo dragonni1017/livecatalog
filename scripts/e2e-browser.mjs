@@ -677,6 +677,12 @@ try {
       const actRow = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
       check('Rep activity: 1 customer, bought, 30-day sales, not quiet, none due, 1 call this week (will order)', /\t1\t1\t\$[\d,]+\t0\t0\t(0|—)\t1\t1 ?\(1 will order\)\ttoday\t/.test(actRow), JSON.stringify(actRow))
       await scan(ap, '/admin/rep-activity')
+      // Needs follow-up: the "close old requests" bar shows (never pressed
+      // here: it would close real requests).
+      await ap.goto(HOST + '/admin/orders?view=followup', { waitUntil: 'load' }); await settle(ap)
+      const closeBtn = ap.getByRole('button', { name: /^Mark \d+ as Lost, no email$/ })
+      check('Needs follow-up offers "close old requests" (not pressed)', await ap.getByLabel('Close requests waiting over').count() === 1 && await closeBtn.count() === 1, await closeBtn.innerText().catch(() => 'missing'))
+      await scan(ap, '/admin/orders?view=followup')
       // Reorder report (read-only): the three groups and the download.
       await ap.goto(HOST + '/admin/reorder', { waitUntil: 'load' }); await settle(ap)
       check('/admin/reorder shows Reorder now / Watch / Count first', (await ap.getByRole('heading', { level: 2 }).allInnerTexts()).map((t) => t.replace(/\s*\(.*$/, '')).join('|') === 'Reorder now|Watch|Count first')
