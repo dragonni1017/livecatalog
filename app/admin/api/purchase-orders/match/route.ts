@@ -15,6 +15,10 @@ export async function POST() {
     const { matchRecentShipments } = await import('@/lib/po-receiving')
     return NextResponse.json(await matchRecentShipments(getAdminClient()))
   } catch (err) {
+    const { RaceError } = await import('@/lib/po-receiving')
+    if (err instanceof RaceError) {
+      return NextResponse.json({ error: 'Another match was running at the same time. Press Match received containers again.' }, { status: 409 })
+    }
     console.error('[admin/purchase-orders/match] failed:', err)
     return NextResponse.json({ error: 'Could not match containers.' }, { status: 500 })
   }
