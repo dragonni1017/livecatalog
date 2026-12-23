@@ -9,6 +9,7 @@ import { DISMISS_REASON_LABELS, isDismissReason } from '@/lib/order-dismiss'
 import { isWaiting, waitAge } from '@/lib/order-age'
 import { cleanupHints, describeHint } from '@/lib/order-cleanup'
 import QuietCloseControls from '@/components/admin/QuietCloseControls'
+import BulkCloseOld from '@/components/admin/BulkCloseOld'
 import type { OrderStatus } from '@/lib/types'
 
 export interface OrderRow {
@@ -201,6 +202,9 @@ export default function OrdersTable({
           {filtered.length} of {orders.length}
         </span>
       </div>
+
+      {/* Needs follow-up: close long-waiting requests in one go, no emails. */}
+      {followUp && waitingCount > 0 && <BulkCloseOld orders={orders} nowIso={nowIso} />}
 
       {/* Table */}
       <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">

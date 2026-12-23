@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { businessDaysBetween, calendarDaysBetween, isWaiting, pacificDate, summarizeWaiting, waitAge, waitLevel } from '@/lib/order-age'
+import { businessDaysBetween, calendarDaysBetween, isWaiting, pacificDate, summarizeWaiting, waitAge, waitingOlderThan, waitLevel } from '@/lib/order-age'
 
 describe('businessDaysBetween', () => {
   // 2026-10-23 is a Friday, 2026-10-26 a Monday.
@@ -54,5 +54,22 @@ describe('isWaiting / summarizeWaiting', () => {
 
   it('counts, finds the oldest and totals only waiting orders', () => {
     expect(summarizeWaiting(orders, now)).toEqual({ count: 2, oldestCalendarDays: 38, totalCents: 16750 })
+  })
+})
+
+describe('waitingOlderThan (close old requests)', () => {
+  const now = '2026-12-23T19:00:00Z'
+  const o = (id: string, created_at: string, status = 'new', dismissed_at: string | null = null) => ({ id, created_at, status, dismissed_at })
+  it('waiting requests more than N days old, oldest first; not answered, dismissed or recent ones', () => {
+    const rows = [
+      o('recent', '2026-12-20T18:00:00Z'),
+      o('91d', '2026-09-23T18:00:00Z'),
+      o('181d', '2026-06-25T18:00:00Z'),
+      o('answered', '2026-01-02T18:00:00Z', 'contacted'),
+      o('dismissed', '2026-01-02T18:00:00Z', 'new', '2026-01-03T00:00:00Z'),
+      o('exactly90', '2026-09-24T18:00:00Z'),
+    ]
+    expect(waitingOlderThan(rows, 90, now).map((r) => r.id)).toEqual(['181d', '91d'])
+    expect(waitingOlderThan(rows, 2, now).map((r) => r.id)).toEqual(['181d', '91d', 'exactly90', 'recent'])
   })
 })
