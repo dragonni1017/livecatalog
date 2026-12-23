@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { isSmtpConfigured, sendMail } from './email'
+import { bouncedRecipients, isRecipientRejected, isSmtpConfigured, sendMail } from './email'
 import { productUrl } from './qr'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,10 +33,17 @@ export async function checkBackInStockAndNotify(db: DB): Promise<{ notified: num
 
   const now = new Date().toISOString()
   let notified = 0
+  // Addresses that bounced permanently: closed without sending (notified_at
+  // set, so they aren't retried on every run).
+  const bounced = await bouncedRecipients(db, toNotify.map((r) => String(r.email ?? '')))
 
   for (const req of toNotify) {
     const raw = req.product
     const p = (Array.isArray(raw) ? raw[0] : raw) as ProductSnap
+    if (bounced.has(String(req.email).trim().toLowerCase())) {
+      await db.from('back_in_stock_requests').update({ notified_at: now }).eq('id', req.id)
+      continue
+    }
     try {
       await sendMail({ kind: 'back_in_stock',
         to: req.email,
@@ -53,7 +60,12 @@ export async function checkBackInStockAndNotify(db: DB): Promise<{ notified: num
         .eq('id', req.id)
       notified++
     } catch (err) {
-      console.error('[back-in-stock] failed to notify', req.email, err)
+      if (isRecipientRejected(err)) {
+        await db.from('back_in_stock_requests').update({ notified_at: now }).eq('id', req.id)
+        console.warn('[back-in-stock] address bounced; not retrying')
+      } else {
+        console.error('[back-in-stock] failed to notify', req.email, err)
+      }
     }
   }
 

@@ -25,7 +25,7 @@ vi.mock('../lib/supabase', () => ({
   getAdminClient: () => ({ from: () => ({ insert: async (row: Record<string, unknown>) => { st.log.push(row); return { error: null } } }) }),
 }))
 
-const { sendMail, isSenderRejected, isUndeliverableEmail } = await import('../lib/email')
+const { sendMail, isSenderRejected, isUndeliverableEmail, isRecipientRejected } = await import('../lib/email')
 
 beforeEach(() => {
   Object.assign(process.env, { TITAN_SMTP_HOST: 'smtp.x', TITAN_SMTP_PORT: '465', TITAN_SMTP_USER: 'box@x.com', TITAN_SMTP_PASS: 'p', SUPABASE_SERVICE_ROLE_KEY: 'k' })
@@ -86,5 +86,18 @@ describe('isSenderRejected', () => {
     expect(isSenderRejected({ responseCode: 553, response: '553 5.7.1 <a@x.com>: Sender address rejected: not owned by user b@x.com' })).toBe(true)
     expect(isSenderRejected(new Error('550 5.1.1 recipient unknown'))).toBe(false)
     expect(isSenderRejected(new Error('connect ETIMEDOUT'))).toBe(false)
+  })
+})
+
+describe('isRecipientRejected (a permanent bounce)', () => {
+  it('the address does not exist: yes', () => {
+    expect(isRecipientRejected(Object.assign(new Error("Can't send mail - all recipients were rejected: 550 5.4.6 ... 'Mailbox does not exist' within the last 30 days."), { responseCode: 550 }))).toBe(true)
+    expect(isRecipientRejected('550 5.1.1 <x@y.com>: Recipient address rejected: User unknown')).toBe(true)
+  })
+  it('temporary refusals, timeouts and the From being refused: no', () => {
+    expect(isRecipientRejected(Object.assign(new Error("Can't send mail - all recipients were rejected: 450 4.2.0 greylisted"), { responseCode: 450 }))).toBe(false)
+    expect(isRecipientRejected("Can't send mail - all recipients were rejected: 452 4.2.2 Mailbox full")).toBe(false)
+    expect(isRecipientRejected(Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }))).toBe(false)
+    expect(isRecipientRejected(Object.assign(new Error("Can't send mail - all recipients were rejected: 553 5.7.1 <a@b.com>: Sender address rejected: not owned by user"), { responseCode: 553 }))).toBe(false)
   })
 })
