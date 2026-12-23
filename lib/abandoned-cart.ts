@@ -1,5 +1,5 @@
 import { getAdminClient } from '@/lib/supabase'
-import { isSmtpConfigured, isUndeliverableEmail, sendMail } from '@/lib/email'
+import { bouncedRecipients, isRecipientRejected, isSmtpConfigured, isUndeliverableEmail, sendMail } from '@/lib/email'
 import { sanitizeGreetingName } from '@/lib/cart-session-items'
 
 export async function checkAbandonedCarts(db: ReturnType<typeof getAdminClient>) {
@@ -29,6 +29,8 @@ export async function checkAbandonedCarts(db: ReturnType<typeof getAdminClient>)
     ? await db.from('products').select('sku, name').in('sku', skus).eq('is_active', true).eq('manually_hidden', false)
     : { data: [] as { sku: string; name: string }[] }
   const nameBySku = new Map((products ?? []).map((p) => [p.sku as string, p.name as string]))
+  // Addresses that bounced permanently: skipped (and the cart marked handled).
+  const bounced = await bouncedRecipients(db, data.map((s) => String(s.email ?? '')))
 
   for (const session of data) {
     try {
@@ -45,7 +47,7 @@ export async function checkAbandonedCarts(db: ReturnType<typeof getAdminClient>)
 
       // Nothing left that we'd vouch for, or an address that can't receive
       // mail (test carts): mark it handled and send nothing.
-      if (itemLines && isSmtpConfigured() && !isUndeliverableEmail(session.email)) {
+      if (itemLines && isSmtpConfigured() && !isUndeliverableEmail(session.email) && !bounced.has(String(session.email).trim().toLowerCase())) {
         const greetingName = sanitizeGreetingName(session.name)
         await sendMail({ kind: 'abandoned_cart',
           to: session.email,
@@ -67,7 +69,14 @@ export async function checkAbandonedCarts(db: ReturnType<typeof getAdminClient>)
         .update({ reminder_sent_at: new Date().toISOString() })
         .eq('id', session.id)
     } catch (err) {
-      console.error('[abandoned-cart] failed for', session.email, err)
+      if (isRecipientRejected(err)) {
+        // The address doesn't exist: mark the cart handled so it isn't retried
+        // every night. Logged in email_log, which keeps it off future nudges.
+        await db.from('cart_sessions').update({ reminder_sent_at: new Date().toISOString() }).eq('id', session.id)
+        console.warn('[abandoned-cart] address bounced; not retrying')
+      } else {
+        console.error('[abandoned-cart] failed for', session.email, err)
+      }
     }
   }
 }

@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { sendMail } = vi.hoisted(() => ({ sendMail: vi.fn(async () => {}) }))
-vi.mock('@/lib/email', () => ({ isSmtpConfigured: () => true, sendMail }))
+const { sendMail, bounced } = vi.hoisted(() => ({ sendMail: vi.fn(async () => {}), bounced: new Set<string>() }))
+vi.mock('@/lib/email', async (orig) => ({
+  ...(await orig<typeof import('@/lib/email')>()),
+  isSmtpConfigured: () => true,
+  sendMail,
+  bouncedRecipients: async () => bounced,
+}))
 
 import { checkBackInStockAndNotify } from '@/lib/back-in-stock-notify'
 
@@ -34,6 +39,7 @@ function fakeDb(requests: { id: string; product: unknown }[]) {
 
 beforeEach(() => {
   sendMail.mockClear()
+  bounced.clear()
   vi.spyOn(console, 'log').mockImplementation(() => {})
 })
 
@@ -58,5 +64,13 @@ describe('checkBackInStockAndNotify', () => {
     const { text } = (sendMail.mock.calls[0] as unknown as [{ text: string }])[0]
     expect(text).toContain('Shop now: https://lyusa.app/product/p-shown')
     expect(text).not.toContain('vercel.app')
+  })
+
+  it('an address that bounced before: closed without an email (not retried every run)', async () => {
+    bounced.add('shown@example.com')
+    const { db, marked } = fakeDb([{ id: 'shown', product: product({}) }])
+    expect(await checkBackInStockAndNotify(db)).toEqual({ notified: 0 })
+    expect(sendMail).not.toHaveBeenCalled()
+    expect(marked).toEqual(['shown'])
   })
 })

@@ -59,6 +59,54 @@ export function isSenderRejected(err: unknown): boolean {
   return /sender address rejected|not owned by user/i.test(text) || (e?.responseCode === 553 && /sender|from/i.test(text))
 }
 
+/**
+ * The receiving server said this address can't take mail at all (it doesn't
+ * exist, or the provider remembers it bouncing): retrying won't help. Not the
+ * From being refused (isSenderRejected), not a full mailbox or a timeout.
+ * Titan, 2026-12-23: "550 5.4.6 ... 'Mailbox does not exist' within the last
+ * 30 days".
+ */
+const PERMANENT_BOUNCE = /all recipients were rejected|mailbox (does not exist|unavailable|not found)|user unknown|no such user|recipient address rejected|\b5\.1\.1\b|\b5\.4\.6\b/i
+/** A temporary refusal (4xx, e.g. greylisting "450 4.2.0"): try again later, never a bounce. */
+const TEMPORARY = /\b4\d\d[ -]|\b4\.\d{1,3}\.\d{1,3}\b/
+export function isRecipientRejected(err: unknown): boolean {
+  if (isSenderRejected(err)) return false
+  const e = err as { responseCode?: number; response?: string; message?: string } | string | null
+  if (typeof e === 'object' && e?.responseCode != null && e.responseCode < 500) return false
+  const text = typeof e === 'string' ? e : `${e?.response ?? ''} ${e?.message ?? ''}`
+  return PERMANENT_BOUNCE.test(text) && !TEMPORARY.test(text)
+}
+
+/** Days a permanent bounce keeps an address off automatic emails. */
+export const BOUNCE_DAYS = 180
+
+/**
+ * Of these addresses, the ones that bounced permanently in the last
+ * BOUNCE_DAYS (failed email_log rows, migration 0087), lower-cased. Only
+ * automatic nudges (abandoned cart, back in stock) skip them; an email a
+ * person asked for still goes out. Empty when the log can't be read (sending
+ * is then as before).
+ */
+export async function bouncedRecipients(db: { from: (t: string) => unknown }, emails: string[], now: Date = new Date()): Promise<Set<string>> {
+  const wanted = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))]
+  const out = new Set<string>()
+  if (!wanted.length) return out
+  const since = new Date(now.getTime() - BOUNCE_DAYS * 864e5).toISOString()
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const q = (db as any).from('email_log').select('recipient, error').eq('status', 'failed').gte('sent_at', since).not('error', 'is', null).order('sent_at', { ascending: false }).limit(1000)
+    const { data, error } = await q
+    if (error) { console.error('[email] bounce check failed:', error.message); return out }
+    for (const r of (data ?? []) as { recipient: string; error: string }[]) {
+      const k = String(r.recipient).trim().toLowerCase()
+      if (wanted.includes(k) && isRecipientRejected(r.error)) out.add(k)
+    }
+  } catch (err) {
+    console.error('[email] bounce check failed:', err)
+  }
+  return out
+}
+
 // One email_log row per send (migration 0087). Never throws: a logging problem
 // must not turn a sent email into a reported failure.
 async function logSend(row: { kind?: string; recipient: string; subject: string; from_address: string | undefined; status: 'sent' | 'sent_fallback' | 'failed'; error?: string }) {
