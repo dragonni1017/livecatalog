@@ -229,6 +229,12 @@ try {
     page.on('request', (r) => { if (r.url().includes('/api/account/addresses')) addressCalls.push(r.url()) })
     await addFirstProductToCart(page)
     if (view === 'desktop') {
+      // Every word finds something, never together: results for the narrower
+      // word, saying what was left out (lib/search-forgive.ts, 2026-12-23).
+      // ('double tape': no product has both words, even in descriptions, on 2026-12-23.)
+      await page.goto(HOST + '/?q=double+tape', { waitUntil: 'load' }); await settle(page)
+      const note = await page.getByText(/No products match all of .double tape., so these leave out .double./).count()
+      check('two-word search with no exact match shows the narrower results, saying what was left out', note === 1, `note ${note}`)
       check('header shows Login when signed out', await headerLink(page, 'Login').count() === 1)
       check('signed-out cart makes no saved-address request', addressCalls.length === 0)
     }
@@ -683,6 +689,10 @@ try {
       const closeBtn = ap.getByRole('button', { name: /^Mark \d+ as Lost, no email$/ })
       check('Needs follow-up offers "close old requests" (not pressed)', await ap.getByLabel('Close requests waiting over').count() === 1 && await closeBtn.count() === 1, await closeBtn.innerText().catch(() => 'missing'))
       await scan(ap, '/admin/orders?view=followup')
+      // Zero-result searches: codes searched that no catalog product has.
+      await ap.goto(HOST + '/admin/zero-results', { waitUntil: 'load' }); await settle(ap)
+      check('/admin/zero-results lists codes searched for but not in the catalog', await ap.getByRole('heading', { name: 'Searched for, but not in the catalog' }).count() === 1)
+      await scan(ap, '/admin/zero-results')
       // Reorder report (read-only): the three groups and the download.
       await ap.goto(HOST + '/admin/reorder', { waitUntil: 'load' }); await settle(ap)
       check('/admin/reorder shows Reorder now / Watch / Count first', (await ap.getByRole('heading', { level: 2 }).allInnerTexts()).map((t) => t.replace(/\s*\(.*$/, '')).join('|') === 'Reorder now|Watch|Count first')
