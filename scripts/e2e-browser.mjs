@@ -619,6 +619,14 @@ try {
       const ap = await adminCtx.newPage()
       ap.on('pageerror', (e) => errors.push(`admin: ${e.message}`))
       await ap.goto(HOST + '/admin', { waitUntil: 'load' }); await settle(ap)
+      // "Waiting on others" (lib/waiting-on-people.ts): while nothing is
+      // counted, the warehouse line links to the count plan.
+      const { count: appliedCounts } = await admin.from('stock_counts').select('id', { count: 'exact' }).not('applied_at', 'is', null).limit(1)
+      const waitingPanel = ap.getByRole('region', { name: 'Waiting on others' })
+      check('dashboard "Waiting on others" (warehouse line while nothing is counted)', appliedCounts
+        ? true
+        : await waitingPanel.getByRole('link', { name: /No stock count applied yet/ }).count() === 1, `applied counts ${appliedCounts}`)
+      await scan(ap, '/admin dashboard')
       check('dashboard tile: Reps named their Rep codes', await ap.getByRole('link', { name: /Reps named their Rep codes/ }).count() === 1)
       await ap.goto(HOST + '/admin/customer-reps', { waitUntil: 'load' }); await settle(ap)
       check('/admin/customer-reps shows both answers', await ap.getByText(`${login} says this is them`).count() === 2)

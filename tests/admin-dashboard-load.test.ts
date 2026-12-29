@@ -27,7 +27,7 @@ describe('loadDashboard', () => {
     err.mockRestore()
   })
   it('the empty dashboard has every field', () => {
-    expect(Object.keys(EMPTY_DASHBOARD).length).toBe(30)
+    expect(Object.keys(EMPTY_DASHBOARD).length).toBe(31)
   })
 })
 
