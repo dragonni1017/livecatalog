@@ -70,7 +70,9 @@ export async function middleware(request: NextRequest) {
   // at login. /rep/api/* inherits this gate too (checked before the /api
   // bypass below), same as /admin/api/* inherits the admin gate.
   if (pathname.startsWith('/rep')) {
-    if (pathname === '/rep/login') return response
+    // The quick start (static text, no data) opens without signing in: it
+    // explains how to sign in, and the office prints it for new reps.
+    if (pathname === '/rep/login' || pathname === '/rep/guide') return response
     if (!sessionUser || sessionUser.app_metadata?.role !== 'rep' || !(await passedTwoFactor(request, 'rep', sessionUser.id))) {
       const loginUrl = new URL('/rep/login', request.url)
       loginUrl.searchParams.set('from', pathname)

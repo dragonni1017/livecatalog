@@ -238,6 +238,11 @@ try {
     page.on('request', (r) => { if (r.url().includes('/api/account/addresses')) addressCalls.push(r.url()) })
     await addFirstProductToCart(page)
     if (view === 'desktop') {
+      // Rep quick start (lib/rep-guide.ts): opens signed out (it explains how
+      // to sign in; the office prints it), never bounced to the rep login.
+      await page.goto(HOST + '/rep/guide', { waitUntil: 'load' }); await settle(page)
+      check('rep quick start opens signed out, with its sections', !/\/rep\/login/.test(page.url()) && await page.getByRole('heading', { name: 'Rep quick start' }).count() === 1 && await page.getByRole('heading', { name: 'Place an order for a customer' }).count() === 1, page.url())
+      await scan(page, '/rep/guide (signed out)')
       // The cart step records who opened it (lib/track.ts CartAudience), under
       // the test visitor prefix (so it's never counted and is cleaned up).
       const vid = await page.evaluate(() => { try { return localStorage.getItem('lyu_vid') } catch { return null } })
