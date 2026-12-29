@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { invoiceDataState } from '@/lib/invoice-data-state'
 import { getAdminClient } from '@/lib/supabase'
 import { loadCallData, resultsFor, tally, tallyBy, WINDOW_DAYS, type Tally } from '@/lib/call-results'
 import { OUTCOME_LABEL } from '@/lib/followups'
@@ -48,7 +49,8 @@ export default async function CallResultsPage({ searchParams }: { searchParams: 
   const since = daysAgoIso(days)
   const db = getAdminClient()
   const data = await loadCallData(db, since)
-  const { data: pull } = await db.from('qb_invoice_pull_state').select('completed_at').eq('id', 1).maybeSingle()
+  // The last finished pull, or while one runs the previous one (lib/invoice-data-state.ts).
+  const pull = { completed_at: (await invoiceDataState(db)).asOf }
   const rs = data ? resultsFor(data.calls, data.invoices) : []
   const all = tally(rs)
   const byPerson = tallyBy(rs, (r) => r.call.logged_by)
