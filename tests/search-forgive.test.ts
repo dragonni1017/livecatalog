@@ -82,8 +82,27 @@ describe('forgiveSearch', () => {
     expect(await forgiveSearch('2in zebra', vocab, undefined, finds)).toBeNull()
     expect(await forgiveSearch('a zebra', vocab, undefined, finds)).toBeNull()
     expect(await forgiveSearch('zebra', vocab, undefined, finds)).toBeNull()
-    expect(await forgiveSearch('squishy ribbon', vocab, undefined, finds)).toBeNull() // both real, just not together
     expect(await forgiveSearch('', vocab, undefined, finds)).toBeNull()
+  })
+})
+
+describe('forgiveSearch: every word finds something, never together (2026-12-23)', () => {
+  const catalog = ['Christmas Bun Squishy', 'Christmas Bow', 'Christmas Tree Ribbon', 'Cat Ear Headband', 'Bunny Headband', 'Shark Plush', 'Sun Hat', 'Beach Hat', 'Double Zipper Wallet', 'Clear Tape']
+  const vocab = buildVocabulary(catalog)
+  const match = (q: string) => { const words = searchWords(q); return catalog.filter((n) => words.every((w) => searchVariants(w).some((v) => n.toLowerCase().includes(v)))) }
+  const finds = async (q: string) => match(q).length > 0
+  const counts = async (q: string) => match(q).length
+
+  it('keeps the narrowest word: the headbands, not every Christmas item', async () => {
+    expect(await forgiveSearch('christmas headband', vocab, undefined, finds, counts)).toEqual({ q: 'headband', kind: 'relaxed', dropped: ['christmas'] })
+    expect(await forgiveSearch('shark hat', vocab, undefined, finds, counts)).toEqual({ q: 'shark', kind: 'relaxed', dropped: ['hat'] })
+  })
+  it('three words: drops one word before falling back to one', async () => {
+    expect(await forgiveSearch('christmas tree headband', vocab, undefined, finds, counts)).toEqual({ q: 'christmas tree', kind: 'relaxed', dropped: ['headband'] })
+  })
+  it('without counts the last word wins; never drops a code or size', async () => {
+    expect(await forgiveSearch('double tape', vocab, undefined, finds)).toEqual({ q: 'tape', kind: 'relaxed', dropped: ['double'] })
+    expect(await forgiveSearch('shark 11in', vocab, undefined, finds, counts)).toBeNull()
   })
 })
 
