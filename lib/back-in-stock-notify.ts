@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { bouncedRecipients, isRecipientRejected, isSmtpConfigured, sendMail } from './email'
 import { productUrl } from './qr'
+import { shownQty } from './stock-display'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = SupabaseClient<any, 'public', any>
@@ -49,7 +50,8 @@ export async function checkBackInStockAndNotify(db: DB): Promise<{ notified: num
         to: req.email,
         subject: `Back in stock: ${p.name}`,
         text:
-          `Good news — ${p.name} (${p.sku}) is back in stock with ${p.stock_qty} units available.\n\n` +
+          // Never a placeholder 1000/999 as a quantity (lib/stock-display.ts).
+          `Good news — ${p.name} (${p.sku}) is back in stock${shownQty(p.stock_qty) != null ? ` with ${shownQty(p.stock_qty)} units available` : ''}.\n\n` +
           `Shop now: ${productUrl(req.product_id)}\n\n` +
           `— L & Y USA\n`,
         from: process.env.REORDER_ALERT_FROM || process.env.TITAN_SMTP_USER,
