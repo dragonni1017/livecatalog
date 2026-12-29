@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientIp, createRateLimiter } from '@/lib/rate-limit'
 import { isQuoteBlockReason } from '@/lib/quote-form-events'
+import { CART_AUDIENCES } from '@/lib/track'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,10 +49,14 @@ export async function POST(request: NextRequest) {
       ? body.visitorId
       : null
 
+    // quote_submit_blocked: the reason; cart_view: who opened the cart
+    // (priced / no_tier / guest); anything else: a known traffic source.
     const source =
       type === 'quote_submit_blocked'
         ? (isQuoteBlockReason(body.source) ? body.source : null)
-        : typeof body.source === 'string' && SOURCES.has(body.source) ? body.source : null
+        : type === 'cart_view'
+          ? ((CART_AUDIENCES as readonly string[]).includes(body.audience) ? body.audience : null)
+          : typeof body.source === 'string' && SOURCES.has(body.source) ? body.source : null
 
     let productId: string | null = null
     let term: string | null = null

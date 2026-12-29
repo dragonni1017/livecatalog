@@ -62,6 +62,7 @@ describe('summarizeFunnel', () => {
   })
   it('empty input', () => {
     expect(summarizeFunnel([])).toEqual({
+      byAudience: [],
       steps: [
         { label: 'Visited (viewed, searched or used the cart)', visitors: 0 },
         { label: 'Added to cart', visitors: 0 },
@@ -71,5 +72,24 @@ describe('summarizeFunnel', () => {
       qr: { scans: 0, visitors: 0, addedToCart: 0, openedCart: 0, submittedQuote: 0 },
       blocked: [],
     })
+  })
+})
+
+describe('summarizeFunnel: test visitors and who opened the cart (2026-12-29)', () => {
+  it('never counts e2etest- visitors', () => {
+    const { steps } = summarizeFunnel([e('a', 'add_to_cart'), e('e2etest-b-1', 'add_to_cart'), e('e2etest-b-1', 'cart_view')])
+    expect(steps.map((s) => s.visitors)).toEqual([1, 1, 0, 0])
+  })
+  it('cart openers by audience, and how far each got', () => {
+    const { byAudience } = summarizeFunnel([
+      e('p1', 'cart_view', 'priced'), e('p1', 'quote_form_started'), e('p1', 'quote_submitted'),
+      e('p2', 'cart_view', 'priced'),
+      e('g1', 'cart_view', 'guest'), e('g2', 'cart_view', 'guest'), e('g3', 'cart_view', 'guest'), e('g3', 'quote_form_started'),
+      e('old', 'cart_view'), // before the audience was recorded: left out
+    ])
+    expect(byAudience).toEqual([
+      { audience: 'priced', openedCart: 2, startedForm: 1, submitted: 1 },
+      { audience: 'guest', openedCart: 3, startedForm: 1, submitted: 0 },
+    ])
   })
 })

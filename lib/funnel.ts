@@ -23,6 +23,21 @@ export interface QrSummary {
   submittedQuote: number
 }
 
+/**
+ * Test visitors (the e2e suites give theirs this prefix and delete their
+ * events after each run): never counted. Until 2026-12-29 the browser suite
+ * used random ids, and 614 of 976 "added to cart" visitors in 60 days were it.
+ */
+export const TEST_VISITOR_PREFIX = 'e2etest-'
+
+/** Who opened the cart (cart_view source, since 2026-12-29), and how far they got. */
+export interface AudienceStep {
+  audience: 'priced' | 'no_tier' | 'guest'
+  openedCart: number
+  startedForm: number
+  submitted: number
+}
+
 export interface BlockedReason {
   /** analytics_events.source of a quote_submit_blocked event (lib/quote-form-events.ts). */
   reason: string
@@ -30,7 +45,8 @@ export interface BlockedReason {
   visitors: number
 }
 
-export function summarizeFunnel(rows: FunnelEvent[]): { steps: FunnelStep[]; qr: QrSummary; blocked: BlockedReason[] } {
+export function summarizeFunnel(allRows: FunnelEvent[]): { steps: FunnelStep[]; qr: QrSummary; blocked: BlockedReason[]; byAudience: AudienceStep[] } {
+  const rows = allRows.filter((r) => !r.visitor_id.startsWith(TEST_VISITOR_PREFIX))
   const all = new Set<string>()
   const byType = new Map<string, Set<string>>()
   const qrVisitors = new Set<string>()
@@ -59,7 +75,23 @@ export function summarizeFunnel(rows: FunnelEvent[]): { steps: FunnelStep[]; qr:
   // read 0 and look like everyone quit there, so it's left out until it exists.
   const formStep = byType.has('quote_form_started') ? [{ label: 'Started the quote form', visitors: count('quote_form_started') }] : []
 
+  // Cart openers by audience (the cart_view source): did hidden prices lose them?
+  const audienceOf = new Map<string, AudienceStep['audience']>()
+  for (const r of rows) {
+    if (r.type === 'cart_view' && (r.source === 'priced' || r.source === 'no_tier' || r.source === 'guest')) audienceOf.set(r.visitor_id, r.source)
+  }
+  const byAudience: AudienceStep[] = (['priced', 'no_tier', 'guest'] as const).map((a) => {
+    const vs = [...audienceOf].filter(([, x]) => x === a).map(([v]) => v)
+    return {
+      audience: a,
+      openedCart: vs.length,
+      startedForm: vs.filter((v) => byType.get('quote_form_started')?.has(v)).length,
+      submitted: vs.filter((v) => byType.get('quote_submitted')?.has(v)).length,
+    }
+  }).filter((x) => x.openedCart > 0)
+
   return {
+    byAudience,
     // Step 1 is every tracked visitor, not only those who viewed or searched,
     // so someone who went straight to Quick Order still counts as a visitor.
     // Later steps are each counted on their own, not as a strict subset of

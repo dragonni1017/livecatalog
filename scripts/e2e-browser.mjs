@@ -217,6 +217,15 @@ try {
     process.exit(2)
   }
   browser = await chromium.launch({ channel: 'chrome' })
+  // Test visitors carry the e2etest- prefix (lib/funnel.ts TEST_VISITOR_PREFIX):
+  // the funnel ignores them and the cleanup below deletes their events. Before
+  // 2026-12-29 each run added random visitors to the live analytics.
+  const newContext = browser.newContext.bind(browser)
+  browser.newContext = async (opts) => {
+    const ctx = await newContext(opts)
+    await ctx.addInitScript(() => { try { if (!localStorage.getItem('lyu_vid')) localStorage.setItem('lyu_vid', 'e2etest-b-' + crypto.randomUUID()) } catch {} })
+    return ctx
+  }
   const swept = await sweepLeftovers()
   if (swept) console.log(`(swept ${swept} leftover test user(s) from an earlier run)`)
 
@@ -229,6 +238,16 @@ try {
     page.on('request', (r) => { if (r.url().includes('/api/account/addresses')) addressCalls.push(r.url()) })
     await addFirstProductToCart(page)
     if (view === 'desktop') {
+      // The cart step records who opened it (lib/track.ts CartAudience), under
+      // the test visitor prefix (so it's never counted and is cleaned up).
+      const vid = await page.evaluate(() => { try { return localStorage.getItem('lyu_vid') } catch { return null } })
+      let cv = null
+      for (let i = 0; i < 10 && !cv; i++) {
+        const { data } = await admin.from('analytics_events').select('source').eq('visitor_id', vid ?? '').eq('type', 'cart_view').limit(1)
+        cv = data?.[0] ?? null
+        if (!cv) await settle(page, 500)
+      }
+      check('opening the cart as a guest is recorded as "guest", under the test visitor prefix', !!vid?.startsWith('e2etest-b-') && cv?.source === 'guest', `${vid} ${JSON.stringify(cv)}`)
       // Every word finds something, never together: results for the narrower
       // word, saying what was left out (lib/search-forgive.ts, 2026-12-23).
       // ('double tape': no product has both words, even in descriptions, on 2026-12-23.)
@@ -1279,6 +1298,7 @@ try {
   await browser?.close()
   for (const u of users) await cleanupUser(u.id, u.email)
   await cleanupQuickBooksRows()
+  await admin.from('analytics_events').delete().like('visitor_id', 'e2etest-b-%') // this run's (and any earlier interrupted run's) test visitors
   const left = await sweepLeftovers()
   console.log(`\ncleanup: deleted ${users.length} test user(s)${left ? `, swept ${left} more` : ''}`)
 }
