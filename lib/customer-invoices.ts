@@ -100,11 +100,12 @@ const INVOICE_COLS = 'txn_id, ref_number, txn_date, due_date, subtotal_cents, ba
 /** This customer's invoices (newest first) and when QuickBooks was last read. */
 export async function loadCustomerInvoices(db: Db, listId: string): Promise<{ rows: InvoiceRow[]; asOf: string | null }> {
   const { data } = await db.from('qb_invoices').select(INVOICE_COLS).eq('customer_list_id', listId).order('txn_date', { ascending: false }).limit(1000)
-  const [{ data: open }, { data: hist }] = await Promise.all([
+  const { invoiceDataState } = await import('@/lib/invoice-data-state')
+  const [{ data: open }, hist] = await Promise.all([
     db.from('qb_open_invoice_pull_state').select('completed_at').eq('id', 1).maybeSingle(),
-    db.from('qb_invoice_pull_state').select('completed_at').eq('id', 1).maybeSingle(),
+    invoiceDataState(db),
   ])
-  const times = [(open as { completed_at: string | null } | null)?.completed_at, (hist as { completed_at: string | null } | null)?.completed_at].filter(Boolean) as string[]
+  const times = [(open as { completed_at: string | null } | null)?.completed_at, hist.asOf].filter(Boolean) as string[]
   return { rows: (data ?? []) as InvoiceRow[], asOf: times.sort().at(-1) ?? null }
 }
 

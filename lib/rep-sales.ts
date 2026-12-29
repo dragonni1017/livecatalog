@@ -104,8 +104,9 @@ export async function loadInvoices(db: Db, listIds: string[]): Promise<InvoiceRo
 
 /** When the invoices were last pulled (for "as of"). null if unknown. */
 export async function invoicesAsOf(db: Db): Promise<string | null> {
-  const { data, error } = await db.from('qb_invoice_pull_state').select('completed_at').eq('id', 1).maybeSingle()
-  return error ? null : ((data as { completed_at?: string | null } | null)?.completed_at ?? null)
+  // The last finished pull, or while one runs the previous one (lib/invoice-data-state.ts).
+  const { invoiceDataState } = await import('@/lib/invoice-data-state')
+  return (await invoiceDataState(db)).asOf
 }
 
 /** Sum of the last 30 days per customer (Rep activity's column). Pure. */

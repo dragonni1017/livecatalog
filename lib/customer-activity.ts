@@ -61,9 +61,11 @@ export function foldInvoices(rows: { customer_list_id: string; txn_date: string;
  * quiet, because there is no history yet.
  */
 export async function loadActivity(db: Db, listIds: string[]): Promise<{ ready: boolean; byId: Map<string, CustomerActivity>; pulledAt: string | null }> {
-  const { data: state, error } = await db.from('qb_invoice_pull_state').select('completed_at').eq('id', 1).maybeSingle()
-  const pulledAt: string | null = state?.completed_at ?? null
-  if (error || !pulledAt) return { ready: false, byId: new Map(), pulledAt: null }
+  // Ready whenever invoices from some pull exist, also while the next pull
+  // runs (lib/invoice-data-state.ts): it used to blank every week.
+  const { invoiceDataState } = await import('@/lib/invoice-data-state')
+  const pulledAt = (await invoiceDataState(db)).asOf
+  if (!pulledAt) return { ready: false, byId: new Map(), pulledAt: null }
   type Inv = { customer_list_id: string; txn_date: string; subtotal_cents: number | null }
   const ids = [...new Set(listIds)]
   const cols = 'customer_list_id, txn_date, subtotal_cents'
