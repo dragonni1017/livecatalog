@@ -54,6 +54,9 @@ export default async function RepHomePage() {
             >
               Browse catalog
             </Link>
+            <Link href="/rep/guide" className="text-sm text-gray-500 hover:text-gray-700 underline">
+              Quick start
+            </Link>
             <Link
               href="/rep/quotes"
               className="text-sm text-gray-500 hover:text-gray-700 underline"
