@@ -8,6 +8,7 @@ import { jobHealth, loadJobHealthInputs, type JobHealth } from '@/lib/job-health
 import { loadSetupInputs, setupSteps, type SetupStep } from '@/lib/setup-steps'
 import { countRecentUnresolved } from '@/lib/error-log-db'
 import { waitingIds } from '@/lib/manager-approval'
+import { buildWaiting, loadWaitingInputs, type WaitingItem } from '@/lib/waiting-on-people'
 
 type Db = ReturnType<typeof getAdminClient>
 
@@ -47,6 +48,8 @@ export interface DashboardData {
   stagedShipments: number
   countsToApply: number
   fakeStock: number | null
+  /** "Waiting on others": steps for the warehouse, purchasing and quotes (lib/waiting-on-people.ts). */
+  waitingOnPeople: WaitingItem[]
 }
 
 /** A review queue: pending count and how long it has sat. Error (e.g. table not there yet) = hidden card. */
@@ -134,6 +137,7 @@ export function dashboardParts(db: Db, now: Date = new Date()) {
     countsToApply: async () => (await db.from('stock_counts').select('id').eq('status', 'submitted')).data?.length ?? 0,
     // Placeholder stock: 1000, 999, 0 or blank (lib/reorder.ts PLACEHOLDER_STOCK). A product counted at
     // a real 0 is included here; /admin/count has the exact never-counted number. Not a HEAD count.
+    waitingOnPeople: async () => buildWaiting(await loadWaitingInputs(db, now), now),
     fakeStock: async () => {
       const { count, error } = await db.from('products').select('id', { count: 'exact' }).eq('is_active', true).or('stock_qty.in.(1000,999,0),stock_qty.is.null').limit(1)
       return error ? null : count
@@ -157,7 +161,7 @@ export async function loadDashboard(db: Db, now: Date = new Date()): Promise<Das
   const [
     dbUsage, pricesForErply, names, descriptions, caseCounts, prices, qbChanges, hiddenSearched, waiting, qbPending,
     creditPending, certPending, returns, accountsWaiting, repCodeClaims, managerWaiting, jobs, serverErrors, steps, email,
-    stagedShipments, countsToApply, fakeStock,
+    stagedShipments, countsToApply, fakeStock, waitingOnPeople,
   ] = await Promise.all([
     safe('dbUsage', p.dbUsage, null),
     safe('pricesForErply', p.pricesForErply, 0),
@@ -182,6 +186,7 @@ export async function loadDashboard(db: Db, now: Date = new Date()): Promise<Das
     safe('stagedShipments', p.stagedShipments, 0),
     safe('countsToApply', p.countsToApply, 0),
     safe('fakeStock', p.fakeStock, null),
+    safe('waitingOnPeople', p.waitingOnPeople, [] as WaitingItem[]),
   ])
   return {
     dbUsage, pricesForErply,
@@ -195,7 +200,7 @@ export async function loadDashboard(db: Db, now: Date = new Date()): Promise<Das
     returnsWaiting: returns.waiting, returnsNeedCredit: returns.needCredit,
     accountsWaiting, repCodeClaims, managerWaiting, jobs, serverErrors, steps,
     emailFailed: email.failed, emailFallback: email.fallback,
-    stagedShipments, countsToApply, fakeStock,
+    stagedShipments, countsToApply, fakeStock, waitingOnPeople,
   }
 }
 
@@ -205,5 +210,5 @@ export const EMPTY_DASHBOARD: DashboardData = {
   caseCountsToReview: 0, caseCountsAge: null, hiddenSearched: { products: 0, searches: 0, last: null }, pricesToReview: 0,
   pricesAge: null, qbChangesToReview: 0, qbChangesAge: null, waiting: null, qbPending: 0, creditPending: 0, certPending: 0,
   returnsWaiting: 0, returnsNeedCredit: 0, accountsWaiting: 0, repCodeClaims: 0, managerWaiting: 0, jobs: [], serverErrors: 0,
-  steps: [], emailFailed: 0, emailFallback: 0, stagedShipments: 0, countsToApply: 0, fakeStock: null,
+  steps: [], emailFailed: 0, emailFallback: 0, stagedShipments: 0, countsToApply: 0, fakeStock: null, waitingOnPeople: [],
 }
