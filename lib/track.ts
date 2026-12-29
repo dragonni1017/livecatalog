@@ -8,6 +8,10 @@
 
 import type { QuoteBlockReason } from './quote-form-events'
 
+/** Stored as analytics_events.source on cart_view (letters and underscores only, migration 0062). */
+export type CartAudience = 'priced' | 'no_tier' | 'guest'
+export const CART_AUDIENCES: readonly CartAudience[] = ['priced', 'no_tier', 'guest']
+
 const VISITOR_KEY = 'lyu_vid'
 
 export type TrackEvent =
@@ -15,7 +19,8 @@ export type TrackEvent =
   | { type: 'search'; term: string }
   | { type: 'search_no_results'; query: string }
   | { type: 'add_to_cart' }
-  | { type: 'cart_view' }
+  /** audience: who opened the cart (lib/price-access.ts), so the funnel can tell whether hidden prices lose quotes. */
+  | { type: 'cart_view'; audience?: CartAudience }
   | { type: 'quote_submitted' }
   | { type: 'quote_form_started' }
   | { type: 'quote_submit_blocked'; source: QuoteBlockReason }

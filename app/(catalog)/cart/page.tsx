@@ -150,10 +150,12 @@ export default function CartPage() {
   }, [])
 
   // Funnel step "opened cart": once per browser session, and only with
-  // something in it, since an empty cart isn't a step toward a quote.
+  // something in it, since an empty cart isn't a step toward a quote. Sent
+  // once the audience is known (priced / no tier yet / guest), so the funnel
+  // can tell whether hidden prices are where quotes are lost (2026-12-29).
   const cartViewTracked = useRef(false)
   useEffect(() => {
-    if (!hydrated || items.length === 0 || cartViewTracked.current) return
+    if (!hydrated || items.length === 0 || cartViewTracked.current || audience === null) return
     cartViewTracked.current = true
     try {
       if (sessionStorage.getItem('tracked_cart_view')) return
@@ -161,8 +163,8 @@ export default function CartPage() {
     } catch {
       // sessionStorage unavailable — still track, just without dedupe.
     }
-    track({ type: 'cart_view' })
-  }, [hydrated, items.length])
+    track({ type: 'cart_view', audience: audience === 'no-tier' ? 'no_tier' : audience })
+  }, [hydrated, items.length, audience])
 
   // Funnel steps inside the quote form (lib/quote-form-events.ts): the first
   // click into it (once per browser session, like cart_view), and each time

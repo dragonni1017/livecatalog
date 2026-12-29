@@ -100,8 +100,13 @@ describe('/api/track insert payload', () => {
     await post({ type: 'view', productId: 'prod-00001', visitorId: VID, source: 'email' }, '198.51.100.2')
     await post({ type: 'view', productId: 'prod-00001', visitorId: VID, source: "qr'; drop table x" }, '198.51.100.3')
     await post({ type: 'view', productId: 'prod-00001', visitorId: VID }, '198.51.100.4')
+    // The cart step carries who opened it; anything else is dropped.
+    await post({ type: 'cart_view', visitorId: VID, audience: 'guest' }, '198.51.100.5')
+    await post({ type: 'cart_view', visitorId: VID, audience: 'no_tier' }, '198.51.100.6')
+    await post({ type: 'cart_view', visitorId: VID, audience: 'admin' }, '198.51.100.7')
+    await post({ type: 'view', productId: 'prod-00001', visitorId: VID, audience: 'guest' }, '198.51.100.8')
 
-    expect(inserted.map((r) => r.source)).toEqual(['qr', null, null, null])
+    expect(inserted.map((r) => r.source)).toEqual(['qr', null, null, null, 'guest', 'no_tier', null, null])
     expect(inserted[0]).toMatchObject({ type: 'view', product_id: 'prod-00001', visitor_id: VID, source: 'qr' })
     vi.doUnmock('../lib/supabase')
   })
