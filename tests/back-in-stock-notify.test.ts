@@ -58,6 +58,15 @@ describe('checkBackInStockAndNotify', () => {
     expect(marked).toEqual(['shown'])
   })
 
+  it('says how many only when it is a real quantity, never a placeholder 1000', async () => {
+    const { db } = fakeDb([{ id: 'real', product: product({ stock_qty: 24 }) }, { id: 'ph', product: product({ stock_qty: 1000 }) }])
+    await checkBackInStockAndNotify(db)
+    const texts = sendMail.mock.calls.map((c) => (c as unknown as [{ text: string }])[0].text)
+    expect(texts[0]).toContain('is back in stock with 24 units available.')
+    expect(texts[1]).toContain('is back in stock.')
+    expect(texts[1]).not.toContain('1000')
+  })
+
   it('links to the product on the live site domain', async () => {
     const { db } = fakeDb([{ id: 'shown', product: product({}) }])
     await checkBackInStockAndNotify(db)

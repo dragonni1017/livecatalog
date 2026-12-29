@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { getBrowserSession } from '@/lib/auth-session'
 import { isStaffRole } from '@/lib/stock-visibility'
 import StockBadge from './StockBadge'
+import { isPlaceholderQty } from '@/lib/stock-display'
 
 // Stock for signed-in reps and admins when it's hidden from customers
 // (lib/stock-visibility.ts). The cached catalog pages carry no stock; every
@@ -68,7 +69,11 @@ export function StaffStockBadge({ productId, detail = false }: { productId: stri
   return (
     <span title="Shown to reps and admins only" className="inline-flex items-center">
       <StockBadge qty={qty} />
-      {detail && qty > 0 && <span className="ml-2 text-xs text-gray-500">{qty} units available (reps only)</span>}
+      {detail && qty > 0 && (
+        <span className="ml-2 text-xs text-gray-500">
+          {isPlaceholderQty(qty) ? `Not counted yet: Erply shows ${qty}, a placeholder (reps only)` : `${qty} units available (reps only)`}
+        </span>
+      )}
     </span>
   )
 }

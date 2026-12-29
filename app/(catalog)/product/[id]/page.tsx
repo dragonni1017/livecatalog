@@ -16,6 +16,7 @@ import { DEPARTMENTS, departmentOf, departmentSlug } from '@/lib/category-groups
 import { getDisplaySettings } from '@/lib/display-settings'
 import { getActivePriceTiers } from '@/lib/rep-tier'
 import StockBadge from '@/components/catalog/StockBadge'
+import { shownQty } from '@/lib/stock-display'
 import { StaffStockBadge } from '@/components/catalog/StaffStock'
 import { stockHiddenFromCustomers } from '@/lib/stock-visibility'
 import Barcode from '@/components/catalog/Barcode'
@@ -290,8 +291,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
             {settings.show_stock_detail ? (
               <div>
                 <StockBadge qty={product.stock_qty} />
-                {product.stock_qty > 0 && (
-                  <span className="ml-2 text-xs text-gray-500">{product.stock_qty} units available</span>
+                {/* A placeholder 1000/999 shows "In Stock" with no number (lib/stock-display.ts). */}
+                {shownQty(product.stock_qty) != null && (
+                  <span className="ml-2 text-xs text-gray-500">{shownQty(product.stock_qty)} units available</span>
                 )}
               </div>
             ) : stockHidden && (

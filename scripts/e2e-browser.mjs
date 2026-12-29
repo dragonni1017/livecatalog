@@ -238,6 +238,17 @@ try {
     page.on('request', (r) => { if (r.url().includes('/api/account/addresses')) addressCalls.push(r.url()) })
     await addFirstProductToCart(page)
     if (view === 'desktop') {
+      // Placeholder stock (lib/stock-display.ts): "In Stock" with no number;
+      // a real quantity still shows.
+      const { data: phP } = await admin.from('products').select('id').eq('is_active', true).eq('manually_hidden', false).eq('stock_qty', 1000).limit(1).maybeSingle()
+      const { data: realP } = await admin.from('products').select('id, stock_qty').eq('is_active', true).eq('manually_hidden', false).gt('stock_qty', 0).not('stock_qty', 'in', '(999,1000)').limit(1).maybeSingle()
+      if (phP && realP) {
+        await page.goto(`${HOST}/product/${phP.id}`, { waitUntil: 'load' }); await settle(page)
+        const phText = await page.locator('main').innerText().catch(() => '')
+        await page.goto(`${HOST}/product/${realP.id}`, { waitUntil: 'load' }); await settle(page)
+        const realText = await page.locator('main').innerText().catch(() => '')
+        check('placeholder stock shows "In Stock" without "1000 units available"; real stock shows its number', /In Stock/i.test(phText) && !/units available/.test(phText) && realText.includes(`${realP.stock_qty} units available`), `placeholder page: ${/units available/.test(phText)}; real: ${realP.stock_qty}`)
+      }
       // Rep quick start (lib/rep-guide.ts): opens signed out (it explains how
       // to sign in; the office prints it), never bounced to the rep login.
       await page.goto(HOST + '/rep/guide', { waitUntil: 'load' }); await settle(page)
@@ -698,10 +709,12 @@ try {
 
     if (adminCtx) {
       // An older call followed by an invoice: counted as a call that worked.
+      // The invoice is 20 days old, well inside "last 30 days" (Pacific dates):
+      // at exactly 30 days, a UTC date fell in or out of the window by time of day.
       const dayIso = (d) => new Date(Date.now() - d * 864e5).toISOString()
       const seed = await Promise.all([
         admin.from('customer_followups').insert({ qb_customer_list_id: listId, outcome: 'will_order', note: 'e2e', logged_by: coder.email, logged_at: dayIso(40) }),
-        admin.from('qb_invoices').insert({ txn_id: txn, customer_list_id: listId, customer_name: company, txn_date: dayIso(30).slice(0, 10), subtotal_cents: 123400, pulled_at: now }),
+        admin.from('qb_invoices').insert({ txn_id: txn, customer_list_id: listId, customer_name: company, txn_date: dayIso(20).slice(0, 10), subtotal_cents: 123400, pulled_at: now }),
       ])
       check('older call + invoice seeded', seed.every((r) => !r.error), seed.map((r) => r.error?.message).join(' '))
       const ap = await adminCtx.newPage()
@@ -709,7 +722,7 @@ try {
       const row = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
       check('Calls that worked: 2 calls, 1 ordered (100%), $1,234, 1 waiting', /\t2\t1\t1 \(100%\)\t\$1,234\t1$/.test(row), JSON.stringify(row))
       await scan(ap, '/admin/call-results')
-      // Rep activity: this rep's one customer (bought 30 days ago, so not
+      // Rep activity: this rep's one customer (bought 20 days ago, so not
       // quiet), today's call this week, the 40-day-old one outside 30 days.
       await ap.goto(HOST + '/admin/rep-activity', { waitUntil: 'load' }); await settle(ap)
       const actRow = await ap.locator('tr', { hasText: coder.email }).innerText().catch(() => '')
