@@ -168,12 +168,19 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
     out.push({ key: 'barcode_fill', label: 'Barcode fill from QuickBooks', href: '/admin/audit-log', level, message, lastRun: b?.at ?? null })
   }
 
-  // QuickBooks Web Connector: calls in every 15 minutes.
+  // QuickBooks Web Connector: calls in every 15 minutes. One missed call (a
+  // 30-minute gap) happens; two in a row means it is stuck or off. The old
+  // 1-hour limit missed the 2026-12-29 stall: a session hung at 20:28 UTC,
+  // the Web Connector said "another update in progress" and nothing
+  // connected for 45 minutes until it was restarted.
   {
     const at = i.qbSessionAt
     let level: HealthLevel, message: string
     if (!at) { level = 'unknown'; message = 'Has never connected.' }
-    else if ((now - Date.parse(at)) / HOUR > 1) { level = 'warning'; message = `Last connected ${ago(at, now)}; it should every 15 minutes. Is the QuickBooks PC on?` }
+    else if ((now - Date.parse(at)) / HOUR > QBWC_STALL_MINUTES / 60) {
+      level = 'warning'
+      message = `Last connected ${ago(at, now)}; it should every 15 minutes. Is the QuickBooks PC on? If the Web Connector says "another update in progress", exit it fully and reopen it.`
+    }
     else { level = 'ok'; message = `Connected ${ago(at, now)}.` }
     out.push({ key: 'qbwc', label: 'QuickBooks Web Connector', href: '/admin/quickbooks', level, message, lastRun: at })
   }
@@ -212,6 +219,9 @@ export function jobHealth(i: JobHealthInputs, now: number = Date.now()): JobHeal
 
   return out
 }
+
+/** No Web Connector call for this long = two missed 15-minute check-ins. */
+export const QBWC_STALL_MINUTES = 35
 
 /** The customer pull only runs on request; after a month, new customers and Rep changes are missing. */
 export const CUSTOMER_PULL_STALE_HOURS = 30 * 24

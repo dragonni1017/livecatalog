@@ -32,6 +32,13 @@ describe('jobHealth', () => {
     expect(level({ ...healthy, customerRun: { started_at: hoursAgo(11), status: 'off', message: 'Turned off: SYNC_CUSTOMERS_ENABLED is not true.' } }, 'customer_sync')).toMatchObject({ level: 'off' })
   })
 
+  it('the Web Connector is flagged after two missed check-ins, not one', () => {
+    expect(level({ ...healthy, qbSessionAt: hoursAgo(31 / 60) }, 'qbwc').level).toBe('ok')
+    const stalled = level({ ...healthy, qbSessionAt: hoursAgo(40 / 60) }, 'qbwc')
+    expect(stalled.level).toBe('warning')
+    expect(stalled.message).toMatch(/another update in progress/)
+  })
+
   it('a refused show/hide run asks for Apply anyway', () => {
     expect(level({ ...healthy, wooRun: { ...healthy.wooRun!, status: 'refused' } }, 'woo_visibility').message).toMatch(/Apply anyway/)
   })
