@@ -8,6 +8,8 @@ import { stripCsSuffix } from '@/lib/pack'
 export interface DupGroupView {
   id: string
   dismissed: boolean
+  /** Hand-flagged group: why it's here. */
+  reason: string | null
   products: {
     id: string
     sku: string
@@ -69,6 +71,7 @@ export default function DuplicateGroups({ groups }: { groups: DupGroupView[] }) 
                 {busy === g.id ? 'Saving…' : g.dismissed ? 'Put back on the list' : 'Not duplicates'}
               </button>
             </div>
+            {g.reason && <p className="mt-1 text-sm text-gray-600">{g.reason}</p>}
             {error?.key === g.id && <p role="alert" className="mt-1 text-sm text-red-700">{error.text}</p>}
             <table className="mt-3 w-full table-fixed text-sm">
               <thead>

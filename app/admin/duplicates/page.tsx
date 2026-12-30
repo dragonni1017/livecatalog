@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { getAdminClient } from '@/lib/supabase'
 import { resolveCdnImage } from '@/lib/image'
 import { extractPackSpec } from '@/lib/pack'
-import { DUP_DISMISS, DUP_REOPEN, dismissedGroups, findDuplicateGroups, type DecisionRow } from '@/lib/duplicates'
+import { DUP_DISMISS, DUP_REOPEN, dismissedGroups, findDuplicateGroups, withFlaggedGroups, type DecisionRow } from '@/lib/duplicates'
 import DuplicateGroups, { type DupGroupView } from '@/components/admin/DuplicateGroups'
 import type { Metadata } from 'next'
 
@@ -40,7 +40,8 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
     products.push(...((data ?? []) as Row[]))
     if (!data || data.length < 1000) break
   }
-  const groups = findDuplicateGroups(products.filter((p) => p.sku && p.name))
+  const named = products.filter((p) => p.sku && p.name)
+  const groups = withFlaggedGroups(findDuplicateGroups(named), named)
 
   const { data: decisionData, error: decisionError } = await db
     .from('audit_log')
@@ -53,6 +54,7 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
   const views: DupGroupView[] = groups.map((g) => ({
     id: g.id,
     dismissed: dismissed.has(g.id),
+    reason: g.reason ?? null,
     products: g.products.map((p) => ({
       id: p.id,
       sku: p.sku,

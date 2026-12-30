@@ -43,7 +43,18 @@ export interface DupGroup<T> {
   id: string
   key: string
   products: T[]
+  /** Why a hand-flagged group is on the list (FLAGGED_DUPLICATES). */
+  reason?: string
 }
+
+// Pairs the name match can't see (different names, or a reason worth
+// showing), found by eye in the 2026-12-29 photo review. A pair shows only
+// while 2+ of its SKUs are on the website; once one is hidden it drops off.
+export const FLAGGED_DUPLICATES: { skus: string[]; reason: string }[] = [
+  { skus: ['F286606-PUR', 'F286606-Purp'], reason: 'Same product and same photo under two SKUs (Lilac vs Purple).' },
+  { skus: ['F286884', 'F286886'], reason: 'Both royal blue 2.5cm ribbon; F286886 is just named "Ribbon 2.5cm".' },
+  { skus: ['T641166', 'T641666'], reason: 'T641666’s photo is captioned "T641166 - 13in Rainbow".' },
+]
 
 /** Groups of 2+ products sharing a dupKey, biggest first, then by name. */
 export function findDuplicateGroups<T extends DupCandidate>(products: T[]): DupGroup<T>[] {
@@ -60,6 +71,29 @@ export function findDuplicateGroups<T extends DupCandidate>(products: T[]): DupG
       return { id: groupId(sorted.map((p) => p.id)), key, products: sorted }
     })
     .sort((a, b) => b.products.length - a.products.length || a.key.localeCompare(b.key))
+}
+
+/**
+ * Adds the hand-flagged pairs to the name-matched groups. A pair the name
+ * match already found just gains its reason; SKUs match case-insensitively.
+ */
+export function withFlaggedGroups<T extends DupCandidate>(
+  groups: DupGroup<T>[],
+  products: T[],
+  flagged = FLAGGED_DUPLICATES,
+): DupGroup<T>[] {
+  const bySku = new Map(products.map((p) => [p.sku.trim().toUpperCase(), p]))
+  const out = groups.map((g) => ({ ...g }))
+  for (const f of flagged) {
+    const members = [...new Set(f.skus.map((s) => bySku.get(s.toUpperCase())).filter((p): p is T => !!p))]
+      .sort((a, b) => a.sku.localeCompare(b.sku))
+    if (members.length < 2) continue
+    const ids = new Set(members.map((p) => p.id))
+    const same = out.find((g) => g.products.length === ids.size && g.products.every((p) => ids.has(p.id)))
+    if (same) same.reason = f.reason
+    else out.push({ id: groupId([...ids]), key: dupKey(members[0].name), products: members, reason: f.reason })
+  }
+  return out
 }
 
 export interface DecisionRow {

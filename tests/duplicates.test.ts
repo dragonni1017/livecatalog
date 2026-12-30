@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import { DUP_DISMISS, DUP_REOPEN, dismissedGroups, dupKey, findDuplicateGroups, groupId, isGroupId } from '../lib/duplicates'
+import { DUP_DISMISS, DUP_REOPEN, FLAGGED_DUPLICATES, dismissedGroups, dupKey, findDuplicateGroups, groupId, isGroupId, withFlaggedGroups } from '../lib/duplicates'
 
 // "Possible duplicates" (/admin/duplicates): same name under different SKUs.
 
@@ -32,6 +32,31 @@ describe('findDuplicateGroups', () => {
       ['hammerhead shark', ['3D801229', 'D751121']],
     ])
     expect(g[1].id).toBe('p1+p3')
+  })
+})
+
+describe('withFlaggedGroups', () => {
+  const p = (id: string, sku: string, name: string) => ({ id, sku, name })
+  const flagged = [
+    { skus: ['A1-PUR', 'A1-Purp'], reason: 'same photo' },
+    { skus: ['B1', 'B2'], reason: 'captioned B1' },
+    { skus: ['C1', 'C2'], reason: 'one is hidden' },
+  ]
+  it('adds pairs the name match misses, explains ones it found, skips ones not both on the site', () => {
+    const products = [
+      p('p1', 'A1-PUR', 'Lilac Paper'), p('p2', 'A1-Purp', 'Purple Paper'),
+      p('p3', 'B1', 'Dragon'), p('p4', 'B2', 'Dragon'),
+      p('p5', 'C1', 'Cup'),
+    ]
+    const g = withFlaggedGroups(findDuplicateGroups(products), products, flagged)
+    expect(g.map((x) => [x.id, x.products.map((y) => y.sku), x.reason])).toEqual([
+      ['p3+p4', ['B1', 'B2'], 'captioned B1'],
+      ['p1+p2', ['A1-PUR', 'A1-Purp'], 'same photo'],
+    ])
+  })
+
+  it('the real list has pairs of distinct SKUs', () => {
+    for (const f of FLAGGED_DUPLICATES) expect(new Set(f.skus.map((s) => s.toUpperCase())).size).toBeGreaterThan(1)
   })
 })
 
