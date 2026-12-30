@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  classifyPhoto, dropTypingPrefixes, heldPricesCheck, looksLikeCode, lowStockEmailCheck, priceDisplayCheck,
+  classifyPhoto, dropTypingPrefixes, heldPricesCheck, looksLikeCode, lowStockEmailCheck, photoQualityCheck, priceDisplayCheck,
   staleReviewCheck, summarizeSearches, syncCheck, visibleProductsCheck, type VisibleProduct,
 } from '@/lib/catalog-health'
 
@@ -81,5 +81,28 @@ describe('classifyPhoto', () => {
     expect(classifyPhoto({ ok: true, status: 200, contentType: 'image/jpeg', bytes: 0 })).toBe('ok')
     expect(classifyPhoto({ ok: false, status: 404, contentType: 'text/html', bytes: 0 })).toBe('broken')
     expect(classifyPhoto({ ok: true, status: 200, contentType: 'text/html', bytes: 900 })).toBe('broken')
+  })
+})
+
+describe('photoQualityCheck', () => {
+  const p = (id: string, visible = true) => ({ id, sku: id.toUpperCase(), name: `Item ${id}`, image_url: `https://h/${id}.png`, visible })
+  const c = (id: string, level: 'ok' | 'warn' | 'hold', message = '') => ({ image_url: `https://h/${id}.png`, level, issues: message ? [{ code: 'x', level, message }] : [] })
+
+  it('before the migration: says how to set it up', () => {
+    expect(photoQualityCheck([p('a')], null)).toMatchObject({ level: 'look', summary: expect.stringContaining('0126') })
+  })
+
+  it('all checked and fine: OK, and still says what needs a person', () => {
+    const r = photoQualityCheck([p('a'), p('b')], [c('a', 'ok'), c('b', 'ok')])
+    expect(r.level).toBe('ok')
+    expect(r.summary).toMatch(/^2 of 2 visible photos checked, none unusable\. Wrong products/)
+  })
+
+  it('unusable on a visible product is a problem; held and poor ones are listed after it', () => {
+    const r = photoQualityCheck([p('a'), p('b'), p('c', false), p('d')], [c('a', 'hold', 'Tiny.'), c('b', 'warn', "Background isn't white."), c('c', 'hold', "Doesn't load.")])
+    expect(r.level).toBe('problem')
+    expect(r.summary).toMatch(/^2 of 3 visible photos checked, the rest over the next nights, 1 unusable, 1 product kept hidden by a bad photo, 1 to improve\./)
+    expect(r.items?.map((i) => `${i.label}|${i.detail}`)).toEqual(['A Item a|Tiny.', "C Item c|Hidden: Doesn't load.", "B Item b|Background isn't white."])
+    expect(photoQualityCheck([p('b')], [c('b', 'warn', 'Small.')]).level).toBe('look')
   })
 })

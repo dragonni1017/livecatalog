@@ -115,6 +115,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   job_runs: 'run log',
   job_locks: 'locks',
   woo_visibility_runs: 'run log',
+  photo_checks: 'measured again from the photos (lib/photo-check.ts)',
   waiting_snapshots: 'rebuilt daily',
   email_log: 'log',
   error_log: 'log',

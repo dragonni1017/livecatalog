@@ -43,6 +43,8 @@ interface Outcome {
   hiddenNow: HiddenAfterPhoto[]
   /** Were hidden only for want of a photo; now on the storefront (migration 0104). */
   shownNow: { id: string; sku: string; name: string }[]
+  /** Waiting for a photo, but the new one failed the automatic check (lib/photo-check.ts): still hidden. */
+  photoHeld: { id: string; sku: string; name: string; reason: string }[]
 }
 
 // Products per signature + save round trip. Small so that a signature is
@@ -209,7 +211,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
     setBusy(true)
     setError(null)
     setOutcome(null)
-    const total: Outcome = { updated: 0, skipped: [], failures: [], hiddenNow: [], shownNow: [] }
+    const total: Outcome = { updated: 0, skipped: [], failures: [], hiddenNow: [], shownNow: [], photoHeld: [] }
     setProgress({ done: 0, total: todo.length })
 
     try {
@@ -273,6 +275,7 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
             total.failures.push(...json.failures)
             total.hiddenNow.push(...(json.hiddenNow ?? []))
             total.shownNow.push(...(json.shownNow ?? []))
+            total.photoHeld.push(...(json.photoHeld ?? []))
           }
         }
 
@@ -435,6 +438,16 @@ export default function CleanupPhotoDrop({ products }: { products: Product[] }) 
               {outcome.shownNow.length} now on the storefront: they were hidden only until they had a photo.
               <span className="block text-xs text-gray-600">{outcome.shownNow.map((p) => p.sku).join(', ')}</span>
             </p>
+          )}
+          {outcome.photoHeld.length > 0 && (
+            <div className="mt-2 text-red-700">
+              {outcome.photoHeld.length} still hidden: the photo isn&apos;t usable. Upload a better one.
+              <ul className="mt-1 space-y-0.5 text-xs">
+                {outcome.photoHeld.map((p) => (
+                  <li key={p.id}><span className="font-mono">{p.sku}</span> <span className="text-gray-600">{p.reason}</span></li>
+                ))}
+              </ul>
+            </div>
           )}
           <ShowAfterPhoto products={outcome.hiddenNow} />
           {outcome.failures.length > 0 && (

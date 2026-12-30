@@ -232,3 +232,52 @@ export function classifyPhoto(r: PhotoResponse): PhotoVerdict {
   if (r.bytes > 0 && r.bytes < TINY_PHOTO_BYTES) return 'tiny'
   return 'ok'
 }
+
+export interface PhotoCheckRow {
+  image_url: string
+  level: 'ok' | 'warn' | 'hold'
+  issues: { code: string; level: string; message: string }[]
+}
+
+export interface PhotoProduct {
+  id: string
+  sku: string
+  name: string
+  image_url: string
+  /** On the storefront now (else waiting for a photo). */
+  visible: boolean
+}
+
+/**
+ * The automatic photo check (lib/photo-check.ts): unusable photos on visible
+ * products are a problem; products kept hidden by a bad photo, and photos
+ * that work but look poor, are to look at. `checks` null = migration 0126
+ * not applied.
+ */
+export function photoQualityCheck(products: PhotoProduct[], checks: PhotoCheckRow[] | null): Check {
+  const base = { key: 'photo-quality', title: 'Photo quality' }
+  if (!checks) return { ...base, level: 'look', summary: 'Not set up yet: run migration 0126_photo_checks.sql.' }
+  const byUrl = new Map(checks.map((c) => [c.image_url, c]))
+  const visible = products.filter((p) => p.visible)
+  const checked = visible.filter((p) => byUrl.has(p.image_url.trim())).length
+  const of = (p: PhotoProduct) => byUrl.get(p.image_url.trim())
+  const unusable = visible.filter((p) => of(p)?.level === 'hold')
+  const held = products.filter((p) => !p.visible && of(p)?.level === 'hold')
+  const poor = visible.filter((p) => of(p)?.level === 'warn')
+  const item = (p: PhotoProduct, prefix = '') => ({
+    label: `${p.sku} ${p.name}`,
+    detail: prefix + (of(p)?.issues ?? []).map((i) => i.message).join(' '),
+    href: `/product/${p.id}`,
+  })
+  const parts = [`${checked.toLocaleString()} of ${plural(visible.length, 'visible photo')} checked`]
+  if (checked < visible.length) parts.push(`the rest over the next nights`)
+  parts.push(unusable.length ? `${unusable.length} unusable` : 'none unusable')
+  if (held.length) parts.push(`${plural(held.length, 'product')} kept hidden by a bad photo`)
+  if (poor.length) parts.push(`${poor.length} to improve`)
+  return {
+    ...base,
+    level: unusable.length ? 'problem' : held.length || poor.length ? 'look' : 'ok',
+    summary: parts.join(', ') + ". Wrong products and black patches from a bad cut-out still need a person's eye.",
+    items: [...unusable.map((p) => item(p)), ...held.map((p) => item(p, 'Hidden: ')), ...poor.map((p) => item(p))],
+  }
+}

@@ -3,9 +3,9 @@ import { isSmtpConfigured } from '@/lib/email'
 import { getLowStockSettings } from '@/lib/alert-settings'
 import { NO_RESULTS_PREFIX, type DemandEvent } from '@/lib/hidden-search-demand'
 import {
-  heldPricesCheck, lowStockEmailCheck, priceDisplayCheck, searchCheck, staleReviewCheck, summarizeSearches,
+  heldPricesCheck, lowStockEmailCheck, photoQualityCheck, priceDisplayCheck, searchCheck, staleReviewCheck, summarizeSearches,
   syncCheck, visibleProductsCheck, LEVEL_ORDER,
-  type Check, type CodeLookup, type SearchSummary, type SyncRun, type VisibleProduct,
+  type Check, type CodeLookup, type PhotoCheckRow, type PhotoProduct, type SearchSummary, type SyncRun, type VisibleProduct,
 } from '@/lib/catalog-health'
 
 type Db = ReturnType<typeof getAdminClient>
@@ -41,7 +41,7 @@ export interface CatalogHealth {
 
 export async function loadCatalogHealth(db: Db, nowMs = Date.now()): Promise<CatalogHealth> {
   const since = new Date(nowMs - SEARCH_DAYS * 86_400_000).toISOString()
-  const [visible, syncRow, held, pending, display, lowStock, codes, zero, totalSearches] = await Promise.all([
+  const [visible, syncRow, held, pending, display, lowStock, codes, zero, totalSearches, photoProducts, photoChecks] = await Promise.all([
     safe('visible products', () => pageAll<VisibleProduct>((a, b) =>
       db.from('products').select('id, sku, name, price_cents, image_url, needs_photo').eq('is_active', true).eq('manually_hidden', false).order('sku').range(a, b))),
     safe('sync run', async () => {
@@ -90,6 +90,21 @@ export async function loadCatalogHealth(db: Db, nowMs = Date.now()): Promise<Cat
       if (error) throw new Error(error.message)
       return count ?? 0
     }),
+    safe('photo products', async () => {
+      const rows = await pageAll<{ id: string; sku: string; name: string; image_url: string; manually_hidden: boolean; awaiting_photo: boolean | null }>((a, b) =>
+        db.from('products').select('id, sku, name, image_url, manually_hidden, awaiting_photo').eq('is_active', true).not('image_url', 'is', null).order('sku').range(a, b))
+      return rows.filter((r) => r.image_url?.trim() && (!r.manually_hidden || r.awaiting_photo))
+        .map((r): PhotoProduct => ({ id: r.id, sku: r.sku, name: r.name, image_url: r.image_url, visible: !r.manually_hidden }))
+    }),
+    // Wrapped: { rows: null } = migration 0126 not applied, null = the query failed.
+    safe('photo checks', async () => {
+      try {
+        return { rows: await pageAll<PhotoCheckRow>((a, b) => db.from('photo_checks').select('image_url, level, issues').order('image_url').range(a, b)) }
+      } catch (e) {
+        if (/photo_checks/.test(e instanceof Error ? e.message : '')) return { rows: null }
+        throw e
+      }
+    }),
   ])
 
   const checks: Check[] = []
@@ -103,6 +118,7 @@ export async function loadCatalogHealth(db: Db, nowMs = Date.now()): Promise<Cat
   add('Prices on the storefront', display != null, () => priceDisplayCheck(display!.show_price_listing, display!.show_price_detail))
   add('Prices waiting for Erply', held != null, () => heldPricesCheck(held!))
   add('Price Review queue', pending != null, () => staleReviewCheck(pending!))
+  add('Photo quality', photoProducts != null && photoChecks != null, () => photoQualityCheck(photoProducts!, photoChecks!.rows))
 
   let search: SearchSummary | null = null
   if (zero && codes && totalSearches != null) {
