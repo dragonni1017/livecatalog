@@ -1,7 +1,11 @@
 # Erply warehouse sales → QuickBooks: plan and questions
 
-Status: **plan, nothing built** (2026-12-03). Needs answers from whoever keeps
-the books (section 1) before any code.
+Status: **plan, nothing built** (2026-12-03; build steps added 2026-12-30,
+section 5). Needs answers from whoever keeps the books (section 1) before any
+code, **and** real register sales to key: measured 2026-12-30, Erply has no
+register sales in the last year (see section 5). The weekly register-sales
+watch (`lib/register-sales-run.ts`, job `register_sales`) warns on the
+dashboard as soon as the register is used; that's the trigger to build.
 
 The questions in section 1, rewritten as a plain-language answer sheet for the
 bookkeeper (2026-12-17): `docs/ERPLY-SALES-BOOKKEEPER-HANDOFF.md`.
@@ -74,3 +78,93 @@ branch + admin screen + tests), similar to the lyusa.app order flow.
 Warehouse register sales must be entered in QuickBooks by hand, or the
 register shouldn't be used for sales yet. Erply's own reports (Sales →
 Sales documents, filtered to the Warehouse register) list what needs keying.
+
+## 5. Build steps (added 2026-12-30)
+
+### What Erply actually has (measured 2026-12-30, read-only)
+
+All sales documents, last 365 days: **13**.
+
+- 10 `INVWAYBILL` from register "ly-usa.com" (2026-08-21 → 2026-10-16)
+- 3 `ORDER` from register "Warehouse" (2026-08-11 → 08-12): orders, not sales
+- **0 `CASHINVOICE`** (register sales), **0 `CREDITINVOICE`** (returns)
+
+So nothing would be keyed today. Build when the `register_sales` watch shows
+sales (or the owner sets a go-live date for the register), and the bookkeeper
+sheet is back. Question 7 matters less than it looked: ly-usa.com sends about
+one invoice a month to Erply, and none since 2026-10-16.
+
+### Three phases, one PR each
+
+Each phase is useful alone and safe to stop after.
+
+**Phase 1: pull and show (no QuickBooks writes).** Migration `0127` (next
+free number at time of writing; check first): table `erply_sales_qb_queue`,
+primary key the Erply document id, columns for type, number, date, register,
+Erply client id, totals, payments (jsonb), lines (jsonb: SKU, qty, net price,
+line total), status (`pending` / `held` / `keyed` / `skipped` / `error`),
+hold reason, QuickBooks TxnID, keyed_at. Grants looped over `pg_roles`, RLS
+on, no policies; listed in `lib/backup.ts` (back it up: it is the only record
+of what was keyed). A daily pull in `/api/sync` (and a "Pull now" button) reads
+`getSalesDocuments` with `confirmed=1`, `getRowsForAllInvoices=1`, for
+warehouse 1 / register "Warehouse" only, since the cut-over date (question 8),
+and inserts new ids with `ignoreDuplicates` (every row carries every key).
+`/admin/erply-sales` lists them with what each *would* become. This alone
+replaces Erply's report as the list of what to key by hand.
+
+**Phase 2: key into QuickBooks.** New qbXML builders and parsers in
+`lib/qbxml.ts`, next to `buildSalesOrderAddRq`, per question 1:
+`SalesReceiptAdd` (paid sale), `InvoiceAdd` (on account), `CreditMemoAdd`
+(return, question 5). The Web Connector (`app/api/qbwc/route.ts`,
+`handleSendRequestXML`) takes queued rows **after** `qb_sync_queue` is empty,
+one per round trip, with a new `pending_request_kind`. Reuse, don't copy:
+
+- items: `buildItemQueryRq` / `buildItemAddRq` (SKU = QuickBooks item name;
+  the income account from question 10, `QB_INCOME_ACCOUNT_NAME` by default)
+- customers: walk-in (Erply client 3) → the one customer from question 2;
+  named customers matched the way `qb_customer_links` matches website
+  orders; no confident match → `held` with the reason, never a guess
+- payments: a fixed map from Erply payment type to QuickBooks payment method
+  and deposit account (question 4), in one small pure module with tests;
+  an unmapped type holds the sale
+- tax: question 6; if all sales are exempt, send no tax fields, as
+  `buildSalesOrderAddRq` does today (QuickBooks applies the customer's own
+  tax code), and make the walk-in customer non-taxable in QuickBooks
+
+Exactly-once: the TxnID is stored with the row in the same update that marks
+it `keyed`, and a row is only sent while `pending`. Before sending, a
+`SalesReceiptQuery` by RefNumber (the Erply number) catches a sale keyed by
+hand or by an earlier session that died before saving the TxnID; a match is
+marked `keyed` with that TxnID instead of keying again. A QuickBooks error
+stops that one sale (`error`, message shown, Retry button), never the queue.
+
+Ships switched off (a constant in code, like `INVOICES_ENABLED` in
+`lib/customer-invoices.ts`, so no Vercel setting is needed), so it can be
+merged before the start date and turned on with a one-line PR.
+
+**Phase 3: day-to-day.** A dashboard Background jobs line ("N register sales
+keyed yesterday, M held"), held/error sales on the Waiting page, and an audit
+row per keyed sale. If question 9 is "approve first", an Approve-day button on
+`/admin/erply-sales` moves that day's rows from `held` to `pending`.
+
+### What each answer changes
+
+| Question | Changes |
+|---|---|
+| 1. Receipt / invoice / daily summary | Which builder; a daily summary would instead group a day's rows into one receipt per payment type |
+| 2–3. Customers | Walk-in customer name; whether named customers are matched at all |
+| 4. Payment types | The payment map; deposit account per type |
+| 5. Returns | `CreditMemoAdd` or `ReceiptRefund` for `CREDITINVOICE` |
+| 6. Tax | The tax code on each line |
+| 7. ly-usa.com | Whether register "ly-usa.com" is pulled too |
+| 8. Start date | The pull's earliest date; the hand-keying stop |
+| 9. Review | Straight through vs. the Approve-day button |
+| 10. Income account | The account for items QuickBooks doesn't have yet |
+
+### Tests
+
+Offline, like the website-order flow: qbXML builders and parsers against
+fixed XML; the payment map; the pull's duplicate guard; the Web Connector
+branch (keyed once, held on no match, error stops one sale, the query-first
+guard). Live: one real register sale end to end on the start date, read back
+in QuickBooks before anyone stops keying by hand.
