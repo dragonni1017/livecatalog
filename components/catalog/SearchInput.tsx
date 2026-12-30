@@ -261,7 +261,7 @@ export default function SearchInput() {
               }`}
             >
               {/* Product image or placeholder */}
-              <div className="flex-shrink-0 w-10 h-10 rounded overflow-hidden bg-gray-100">
+              <div className="flex-shrink-0 w-10 h-10 rounded overflow-hidden bg-white">
                 {item.image_url ? (
                   <Image
                     // Sized by Cloudinary rather than handed raw to Vercel's
@@ -272,7 +272,7 @@ export default function SearchInput() {
                     alt={item.name}
                     width={40}
                     height={40}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain"
                   />
                 ) : (
                   <div className="w-full h-full bg-gray-200" />

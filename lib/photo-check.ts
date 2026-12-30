@@ -20,7 +20,7 @@ type Db = { from: (t: string) => any }
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
 export type PhotoLevel = 'ok' | 'warn' | 'hold'
-export type PhotoIssueCode = 'broken' | 'unreadable' | 'tiny' | 'blank' | 'black' | 'small' | 'background' | 'bmp' | 'duplicate'
+export type PhotoIssueCode = 'broken' | 'unreadable' | 'tiny' | 'blank' | 'black' | 'small' | 'background' | 'bmp' | 'duplicate' | 'filename'
 export interface PhotoIssue { code: PhotoIssueCode; level: Exclude<PhotoLevel, 'ok'>; message: string }
 
 export interface PhotoMetrics {
@@ -80,6 +80,27 @@ export function baseSku(sku: string): string {
 }
 
 /** The 512px PNG Cloudinary makes of any upload (PNG so .bmp and .webp decode too). Other hosts: as is. */
+/**
+ * A Cloudinary photo whose file is named for another product: uploads are
+ * named by SKU (receiving convention), so "T641166.jpg" on T641666 is a
+ * mix-up. Another size of the same item (same base SKU) is fine, and so is a
+ * file named for two codes when one is this product's (SKU "T642153 /
+ * LW57895", file "T642153_LW57895"). 2,892 of 2,906 photos matched exactly
+ * on 2026-12-30, none were wrong.
+ */
+export function fileNameIssue(url: string, sku: string): PhotoIssue | null {
+  if (!url.includes('res.cloudinary.com') || !sku.trim()) return null
+  const last = url.split('?')[0].split('/').pop() ?? ''
+  let name: string
+  try { name = decodeURIComponent(last) } catch { name = last }
+  name = name.replace(/\.[a-z0-9]+$/i, '').trim().toUpperCase()
+  if (!name) return null
+  const parts = (s: string) => s.split(/[_\s/]+/).filter(Boolean).map(baseSku)
+  const want = new Set(parts(sku))
+  if (parts(name).some((p) => want.has(p))) return null
+  return { code: 'filename', level: 'warn', message: `File is named "${name}", not ${sku.trim().toUpperCase()}: check it's this product's photo.` }
+}
+
 export function measureUrl(url: string): string {
   return url.includes('/image/upload/') ? url.replace('/image/upload/', '/image/upload/w_512,h_512,c_limit,f_png/') : url
 }
@@ -195,6 +216,8 @@ export async function checkPhotos(db: Db, items: PhotoToCheck[], opts: { fetchIm
         throw e
       }
       const issues = m.ok ? judgePhoto(m.metrics) : [m.issue]
+      const misnamed = fileNameIssue(url, item.sku)
+      if (misnamed) issues.push(misnamed)
       if (m.ok) {
         const dup = await findSamePicture(db, item, m, known, fetchImpl)
         if (dup) issues.push({ code: 'duplicate', level: 'warn', message: `Same picture as ${dup}: check it's the right product.` })
