@@ -101,7 +101,12 @@ export async function measurePhoto(url: string, fetchImpl: Fetch = fetch): Promi
   if (res.status >= 500 || res.status === 429) throw new PhotoCheckRetry(`HTTP ${res.status}`)
   if (!res.ok) return { ok: false, issue: { code: 'broken', level: 'hold', message: `Doesn't load (HTTP ${res.status}).` } }
   const buf = Buffer.from(await res.arrayBuffer())
-  const { default: sharp } = await import('sharp')
+  // Next's optional dependency, installed on Vercel. Missing: the check is
+  // skipped (products released as before), never a release that stops.
+  let sharp: typeof import('sharp')
+  try { sharp = (await import('sharp')).default } catch (e) {
+    throw new PhotoChecksUnavailable(`image library not available: ${e instanceof Error ? e.message : String(e)}`)
+  }
   try {
     const flat = () => sharp(buf).flatten({ background: '#ffffff' })
     const meta = await sharp(buf).metadata()
@@ -275,7 +280,13 @@ export async function checkNewPhotos(db: Db, opts: { limit?: number; fetchImpl?:
   const seen = new Set(done.map((d) => d.image_url))
   const todo = prods.filter((p) => p.image_url?.trim() && !seen.has(p.image_url.trim()))
   const batch = todo.slice(0, opts.limit ?? 150)
-  const results = await checkPhotos(db, batch.map((p) => ({ url: p.image_url!, productId: p.id, sku: p.sku })), { fetchImpl: opts.fetchImpl })
+  let results: Map<string, PhotoResult>
+  try {
+    results = await checkPhotos(db, batch.map((p) => ({ url: p.image_url!, productId: p.id, sku: p.sku })), { fetchImpl: opts.fetchImpl })
+  } catch (e) {
+    if (e instanceof PhotoChecksUnavailable) return { skipped: e.message }
+    throw e
+  }
   const levels = [...results.values()]
   return { checked: results.size, hold: levels.filter((r) => r.level === 'hold').length, warn: levels.filter((r) => r.level === 'warn').length, remaining: todo.length - results.size }
 }
