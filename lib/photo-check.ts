@@ -103,7 +103,7 @@ export async function measurePhoto(url: string, fetchImpl: Fetch = fetch): Promi
   const buf = Buffer.from(await res.arrayBuffer())
   // Next's optional dependency, installed on Vercel. Missing: the check is
   // skipped (products released as before), never a release that stops.
-  let sharp: typeof import('sharp')
+  let sharp: (typeof import('sharp'))['default']
   try { sharp = (await import('sharp')).default } catch (e) {
     throw new PhotoChecksUnavailable(`image library not available: ${e instanceof Error ? e.message : String(e)}`)
   }
