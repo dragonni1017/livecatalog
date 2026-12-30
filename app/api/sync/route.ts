@@ -225,9 +225,20 @@ export async function GET(request: NextRequest) {
       photoCheck = { error: err instanceof Error ? err.message : String(err) }
     }
 
+    // 7. Name review rows whose product was renamed after they were queued:
+    // updated or skipped, so Approve isn't refused (lib/name-review-refresh.ts).
+    let nameReview: unknown = { skipped: 'not run' }
+    try {
+      const { refreshNameReview } = await import('@/lib/name-review-refresh')
+      nameReview = await refreshNameReview(db)
+    } catch (err) {
+      console.error('[sync] name review refresh failed (non-fatal):', err)
+      nameReview = { error: err instanceof Error ? err.message : String(err) }
+    }
+
     const elapsed = Date.now() - startedAt
     console.log(`[sync] Done in ${elapsed}ms — inserted:${result.inserted} updated:${result.updated} deactivated:${result.deactivated} errors:${result.errors.length} stockSync:${JSON.stringify(stockSync)}`)
-    await recordSyncRun(db, { source: 'cron', startedAt, result, details: { stockSync, stockDrift, lowStock, abandonedCarts, certReminders, photoRelease, photoCheck } })
+    await recordSyncRun(db, { source: 'cron', startedAt, result, details: { stockSync, stockDrift, lowStock, abandonedCarts, certReminders, photoRelease, photoCheck, nameReview } })
 
     return NextResponse.json({
       ok: true,

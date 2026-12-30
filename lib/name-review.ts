@@ -5,6 +5,7 @@
 // expected old name). These helpers decide whether that run counts as done.
 
 import type { NameChangeRow } from '@/lib/product-name-fix'
+import { parseProductName } from '@/lib/product-naming'
 
 export type NameReviewAction = 'approve' | 'skip' | 'reopen'
 
@@ -50,4 +51,33 @@ export function renameSucceeded(rows: NameChangeRow[]): boolean {
 /** One line for the screen and the audit log: "erply: updated + verified; …". */
 export function summarizeRename(rows: NameChangeRow[]): string {
   return rows.map((r) => `${r.system}: ${r.status}`).join('; ')
+}
+
+/**
+ * What to do with a pending row whose product name changed after it was
+ * queued (the rename guard refuses a row whose current_name is out of date):
+ * - 'ending': only the pack-size ending was added ("Cow" → "Cow - 1/pk
+ *   240bx/cs cs.240"): store the live name, add the ending to the suggestion
+ * - 'renamed': renamed some other way (often approved in another batch):
+ *   skip it; Reopen still works
+ * - null: still current (or the product is gone): leave it alone
+ */
+export type NameReviewRefresh =
+  | { kind: 'ending'; current_name: string; suggested_name: string | null }
+  | { kind: 'renamed' }
+  | null
+
+export function refreshNameReviewRow(
+  row: { current_name: string; suggested_name: string | null },
+  liveName: string | null | undefined,
+): NameReviewRefresh {
+  if (liveName == null || liveName === row.current_name) return null
+  const stored = row.current_name.trim()
+  const live = parseProductName(liveName)
+  if (stored && !parseProductName(stored).spec && live.spec && live.base === stored && liveName.startsWith(stored)) {
+    const ending = liveName.slice(stored.length)
+    const s = row.suggested_name?.trim() || null
+    return { kind: 'ending', current_name: liveName, suggested_name: s && !parseProductName(s).spec ? s + ending : s }
+  }
+  return { kind: 'renamed' }
 }
