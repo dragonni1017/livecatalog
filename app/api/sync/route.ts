@@ -208,15 +208,26 @@ export async function GET(request: NextRequest) {
     try {
       const { releasePhotoHolds } = await import('@/lib/photo-release')
       const r = await releasePhotoHolds(db, { actor: 'cron /api/sync (photo added)' })
-      photoRelease = r.unavailable ? { skipped: 'migration 0104 not applied' } : { shown: r.shown.map((s) => s.sku) }
+      photoRelease = r.unavailable ? { skipped: 'migration 0104 not applied' } : { shown: r.shown.map((s) => s.sku), held: r.held.map((h) => h.sku) }
     } catch (err) {
       console.error('[sync] photo release failed (non-fatal):', err)
       photoRelease = { error: err instanceof Error ? err.message : String(err) }
     }
 
+    // 6. Photos not checked yet (set any way), a batch a night: results on
+    // /admin/catalog-health (lib/photo-check.ts).
+    let photoCheck: unknown = { skipped: 'not run' }
+    try {
+      const { checkNewPhotos } = await import('@/lib/photo-check')
+      photoCheck = await checkNewPhotos(db, { limit: 150 })
+    } catch (err) {
+      console.error('[sync] photo check failed (non-fatal):', err)
+      photoCheck = { error: err instanceof Error ? err.message : String(err) }
+    }
+
     const elapsed = Date.now() - startedAt
     console.log(`[sync] Done in ${elapsed}ms — inserted:${result.inserted} updated:${result.updated} deactivated:${result.deactivated} errors:${result.errors.length} stockSync:${JSON.stringify(stockSync)}`)
-    await recordSyncRun(db, { source: 'cron', startedAt, result, details: { stockSync, stockDrift, lowStock, abandonedCarts, certReminders, photoRelease } })
+    await recordSyncRun(db, { source: 'cron', startedAt, result, details: { stockSync, stockDrift, lowStock, abandonedCarts, certReminders, photoRelease, photoCheck } })
 
     return NextResponse.json({
       ok: true,

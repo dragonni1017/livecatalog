@@ -7,8 +7,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // UPDATE find nothing (the row changed between the read and the write).
 
 type Row = Record<string, unknown>
-const st = vi.hoisted(() => ({ rows: [] as Row[], audits: [] as Row[], missingColumn: false, raceIds: new Set<string>() }))
+const st = vi.hoisted(() => ({ rows: [] as Row[], audits: [] as Row[], missingColumn: false, raceIds: new Set<string>(), badPhotos: new Map<string, string>() }))
 vi.mock('../lib/audit', () => ({ logAudit: async (a: Row) => { st.audits.push(a) } }))
+// The photo check (lib/photo-check.ts, tested in photo-check.test.ts): ids in st.badPhotos fail it.
+vi.mock('../lib/photo-check', () => ({
+  photoBlocks: async (_db: unknown, ps: { id: string }[]) => new Map(ps.filter((p) => st.badPhotos.has(p.id)).map((p) => [p.id, st.badPhotos.get(p.id)!])),
+}))
 
 function from() {
   const filters: ((r: Row) => boolean)[] = []
@@ -47,6 +51,7 @@ beforeEach(() => {
   st.audits = []
   st.missingColumn = false
   st.raceIds = new Set()
+  st.badPhotos = new Map()
   st.rows = [
     P('a'),                                    // ready: shown
     P('b', { image_url: null }),               // still no photo
@@ -73,7 +78,7 @@ describe('releasePhotoHolds', () => {
     const r = await releasePhotoHolds(db, { ids: ['z', 'f'], actor: 'admin' })
     expect(r.shown.map((s) => s.sku)).toEqual(['Z'])
     expect(st.rows.find((x) => x.id === 'a')?.manually_hidden).toBe(true)
-    expect(await releasePhotoHolds(db, { ids: [], actor: 'admin' })).toEqual({ shown: [] })
+    expect(await releasePhotoHolds(db, { ids: [], actor: 'admin' })).toEqual({ shown: [], held: [] })
   })
 
   it('skips a product that changed between the check and the update', async () => {
@@ -85,8 +90,20 @@ describe('releasePhotoHolds', () => {
 
   it('before migration 0104: does nothing and says so', async () => {
     st.missingColumn = true
-    expect(await releasePhotoHolds(db, { actor: 'cron' })).toEqual({ shown: [], unavailable: true })
+    expect(await releasePhotoHolds(db, { actor: 'cron' })).toEqual({ shown: [], held: [], unavailable: true })
     expect(isMissingAwaitingPhoto({ code: 'PGRST204', message: "Could not find the 'awaiting_photo' column of 'products'" })).toBe(true)
     expect(isMissingAwaitingPhoto({ code: '42703', message: 'column x does not exist' })).toBe(false)
+  })
+})
+
+describe('releasePhotoHolds: the photo check', () => {
+  it('a product whose photo fails the check stays hidden and is listed with the reason', async () => {
+    st.rows.push(P('y'))
+    st.badPhotos.set('y', 'Tiny (120x90): too small to show.')
+    const r = await releasePhotoHolds(db, { actor: 'cron' })
+    expect(r.shown.map((s) => s.sku)).toEqual(['A'])
+    expect(r.held).toEqual([{ id: 'y', sku: 'Y', name: 'Product y', reason: 'Tiny (120x90): too small to show.' }])
+    expect(st.rows.find((x) => x.id === 'y')).toMatchObject({ manually_hidden: true, awaiting_photo: true })
+    expect(st.audits.map((a) => a.entity_id)).toEqual(['a'])
   })
 })

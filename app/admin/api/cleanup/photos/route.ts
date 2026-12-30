@@ -3,7 +3,7 @@ import { getAdminClient } from '@/lib/supabase'
 import { getActorEmail } from '@/lib/auth-server'
 import { logAudit } from '@/lib/audit'
 import { rawCloudinaryPublicId, skuCandidatesForPublicId } from '@/lib/cleanup'
-import { releasePhotoHolds, type ShownForPhoto } from '@/lib/photo-release'
+import { releasePhotoHolds, type HeldForPhoto, type ShownForPhoto } from '@/lib/photo-release'
 
 export const dynamic = 'force-dynamic'
 
@@ -151,14 +151,20 @@ export async function POST(request: NextRequest) {
     // Products hidden only for want of a photo go on the storefront now
     // (migration 0104, lib/photo-release.ts); the rest stay in hiddenNow for
     // the screen to offer. A failure here never undoes the photos just saved.
+    // photoHeld: waiting products whose new photo failed the automatic check
+    // (lib/photo-check.ts), with the reason; they stay hidden.
     let shownNow: ShownForPhoto[] = []
+    let photoHeld: HeldForPhoto[] = []
     try {
-      shownNow = (await releasePhotoHolds(db, { ids: hiddenNow.map((h) => h.id), actor })).shown
+      const r = await releasePhotoHolds(db, { ids: hiddenNow.map((h) => h.id), actor })
+      shownNow = r.shown
+      photoHeld = r.held
     } catch (err) {
       console.error('[admin/cleanup/photos] showing products failed (photos saved):', err instanceof Error ? err.message : err)
     }
-    const shownIds = new Set(shownNow.map((s) => s.id))
-    return NextResponse.json({ ok: failures.length === 0, updated, skipped, failures, hiddenNow: hiddenNow.filter((h) => !shownIds.has(h.id)), shownNow })
+    // A held product isn't offered a Show button: the photo needs replacing.
+    const doneIds = new Set([...shownNow, ...photoHeld].map((s) => s.id))
+    return NextResponse.json({ ok: failures.length === 0, updated, skipped, failures, hiddenNow: hiddenNow.filter((h) => !doneIds.has(h.id)), shownNow, photoHeld })
   } catch (err) {
     console.error('[admin/cleanup/photos] error:', err)
     return NextResponse.json({ error: 'Failed to save the photos.' }, { status: 500 })

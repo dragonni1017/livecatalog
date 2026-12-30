@@ -344,17 +344,21 @@ export async function PATCH(request: NextRequest) {
 
     // A photo (or a price) added to a product hidden only for want of a photo
     // puts it on the storefront (lib/photo-release.ts). Never fails the edit.
+    // photoHeld: the photo failed the automatic check (lib/photo-check.ts).
     let shown = false
+    let photoHeld: string | null = null
     if ((typeof updates.image_url === 'string' && updates.image_url) || (typeof updates.price_cents === 'number' && updates.price_cents > 0)) {
       try {
         const by = (await getSessionUser())?.email ?? 'admin'
-        shown = (await releasePhotoHolds(db, { ids: [id], actor: by })).shown.length > 0
+        const r = await releasePhotoHolds(db, { ids: [id], actor: by })
+        shown = r.shown.length > 0
+        photoHeld = r.held[0]?.reason ?? null
       } catch (err) {
         console.error('[admin/products PATCH] showing after photo failed (edit saved):', err instanceof Error ? err.message : err)
       }
     }
 
-    return NextResponse.json({ ok: true, ...(shown ? { shown: true } : {}) })
+    return NextResponse.json({ ok: true, ...(shown ? { shown: true } : {}), ...(photoHeld ? { photoHeld } : {}) })
   } catch (err) {
     console.error('[admin/products PATCH] error:', err)
     return NextResponse.json({ error: 'Failed to update product' }, { status: 500 })

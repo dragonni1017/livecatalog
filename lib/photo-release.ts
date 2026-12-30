@@ -7,8 +7,11 @@
 // Never shows a product hidden by hand: any deliberate visibility change
 // clears awaiting_photo (the /admin/products toggle, Ready to show). Never
 // shows a $0 product (lib/visibility-guard.ts): the UPDATE itself requires
-// price > 0, so a price zeroed in between is skipped, not shown.
+// price > 0, so a price zeroed in between is skipped, not shown. Never shows
+// one whose photo failed the automatic check (lib/photo-check.ts: doesn't
+// load, can't be read, tiny, blank): it stays hidden and is listed in `held`.
 import { logAudit } from '@/lib/audit'
+import { photoBlocks } from '@/lib/photo-check'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { from: (t: string) => any }
@@ -17,6 +20,11 @@ export interface ShownForPhoto {
   id: string
   sku: string
   name: string
+}
+
+export interface HeldForPhoto extends ShownForPhoto {
+  /** Why the photo keeps it hidden. */
+  reason: string
 }
 
 /** Migration 0104 not applied yet: the awaiting_photo column doesn't exist. */
@@ -41,8 +49,8 @@ interface Candidate {
 export async function releasePhotoHolds(
   db: Db,
   opts: { ids?: string[]; actor: string },
-): Promise<{ shown: ShownForPhoto[]; unavailable?: boolean }> {
-  if (opts.ids && opts.ids.length === 0) return { shown: [] }
+): Promise<{ shown: ShownForPhoto[]; held: HeldForPhoto[]; unavailable?: boolean }> {
+  if (opts.ids && opts.ids.length === 0) return { shown: [], held: [] }
   const found: Candidate[] = []
   const chunks = opts.ids ? Array.from({ length: Math.ceil(opts.ids.length / 200) }, (_, i) => opts.ids!.slice(i * 200, i * 200 + 200)) : [null]
   for (const chunk of chunks) {
@@ -58,13 +66,16 @@ export async function releasePhotoHolds(
         .not('image_url', 'is', null)
       if (chunk) q = q.in('id', chunk)
       const { data, error } = await q.order('id').range(from, from + 999)
-      if (isMissingAwaitingPhoto(error)) return { shown: [], unavailable: true }
+      if (isMissingAwaitingPhoto(error)) return { shown: [], held: [], unavailable: true }
       if (error) throw new Error(`photo release lookup failed: ${error.message}`)
       found.push(...((data ?? []) as Candidate[]))
       if ((data ?? []).length < 1000) break
     }
   }
-  const ready = found.filter((p) => (p.image_url ?? '').trim())
+  const withPhoto = found.filter((p) => (p.image_url ?? '').trim())
+  const blocked = await photoBlocks(db, withPhoto.map((p) => ({ id: p.id, sku: p.sku, image_url: p.image_url! })))
+  const held: HeldForPhoto[] = withPhoto.filter((p) => blocked.has(p.id)).map((p) => ({ id: p.id, sku: p.sku, name: p.name ?? '', reason: blocked.get(p.id)! }))
+  const ready = withPhoto.filter((p) => !blocked.has(p.id))
   const shown: ShownForPhoto[] = []
   for (const p of ready) {
     const { data: written, error } = await db
@@ -90,5 +101,5 @@ export async function releasePhotoHolds(
       performed_by: opts.actor,
     })
   }
-  return { shown }
+  return { shown, held }
 }
