@@ -16,8 +16,8 @@ export default function InStockAlternatives({ products }: { products: Product[] 
           return (
             <li key={p.id}>
               <Link href={`/product/${p.id}`} className="group flex items-center gap-3 py-2">
-                <span className="h-12 w-12 shrink-0 overflow-hidden rounded bg-gray-100">
-                  {src && <Image src={src} alt="" width={48} height={48} className="h-full w-full object-cover" />}
+                <span className="h-12 w-12 shrink-0 overflow-hidden rounded bg-white">
+                  {src && <Image src={src} alt="" width={48} height={48} className="h-full w-full object-contain" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-gray-900 group-hover:text-red-700 group-hover:underline">{name}</span>

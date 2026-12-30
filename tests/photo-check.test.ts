@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import sharp from 'sharp'
-import { baseSku, checkPhotos, hammingHex, judgePhoto, levelOf, measurePhoto, measureUrl, photoBlocks, type PhotoMetrics } from '@/lib/photo-check'
+import { baseSku, checkPhotos, fileNameIssue, hammingHex, judgePhoto, levelOf, measurePhoto, measureUrl, photoBlocks, type PhotoMetrics } from '@/lib/photo-check'
 
 // lib/photo-check.ts (migration 0126). Thresholds from the 2026-12-29 hand
 // review of every visible photo; images here are made with sharp, so the
@@ -30,6 +30,24 @@ describe('judgePhoto', () => {
     expect(codes({ borderWhitePct: 50 })).toEqual([])
     expect(codes({ bmp: true })).toEqual(['bmp:warn'])
     expect(levelOf(judgePhoto({ ...good, bmp: true }))).toBe('warn')
+  })
+})
+
+describe('fileNameIssue', () => {
+  const cl = (file: string) => `https://res.cloudinary.com/x/image/upload/v17/${file}`
+  it('a file named for this SKU, another size of it, an extra view, or two SKUs incl. this one: fine', () => {
+    expect(fileNameIssue(cl('F287491.png'), 'F287491')).toBeNull()
+    expect(fileNameIssue(cl('p273803-46cm.jpg'), 'P273803-60CM')).toBeNull()
+    expect(fileNameIssue(cl('B325123-2.jpg'), 'B325123')).toBeNull()
+    expect(fileNameIssue(cl('T642153_LW57895.jpg'), 'LW57895')).toBeNull()
+    expect(fileNameIssue(cl('T642153_LW57895.jpg'), 'T642153 / LW57895')).toBeNull()
+    expect(fileNameIssue(cl('F286606-Purp'), 'F286606-PUR')).toBeNull()
+  })
+
+  it("a file named for another product is flagged; non-Cloudinary links aren't judged", () => {
+    expect(fileNameIssue(cl('T641166.jpg'), 'T641666')).toEqual({ code: 'filename', level: 'warn', message: expect.stringContaining('"T641166", not T641666') })
+    expect(fileNameIssue(cl('IMG_2041.jpg'), 'T641666')?.code).toBe('filename')
+    expect(fileNameIssue('https://x.supabase.co/storage/v1/object/public/product-images/2dc5d9f7.jpg', '3D801155')).toBeNull()
   })
 })
 
